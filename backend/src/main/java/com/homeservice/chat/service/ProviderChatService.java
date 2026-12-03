@@ -1,0 +1,259 @@
+package com.homeservice.chat.service;
+
+import com.homeservice.account.entity.Account;
+import com.homeservice.account.enums.AccountStatus;
+import com.homeservice.account.enums.AccountType;
+import com.homeservice.account.repository.AccountRepository;
+import com.homeservice.booking.entity.Booking;
+import com.homeservice.booking.repository.BookingRepository;
+import com.homeservice.chat.dto.request.ConversationSearchFilter;
+import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.response.ConversationDetailResponse;
+import com.homeservice.chat.dto.response.ConversationSummaryResponse;
+import com.homeservice.chat.entity.Conversation;
+import com.homeservice.chat.entity.Message;
+import com.homeservice.chat.enums.ConversationType;
+import com.homeservice.chat.mapper.ConversationMapper;
+import com.homeservice.chat.repository.ConversationRepository;
+import com.homeservice.chat.repository.MessageRepository;
+import com.homeservice.chat.repository.specification.ConversationSpecification;
+import com.homeservice.common.dto.PageResponse;
+import com.homeservice.common.exception.BusinessException;
+import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.provider.entity.ProviderProfile;
+import com.homeservice.provider.repository.ProviderProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Service xử lý nghiệp vụ Chat Khách hàng – Nhà cung cấp (Conversation type = PROVIDER) cho UC 13 & UC 24.
+ */
+@Service
+@RequiredArgsConstructor
+public class ProviderChatService {
+
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
+    private final AccountRepository accountRepository;
+    private final ProviderProfileRepository providerProfileRepository;
+    private final BookingRepository bookingRepository;
+    private final ConversationMapper conversationMapper;
+
+    /**
+     * UC 13 (API #1) — Khách hàng mở hoặc lấy cuộc hội thoại duy nhất với một Nhà cung cấp (find-or-create an toàn đồng thời).
+     * Có thể bắt đầu ngay trước khi đặt đơn (bookingId = null) hoặc gắn ngữ cảnh từ một đơn thuộc đúng cặp Khách–NCC.
+     */
+    @Transactional
+    public ConversationDetailResponse openCustomerConversation(
+            Long customerId,
+            OpenCustomerConversationRequest request
+    ) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+        if (request == null || request.getProviderId() == null) {
+            throw new BusinessException("ID nhà cung cấp không được để trống.");
+        }
+
+        // 1. Khóa bi quan dòng tài khoản khách để chống tạo trùng đồng thời giữa nhiều tab / 2 phía
+        Account customer = accountRepository.findByIdForUpdate(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin khách hàng: " + customerId));
+        if (customer.getAccountType() != AccountType.CUSTOMER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Khách hàng.");
+        }
+        if (customer.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessException("Tài khoản khách hàng chưa được kích hoạt hoặc đã bị khóa.");
+        }
+
+        // 2. Xác minh Nhà cung cấp tồn tại
+        ProviderProfile provider = providerProfileRepository.findByAccountIdWithAccount(request.getProviderId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà cung cấp với ID: " + request.getProviderId()));
+        if (provider.getAccount() == null || provider.getAccount().getAccountType() != AccountType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy nhà cung cấp với ID: " + request.getProviderId());
+        }
+
+        // 3. Nếu mở từ trang Chi tiết đơn -> kiểm tra IDOR và tính khớp cặp (customer, provider)
+        if (request.getBookingId() != null) {
+            Booking booking = bookingRepository.findById(request.getBookingId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch với ID: " + request.getBookingId()));
+            if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(customerId)) {
+                throw new AccessDeniedException("Bạn không có quyền mở cuộc trò chuyện từ đơn đặt lịch của khách hàng khác.");
+            }
+            if (booking.getProvider() == null || !booking.getProvider().getAccountId().equals(provider.getAccountId())) {
+                throw new BusinessException("Đơn đặt lịch không thuộc nhà cung cấp này.");
+            }
+        }
+
+        // 4. Tìm hội thoại PROVIDER duy nhất hiện có của cặp (customerId, providerId)
+        Optional<Conversation> existingOpt = conversationRepository.findByTypeAndCustomerIdAndProviderAccountId(
+                ConversationType.PROVIDER,
+                customerId,
+                provider.getAccountId()
+        );
+        if (existingOpt.isPresent()) {
+            Conversation existing = existingOpt.get();
+            long unreadCount = messageRepository.countUnreadByConversationId(existing.getId(), customerId);
+            return conversationMapper.toDetailResponse(existing, AccountType.CUSTOMER, false, unreadCount);
+        }
+
+        // 5. Tạo mới: kiểm tra điều kiện NCC đang hoạt động & cho phép tạo hội thoại mới
+        Account providerAccount = provider.getAccount();
+        if (providerAccount.getStatus() != AccountStatus.ACTIVE
+                || Boolean.TRUE.equals(providerAccount.getMustChangePassword())) {
+            throw new BusinessException(
+                    "Nhà cung cấp này hiện đang tạm ngừng hoạt động hoặc chưa hoàn tất kích hoạt, không thể bắt đầu cuộc trò chuyện mới."
+            );
+        }
+
+        if (!Boolean.TRUE.equals(provider.getIsVisible())) {
+            boolean hasPriorBooking = request.getBookingId() != null
+                    || bookingRepository.existsByCustomerIdAndProviderAccountId(customerId, provider.getAccountId());
+            if (!hasPriorBooking) {
+                throw new BusinessException(
+                        "Nhà cung cấp này hiện đang tạm ẩn hồ sơ, không tiếp nhận cuộc trò chuyện mới."
+                );
+            }
+        }
+
+        Instant now = Instant.now();
+        Conversation createdConversation = new Conversation();
+        createdConversation.setType(ConversationType.PROVIDER);
+        createdConversation.setCustomer(customer);
+        createdConversation.setProvider(provider);
+        createdConversation.setComplaint(null);
+        createdConversation.setCreatedAt(now);
+        createdConversation.setUpdatedAt(now);
+
+        Conversation saved = conversationRepository.saveAndFlush(createdConversation);
+        return conversationMapper.toDetailResponse(saved, AccountType.CUSTOMER, true, 0L);
+    }
+
+    /**
+     * UC 13 (API #2) — Danh sách hộp thư chat với các Nhà cung cấp của chính Khách hàng.
+     * Hỗ trợ tìm kiếm theo tên NCC, lọc unreadOnly, phân trang (tối đa 50) và nạp batch tránh N+1.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ConversationSummaryResponse> getCustomerConversations(
+            Long customerId,
+            ConversationSearchFilter filter
+    ) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+
+        int page = (filter != null && filter.getPage() != null && filter.getPage() >= 0) ? filter.getPage() : 0;
+        int size = (filter != null && filter.getSize() != null && filter.getSize() > 0)
+                ? Math.min(filter.getSize(), MAX_PAGE_SIZE)
+                : DEFAULT_PAGE_SIZE;
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))
+        );
+
+        Page<Conversation> conversationPage = conversationRepository.findAll(
+                ConversationSpecification.forCustomer(customerId, filter),
+                pageable
+        );
+
+        return buildSummaryPage(conversationPage, customerId, AccountType.CUSTOMER);
+    }
+
+    /**
+     * UC 13 (API #3) — Xem chi tiết một cuộc hội thoại với Nhà cung cấp của chính Khách hàng.
+     * Tách biệt tuyệt đối loại PROVIDER với SUPPORT (trả 404 nếu là SUPPORT) và chặn IDOR (403).
+     */
+    @Transactional(readOnly = true)
+    public ConversationDetailResponse getCustomerConversationDetail(Long customerId, Long conversationId) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getCustomer() == null || !conversation.getCustomer().getId().equals(customerId)) {
+            throw new AccessDeniedException("Bạn không có quyền truy cập cuộc trò chuyện của khách hàng khác.");
+        }
+
+        long unreadCount = messageRepository.countUnreadByConversationId(conversation.getId(), customerId);
+        return conversationMapper.toDetailResponse(conversation, AccountType.CUSTOMER, false, unreadCount);
+    }
+
+    protected PageResponse<ConversationSummaryResponse> buildSummaryPage(
+            Page<Conversation> conversationPage,
+            Long viewerAccountId,
+            AccountType viewerType
+    ) {
+        List<Conversation> conversations = conversationPage.getContent();
+        if (conversations.isEmpty()) {
+            return new PageResponse<>(
+                    List.of(),
+                    conversationPage.getNumber(),
+                    conversationPage.getSize(),
+                    conversationPage.getTotalElements(),
+                    conversationPage.getTotalPages()
+            );
+        }
+
+        List<Long> conversationIds = conversations.stream().map(Conversation::getId).toList();
+
+        // Batch query tin nhắn mới nhất & số tin chưa đọc để tránh N+1
+        Map<Long, Message> latestMessageByConvId = messageRepository.findLatestByConversationIdIn(conversationIds)
+                .stream()
+                .filter(m -> m.getConversation() != null)
+                .collect(Collectors.toMap(m -> m.getConversation().getId(), Function.identity(), (a, b) -> a));
+
+        Map<Long, Long> unreadCountByConvId = new HashMap<>();
+        List<Object[]> unreadRows = messageRepository.countUnreadByConversationIdIn(conversationIds, viewerAccountId);
+        if (unreadRows != null) {
+            for (Object[] row : unreadRows) {
+                if (row != null && row.length >= 2 && row[0] != null && row[1] != null) {
+                    unreadCountByConvId.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+                }
+            }
+        }
+
+        List<ConversationSummaryResponse> items = conversations.stream()
+                .map(conv -> conversationMapper.toSummaryResponse(
+                        conv,
+                        viewerType,
+                        latestMessageByConvId.get(conv.getId()),
+                        unreadCountByConvId.getOrDefault(conv.getId(), 0L)
+                ))
+                .toList();
+
+        return new PageResponse<>(
+                items,
+                conversationPage.getNumber(),
+                conversationPage.getSize(),
+                conversationPage.getTotalElements(),
+                conversationPage.getTotalPages()
+        );
+    }
+}
