@@ -17,8 +17,12 @@ import com.homeservice.catalog.repository.CategoryRepository;
 import com.homeservice.catalog.repository.ServiceOfferingRepository;
 import com.homeservice.chat.dto.request.ConversationSearchFilter;
 import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.request.SendMessageRequest;
 import com.homeservice.chat.dto.response.ConversationDetailResponse;
 import com.homeservice.chat.dto.response.ConversationSummaryResponse;
+import com.homeservice.chat.dto.response.MarkConversationReadResponse;
+import com.homeservice.chat.dto.response.MessagePageResponse;
+import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
 import com.homeservice.chat.enums.ConversationType;
@@ -47,6 +51,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -320,6 +325,232 @@ class CustomerConversationIntegrationTest {
                         .bookingId(bookingOfAWithProv2.getId())
                         .build()
         ));
+    }
+
+    @Test
+    @DisplayName("DB Test 4: API #4 GET messages -> kiểm tra cursor beforeId, polling afterId, bookingCode & vẫn đọc được lịch sử khi NCC bị SUSPENDED")
+    void shouldReadMessagesWithCursorAndPollingAndBookingCodeInDatabase() {
+        ConversationDetailResponse convRes = providerChatService.openCustomerConversation(
+                customerA.getId(),
+                OpenCustomerConversationRequest.builder().providerId(provider2.getAccountId()).build()
+        );
+        Conversation conv = conversationRepository.findById(convRes.getId()).orElseThrow();
+
+        // Gửi 4 tin nhắn liên tiếp (tin 1 và 3 từ khách, tin 2 gắn booking từ NCC, tin 4 từ NCC)
+        MessageResponse msg1 = providerChatService.sendCustomerMessage(
+                customerA.getId(), conv.getId(),
+                SendMessageRequest.builder().body("Chào shop, bên mình nhận dọn căn hộ 80m2 không?").build()
+        );
+        Message msg2 = saveMessageAndReturn(conv, provider2.getAccount(), bookingOfAWithProv2, "Dạ có ạ, đơn của anh đã xác nhận rồi ạ.", null);
+        MessageResponse msg3 = providerChatService.sendCustomerMessage(
+                customerA.getId(), conv.getId(),
+                SendMessageRequest.builder().body("Nhờ shop mang máy hút bụi giúp mình nhé.").bookingId(bookingOfAWithProv2.getId()).build()
+        );
+        Message msg4 = saveMessageAndReturn(conv, provider2.getAccount(), null, "Vâng anh, bên em sẽ chuẩn bị đầy đủ ạ!", null);
+
+        // 1. Trang mới nhất limit = 2 -> trả [msg3, msg4] ASC, hasMore = true, nextBeforeId = msg3.id, kèm bookingCode
+        MessagePageResponse latest = providerChatService.getCustomerMessages(customerA.getId(), conv.getId(), null, null, 2);
+        assertThat(latest.isCanSendMessage()).isTrue();
+        assertThat(latest.isHasMore()).isTrue();
+        assertThat(latest.getNextBeforeId()).isEqualTo(msg3.getId());
+        assertThat(latest.getLastMessageId()).isEqualTo(msg4.getId());
+        assertThat(latest.getItems()).extracting(MessageResponse::getId).containsExactly(msg3.getId(), msg4.getId());
+        assertThat(latest.getItems().get(0).getBookingCode()).isEqualTo(bookingOfAWithProv2.getBookingCode());
+
+        // 2. Cursor tải ngược beforeId = msg3.id, limit = 2 -> trả [msg1, msg2] ASC, hasMore = false
+        MessagePageResponse older = providerChatService.getCustomerMessages(customerA.getId(), conv.getId(), latest.getNextBeforeId(), null, 2);
+        assertThat(older.isHasMore()).isFalse();
+        assertThat(older.getNextBeforeId()).isNull();
+        assertThat(older.getItems()).extracting(MessageResponse::getId).containsExactly(msg1.getId(), msg2.getId());
+        assertThat(older.getItems().get(1).getBookingCode()).isEqualTo(bookingOfAWithProv2.getBookingCode());
+
+        // 3. Polling tiến lên afterId = msg2.id -> trả [msg3, msg4] ASC
+        MessagePageResponse polled = providerChatService.getCustomerMessages(customerA.getId(), conv.getId(), null, msg2.getId(), 10);
+        assertThat(polled.isHasMore()).isFalse();
+        assertThat(polled.getItems()).extracting(MessageResponse::getId).containsExactly(msg3.getId(), msg4.getId());
+        assertThat(polled.getLastMessageId()).isEqualTo(msg4.getId());
+
+        // 4. Khi NCC bị SUSPENDED -> khách vẫn đọc đủ 4 tin nhắn lịch sử nhưng canSendMessage = false
+        Account p2Acc = accountRepository.findById(provider2.getAccountId()).orElseThrow();
+        p2Acc.setStatus(AccountStatus.SUSPENDED);
+        p2Acc.setSuspendedAt(Instant.now());
+        p2Acc.setSuspensionReason("Tạm khóa test lịch sử chat");
+        accountRepository.saveAndFlush(p2Acc);
+
+        MessagePageResponse afterSuspend = providerChatService.getCustomerMessages(customerA.getId(), conv.getId(), null, null, 20);
+        assertThat(afterSuspend.isCanSendMessage()).isFalse();
+        assertThat(afterSuspend.getItems()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("DB Test 5: API #5 POST message -> verify trực tiếp DB messages/conversations & chặn sai cặp bookingId, IDOR, NCC SUSPENDED, phòng SUPPORT")
+    void shouldPersistCustomerMessageUpdateTimestampAndRejectInvalidPairsInDatabase() {
+        ConversationDetailResponse convRes = providerChatService.openCustomerConversation(
+                customerA.getId(),
+                OpenCustomerConversationRequest.builder().providerId(provider2.getAccountId()).build()
+        );
+        Long convId = convRes.getId();
+
+        // Đặt updated_at lùi về quá khứ để kiểm chứng gửi tin có bump updated_at thật trong DB
+        Instant oldUpdatedAt = Instant.parse("2026-12-01T08:00:00Z");
+        jdbcTemplate.update("UPDATE conversations SET updated_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(oldUpdatedAt), convId);
+
+        String expectedBody = "Chào shop, mình xác nhận lịch dọn nhà sáng mai nhé.";
+        MessageResponse sent = providerChatService.sendCustomerMessage(
+                customerA.getId(), convId,
+                SendMessageRequest.builder()
+                        .body("   " + expectedBody + "   ")
+                        .bookingId(bookingOfAWithProv2.getId())
+                        .build()
+        );
+        assertThat(sent.getId()).isNotNull();
+        assertThat(sent.getBookingCode()).isEqualTo(bookingOfAWithProv2.getBookingCode());
+
+        // 1. Verify TRỰC TIẾP bảng messages qua SQL
+        Map<String, Object> msgRow = jdbcTemplate.queryForMap(
+                "SELECT conversation_id, sender_id, booking_id, body, read_at, created_at FROM messages WHERE id = ?",
+                sent.getId()
+        );
+        assertThat(((Number) msgRow.get("conversation_id")).longValue()).isEqualTo(convId);
+        assertThat(((Number) msgRow.get("sender_id")).longValue()).isEqualTo(customerA.getId());
+        assertThat(((Number) msgRow.get("booking_id")).longValue()).isEqualTo(bookingOfAWithProv2.getId());
+        assertThat(msgRow.get("body")).isEqualTo(expectedBody);
+        assertThat(msgRow.get("read_at")).isNull();
+        assertThat(msgRow.get("created_at")).isNotNull();
+
+        // 2. Verify conversations.updated_at đã được cập nhật mới hơn mốc cũ
+        java.sql.Timestamp updatedAfter = jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM conversations WHERE id = ?",
+                java.sql.Timestamp.class, convId
+        );
+        assertThat(updatedAfter.toInstant()).isAfter(oldUpdatedAt);
+
+        // 3. Đính kèm booking thuộc hiddenProvider vào phòng chat với provider2 -> 400 BusinessException
+        assertThrows(BusinessException.class, () -> providerChatService.sendCustomerMessage(
+                customerA.getId(), convId,
+                SendMessageRequest.builder().body("Gắn nhầm đơn của NCC khác").bookingId(bookingOfAWithHiddenProv.getId()).build()
+        ));
+
+        // 4. IDOR: customerB cố gửi vào phòng của customerA -> 403 AccessDeniedException
+        assertThrows(AccessDeniedException.class, () -> providerChatService.sendCustomerMessage(
+                customerB.getId(), convId,
+                SendMessageRequest.builder().body("Nhắn trộm").build()
+        ));
+
+        // 5. Phòng SUPPORT -> 404 ResourceNotFoundException
+        CustomerComplaintDetailResponse complaint = complaintService.createComplaintByCustomer(
+                customerA.getId(),
+                CreateComplaintRequest.builder()
+                        .category(ComplaintCategory.OTHER)
+                        .subject("Hỏi về hóa đơn")
+                        .description("Nhờ hỗ trợ kiểm tra xuất hóa đơn điện tử giúp tôi.")
+                        .build()
+        );
+        assertThrows(ResourceNotFoundException.class, () -> providerChatService.sendCustomerMessage(
+                customerA.getId(), complaint.getConversationId(),
+                SendMessageRequest.builder().body("Gửi nhầm phòng hỗ trợ").build()
+        ));
+
+        // 6. NCC bị SUSPENDED -> chặn gửi tin mới (400 BusinessException)
+        Account p2Acc = accountRepository.findById(provider2.getAccountId()).orElseThrow();
+        p2Acc.setStatus(AccountStatus.SUSPENDED);
+        p2Acc.setSuspendedAt(Instant.now());
+        p2Acc.setSuspensionReason("Tạm khóa test chặn gửi");
+        accountRepository.saveAndFlush(p2Acc);
+
+        assertThrows(BusinessException.class, () -> providerChatService.sendCustomerMessage(
+                customerA.getId(), convId,
+                SendMessageRequest.builder().body("Nhắn khi NCC đã bị khóa").build()
+        ));
+
+        // DB bảng messages trong convId vẫn chỉ có đúng 1 dòng hợp lệ ban đầu
+        Integer finalMsgCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM messages WHERE conversation_id = ?", Integer.class, convId
+        );
+        assertThat(finalMsgCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("DB Test 6: API #6 POST read -> cập nhật trực tiếp read_at >= created_at cho tin từ NCC, giữ null tin của khách & idempotent")
+    void shouldMarkProviderMessagesAsReadSatisfyingReadAtConstraintAndClearUnreadCountInDatabase() {
+        ConversationDetailResponse convRes = providerChatService.openCustomerConversation(
+                customerA.getId(),
+                OpenCustomerConversationRequest.builder().providerId(provider1.getAccountId()).build()
+        );
+        Conversation conv = conversationRepository.findById(convRes.getId()).orElseThrow();
+
+        Message custMsg = saveMessageAndReturn(conv, customerA, null, "Tin do khách gửi", null);
+        Message provMsg1 = saveMessageAndReturn(conv, provider1.getAccount(), null, "Tin 1 từ NCC", null);
+        Message provMsg2 = saveMessageAndReturn(conv, provider1.getAccount(), null, "Tin 2 từ NCC", null);
+
+        // Trước khi đánh dấu đọc: unreadCount = 2
+        assertThat(providerChatService.getCustomerConversationDetail(customerA.getId(), conv.getId()).getUnreadCount())
+                .isEqualTo(2L);
+
+        // Gọi đánh dấu đã đọc lần 1 -> markedCount = 2
+        MarkConversationReadResponse firstRead = providerChatService.markCustomerConversationRead(customerA.getId(), conv.getId());
+        assertThat(firstRead.getConversationId()).isEqualTo(conv.getId());
+        assertThat(firstRead.getMarkedCount()).isEqualTo(2);
+        assertThat(firstRead.getReadAt()).isNotNull();
+
+        // Xác minh TRỰC TIẾP bảng messages qua SQL:
+        // - 2 tin của NCC đều có read_at != null VÀ read_at >= created_at
+        List<Map<String, Object>> provRows = jdbcTemplate.queryForList(
+                "SELECT id, created_at, read_at FROM messages WHERE id IN (?, ?) ORDER BY id ASC",
+                provMsg1.getId(), provMsg2.getId()
+        );
+        assertThat(provRows).hasSize(2);
+        for (Map<String, Object> r : provRows) {
+            Instant createdAt = toInstant(r.get("created_at"));
+            Instant readAt = toInstant(r.get("read_at"));
+            assertThat(readAt).isNotNull();
+            assertThat(readAt).isAfterOrEqualTo(createdAt);
+        }
+
+        // - Tin của chính khách gửi vẫn giữ read_at IS NULL (không tự đánh dấu tin mình gửi)
+        Object custReadAt = jdbcTemplate.queryForObject(
+                "SELECT read_at FROM messages WHERE id = ?", Object.class, custMsg.getId()
+        );
+        assertThat(custReadAt).isNull();
+
+        // unreadCount về 0 & lọc unreadOnly = true không còn trả về phòng này
+        assertThat(providerChatService.getCustomerConversationDetail(customerA.getId(), conv.getId()).getUnreadCount())
+                .isZero();
+        assertThat(providerChatService.getCustomerConversations(
+                customerA.getId(), ConversationSearchFilter.builder().unreadOnly(true).build()
+        ).getItems()).isEmpty();
+
+        // Gọi đánh dấu đã đọc lần 2 -> idempotent, markedCount = 0
+        MarkConversationReadResponse secondRead = providerChatService.markCustomerConversationRead(customerA.getId(), conv.getId());
+        assertThat(secondRead.getMarkedCount()).isZero();
+    }
+
+    private Message saveMessageAndReturn(Conversation conv, Account sender, Booking booking, String body, Instant readAt) {
+        Message m = new Message();
+        m.setConversation(conv);
+        m.setSender(sender);
+        m.setBooking(booking);
+        m.setBody(body);
+        m.setReadAt(readAt);
+        m.setCreatedAt(Instant.now());
+        return messageRepository.saveAndFlush(m);
+    }
+
+    private Instant toInstant(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Instant instant) {
+            return instant;
+        }
+        if (raw instanceof java.time.OffsetDateTime odt) {
+            return odt.toInstant();
+        }
+        if (raw instanceof java.sql.Timestamp ts) {
+            return ts.toInstant();
+        }
+        return Instant.parse(String.valueOf(raw));
     }
 
     private void saveMessage(Conversation conv, Account sender, Booking booking, String body, Instant readAt) {

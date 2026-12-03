@@ -8,12 +8,17 @@ import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.chat.dto.request.ConversationSearchFilter;
 import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.request.SendMessageRequest;
 import com.homeservice.chat.dto.response.ConversationDetailResponse;
 import com.homeservice.chat.dto.response.ConversationSummaryResponse;
+import com.homeservice.chat.dto.response.MarkConversationReadResponse;
+import com.homeservice.chat.dto.response.MessagePageResponse;
+import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
 import com.homeservice.chat.enums.ConversationType;
 import com.homeservice.chat.mapper.ConversationMapper;
+import com.homeservice.chat.mapper.MessageMapper;
 import com.homeservice.chat.repository.ConversationRepository;
 import com.homeservice.chat.repository.MessageRepository;
 import com.homeservice.chat.repository.specification.ConversationSpecification;
@@ -32,6 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +55,9 @@ public class ProviderChatService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int DEFAULT_MESSAGE_LIMIT = 30;
+    private static final int MAX_MESSAGE_LIMIT = 100;
+    private static final int MAX_MESSAGE_BODY_LENGTH = 2000;
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -55,6 +65,7 @@ public class ProviderChatService {
     private final ProviderProfileRepository providerProfileRepository;
     private final BookingRepository bookingRepository;
     private final ConversationMapper conversationMapper;
+    private final MessageMapper messageMapper;
 
     /**
      * UC 13 (API #1) — Khách hàng mở hoặc lấy cuộc hội thoại duy nhất với một Nhà cung cấp (find-or-create an toàn đồng thời).
@@ -203,6 +214,255 @@ public class ProviderChatService {
 
         long unreadCount = messageRepository.countUnreadByConversationId(conversation.getId(), customerId);
         return conversationMapper.toDetailResponse(conversation, AccountType.CUSTOMER, false, unreadCount);
+    }
+
+    /**
+     * UC 13 (API #4) — Khách hàng lấy lịch sử tin nhắn trong cuộc hội thoại với NCC (cursor beforeId + polling afterId).
+     * Danh sách items luôn được sắp xếp tăng dần theo id (ASC) để FE render thẳng khung chat.
+     */
+    @Transactional(readOnly = true)
+    public MessagePageResponse getCustomerMessages(
+            Long customerId,
+            Long conversationId,
+            Long beforeId,
+            Long afterId,
+            Integer limit
+    ) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+        if (beforeId != null && afterId != null) {
+            throw new BusinessException("Không thể truyền đồng thời cả beforeId và afterId.");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getCustomer() == null || !conversation.getCustomer().getId().equals(customerId)) {
+            throw new AccessDeniedException("Bạn không có quyền xem tin nhắn trong cuộc trò chuyện của khách hàng khác.");
+        }
+
+        boolean canSend = conversationMapper.evaluateSendability(conversation).canSend();
+        return loadMessagePage(conversation.getId(), canSend, beforeId, afterId, limit);
+    }
+
+    /**
+     * UC 13 (API #5) — Khách hàng gửi tin nhắn văn bản tới Nhà cung cấp (tùy chọn đính kèm bookingId đúng cặp).
+     * Khóa bi quan dòng conversation để đồng bộ thứ tự updated_at và kiểm tra trạng thái tài khoản hai bên.
+     */
+    @Transactional
+    public MessageResponse sendCustomerMessage(
+            Long customerId,
+            Long conversationId,
+            SendMessageRequest request
+    ) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+        if (request == null) {
+            throw new BusinessException("Nội dung tin nhắn không được để trống.");
+        }
+
+        String trimmedBody = validateAndTrimBody(request.getBody());
+
+        Account customer = accountRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin khách hàng: " + customerId));
+        if (customer.getAccountType() != AccountType.CUSTOMER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Khách hàng.");
+        }
+        if (customer.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessException("Tài khoản khách hàng chưa được kích hoạt hoặc đã bị khóa.");
+        }
+
+        // Khóa bi quan dòng conversation chống race condition khi 2 bên gửi tin / cập nhật đồng thời
+        Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getCustomer() == null || !conversation.getCustomer().getId().equals(customerId)) {
+            throw new AccessDeniedException("Bạn không có quyền gửi tin nhắn vào cuộc trò chuyện của khách hàng khác.");
+        }
+
+        ConversationMapper.Sendability sendability = conversationMapper.evaluateSendability(conversation);
+        if (!sendability.canSend()) {
+            throw new BusinessException(sendability.cannotSendReason());
+        }
+
+        Booking messageBooking = resolveMessageBookingForPair(
+                conversation,
+                customerId,
+                AccountType.CUSTOMER,
+                request.getBookingId()
+        );
+
+        Instant now = Instant.now();
+
+        Message message = new Message();
+        message.setConversation(conversation);
+        message.setSender(customer);
+        message.setBooking(messageBooking);
+        message.setBody(trimmedBody);
+        message.setReadAt(null);
+        message.setCreatedAt(now);
+        Message savedMessage = messageRepository.saveAndFlush(message);
+
+        conversation.setUpdatedAt(now);
+        conversationRepository.saveAndFlush(conversation);
+
+        return messageMapper.toResponse(savedMessage);
+    }
+
+    /**
+     * UC 13 (API #6) — Khách hàng đánh dấu đã đọc toàn bộ tin nhắn chưa đọc từ Nhà cung cấp trong cuộc hội thoại.
+     * Đảm bảo bất biến read_at >= created_at và idempotent (trả markedCount = 0 nếu không còn tin chưa đọc).
+     */
+    @Transactional
+    public MarkConversationReadResponse markCustomerConversationRead(Long customerId, Long conversationId) {
+        if (customerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Khách hàng.");
+        }
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+
+        Account customer = accountRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin khách hàng: " + customerId));
+        if (customer.getAccountType() != AccountType.CUSTOMER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Khách hàng.");
+        }
+        if (customer.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessException("Tài khoản khách hàng chưa được kích hoạt hoặc đã bị khóa.");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getCustomer() == null || !conversation.getCustomer().getId().equals(customerId)) {
+            throw new AccessDeniedException("Bạn không có quyền cập nhật trạng thái đọc của cuộc trò chuyện khác.");
+        }
+
+        Instant now = Instant.now();
+        int markedCount = messageRepository.markAsRead(conversation.getId(), customerId, now);
+
+        return MarkConversationReadResponse.builder()
+                .conversationId(conversation.getId())
+                .markedCount(markedCount)
+                .readAt(now)
+                .build();
+    }
+
+    protected MessagePageResponse loadMessagePage(
+            Long conversationId,
+            boolean canSendMessage,
+            Long beforeId,
+            Long afterId,
+            Integer limit
+    ) {
+        int effectiveLimit = (limit != null && limit > 0) ? Math.min(limit, MAX_MESSAGE_LIMIT) : DEFAULT_MESSAGE_LIMIT;
+        Pageable fetchPage = PageRequest.of(0, effectiveLimit + 1);
+
+        boolean hasMore;
+        List<Message> selected;
+        Long nextBeforeId = null;
+        Long lastMessageId;
+
+        if (afterId != null) {
+            List<Message> fetched = messageRepository.findPageAfterId(conversationId, afterId, fetchPage);
+            hasMore = fetched.size() > effectiveLimit;
+            selected = hasMore ? new ArrayList<>(fetched.subList(0, effectiveLimit)) : new ArrayList<>(fetched);
+            lastMessageId = selected.isEmpty() ? afterId : selected.get(selected.size() - 1).getId();
+        } else if (beforeId != null) {
+            List<Message> fetched = messageRepository.findPageBeforeId(conversationId, beforeId, fetchPage);
+            hasMore = fetched.size() > effectiveLimit;
+            selected = hasMore ? new ArrayList<>(fetched.subList(0, effectiveLimit)) : new ArrayList<>(fetched);
+            Collections.reverse(selected);
+            nextBeforeId = hasMore && !selected.isEmpty() ? selected.get(0).getId() : null;
+            lastMessageId = selected.isEmpty() ? null : selected.get(selected.size() - 1).getId();
+        } else {
+            List<Message> fetched = messageRepository.findLatestPage(conversationId, fetchPage);
+            hasMore = fetched.size() > effectiveLimit;
+            selected = hasMore ? new ArrayList<>(fetched.subList(0, effectiveLimit)) : new ArrayList<>(fetched);
+            Collections.reverse(selected);
+            nextBeforeId = hasMore && !selected.isEmpty() ? selected.get(0).getId() : null;
+            lastMessageId = selected.isEmpty() ? null : selected.get(selected.size() - 1).getId();
+        }
+
+        List<MessageResponse> items = selected.stream()
+                .map(messageMapper::toResponse)
+                .toList();
+
+        return MessagePageResponse.builder()
+                .conversationId(conversationId)
+                .complaintId(null)
+                .canSendMessage(canSendMessage)
+                .hasMore(hasMore)
+                .nextBeforeId(nextBeforeId)
+                .lastMessageId(lastMessageId)
+                .items(items)
+                .build();
+    }
+
+    protected Booking resolveMessageBookingForPair(
+            Conversation conversation,
+            Long senderAccountId,
+            AccountType senderType,
+            Long requestedBookingId
+    ) {
+        if (requestedBookingId == null) {
+            return null;
+        }
+        Booking booking = bookingRepository.findById(requestedBookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch với ID: " + requestedBookingId));
+
+        Long bookingCustomerId = booking.getCustomer() != null ? booking.getCustomer().getId() : null;
+        Long bookingProviderId = booking.getProvider() != null ? booking.getProvider().getAccountId() : null;
+        Long convCustomerId = conversation.getCustomer() != null ? conversation.getCustomer().getId() : null;
+        Long convProviderId = conversation.getProvider() != null ? conversation.getProvider().getAccountId() : null;
+
+        if (senderType == AccountType.CUSTOMER) {
+            if (!senderAccountId.equals(bookingCustomerId)) {
+                throw new AccessDeniedException("Bạn không có quyền đính kèm đơn đặt lịch của khách hàng khác.");
+            }
+            if (convProviderId == null || !convProviderId.equals(bookingProviderId)) {
+                throw new BusinessException("Đơn đặt lịch đính kèm không thuộc cuộc trò chuyện giữa hai bên.");
+            }
+        } else if (senderType == AccountType.PROVIDER) {
+            if (!senderAccountId.equals(bookingProviderId)) {
+                throw new AccessDeniedException("Bạn không có quyền đính kèm đơn đặt lịch của nhà cung cấp khác.");
+            }
+            if (convCustomerId == null || !convCustomerId.equals(bookingCustomerId)) {
+                throw new BusinessException("Đơn đặt lịch đính kèm không thuộc cuộc trò chuyện giữa hai bên.");
+            }
+        }
+        return booking;
+    }
+
+    protected String validateAndTrimBody(String body) {
+        if (body == null || body.trim().isEmpty()) {
+            throw new BusinessException("Nội dung tin nhắn không được để trống.");
+        }
+        String trimmed = body.trim();
+        if (trimmed.length() > MAX_MESSAGE_BODY_LENGTH) {
+            throw new BusinessException("Nội dung tin nhắn không được vượt quá " + MAX_MESSAGE_BODY_LENGTH + " ký tự.");
+        }
+        return trimmed;
     }
 
     protected PageResponse<ConversationSummaryResponse> buildSummaryPage(

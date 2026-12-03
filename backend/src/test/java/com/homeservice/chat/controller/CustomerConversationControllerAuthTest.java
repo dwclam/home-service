@@ -6,9 +6,13 @@ import com.homeservice.account.enums.AccountType;
 import com.homeservice.auth.service.JwtTokenService;
 import com.homeservice.chat.dto.request.ConversationSearchFilter;
 import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.request.SendMessageRequest;
 import com.homeservice.chat.dto.response.ConversationCounterpartResponse;
 import com.homeservice.chat.dto.response.ConversationDetailResponse;
 import com.homeservice.chat.dto.response.ConversationSummaryResponse;
+import com.homeservice.chat.dto.response.MarkConversationReadResponse;
+import com.homeservice.chat.dto.response.MessagePageResponse;
+import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.enums.ConversationType;
 import com.homeservice.chat.service.ProviderChatService;
 import com.homeservice.common.dto.PageResponse;
@@ -26,6 +30,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -226,5 +231,155 @@ class CustomerConversationControllerAuthTest {
         mvc.perform(get("/api/v1/customer/conversations/999")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/customer/conversations/{id}/messages - Kiểm thử 401, 403, 404 và 200 OK kèm beforeId/afterId/limit & route alias")
+    void shouldHandleGetCustomerConversationMessagesEndpoint() throws Exception {
+        mvc.perform(get("/api/v1/customer/conversations/50/messages"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/v1/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + providerToken))
+                .andExpect(status().isForbidden());
+
+        MessageResponse msg = MessageResponse.builder()
+                .id(701L)
+                .conversationId(50L)
+                .senderId(2L)
+                .senderType(AccountType.PROVIDER)
+                .senderDisplayName("Trung Tâm Điện Lạnh Bách Khoa")
+                .bookingId(10L)
+                .bookingCode("BK-202612-010")
+                .body("Dạ em có mặt lúc 9h sáng mai ạ.")
+                .build();
+        MessagePageResponse page = MessagePageResponse.builder()
+                .conversationId(50L)
+                .complaintId(null)
+                .canSendMessage(true)
+                .hasMore(false)
+                .lastMessageId(701L)
+                .items(List.of(msg))
+                .build();
+
+        when(providerChatService.getCustomerMessages(5L, 50L, 710L, null, 20)).thenReturn(page);
+        when(providerChatService.getCustomerMessages(5L, 50L, null, 700L, null)).thenReturn(page);
+        when(providerChatService.getCustomerMessages(5L, 999L, null, null, null))
+                .thenThrow(new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: 999"));
+
+        mvc.perform(get("/api/v1/customer/conversations/50/messages")
+                        .param("beforeId", "710")
+                        .param("limit", "20")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.items[0].id").value(701))
+                .andExpect(jsonPath("$.data.items[0].bookingCode").value("BK-202612-010"))
+                .andExpect(jsonPath("$.data.canSendMessage").value(true));
+
+        mvc.perform(get("/api/customer/conversations/50/messages")
+                        .param("afterId", "700")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.lastMessageId").value(701));
+
+        mvc.perform(get("/api/v1/customer/conversations/999/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/customer/conversations/{id}/messages - Kiểm thử 401, 403, 400 VALIDATION_ERROR và 201 Created (route chính & alias)")
+    void shouldHandleSendCustomerConversationMessageEndpoint() throws Exception {
+        String validPayload = "{\"body\":\"Chào shop, bên mình còn lịch sáng mai không?\",\"bookingId\":10}";
+
+        mvc.perform(post("/api/v1/customer/conversations/50/messages")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/v1/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isForbidden());
+
+        // Validation: body trống
+        mvc.perform(post("/api/v1/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.body").exists());
+
+        // Validation: body > 2000 ký tự
+        String tooLong = "x".repeat(2001);
+        mvc.perform(post("/api/v1/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.body").exists());
+
+        MessageResponse created = MessageResponse.builder()
+                .id(705L)
+                .conversationId(50L)
+                .senderId(5L)
+                .senderType(AccountType.CUSTOMER)
+                .bookingId(10L)
+                .bookingCode("BK-202612-010")
+                .body("Chào shop, bên mình còn lịch sáng mai không?")
+                .build();
+        when(providerChatService.sendCustomerMessage(eq(5L), eq(50L), any(SendMessageRequest.class)))
+                .thenReturn(created);
+
+        mvc.perform(post("/api/v1/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(705))
+                .andExpect(jsonPath("$.data.bookingCode").value("BK-202612-010"));
+
+        mvc.perform(post("/api/customer/conversations/50/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.id").value(705));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/customer/conversations/{id}/read - Kiểm thử 401, 403 và 200 OK (route chính & alias)")
+    void shouldHandleMarkCustomerConversationReadEndpoint() throws Exception {
+        mvc.perform(post("/api/v1/customer/conversations/50/read").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/v1/customer/conversations/50/read")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+
+        MarkConversationReadResponse readRes = MarkConversationReadResponse.builder()
+                .conversationId(50L)
+                .markedCount(2)
+                .readAt(Instant.parse("2026-12-03T14:30:00Z"))
+                .build();
+        when(providerChatService.markCustomerConversationRead(5L, 50L)).thenReturn(readRes);
+
+        mvc.perform(post("/api/v1/customer/conversations/50/read")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.conversationId").value(50))
+                .andExpect(jsonPath("$.data.markedCount").value(2));
+
+        mvc.perform(post("/api/customer/conversations/50/read")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.markedCount").value(2));
     }
 }

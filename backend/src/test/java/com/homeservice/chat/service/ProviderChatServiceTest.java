@@ -8,12 +8,17 @@ import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.chat.dto.request.ConversationSearchFilter;
 import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.request.SendMessageRequest;
 import com.homeservice.chat.dto.response.ConversationDetailResponse;
 import com.homeservice.chat.dto.response.ConversationSummaryResponse;
+import com.homeservice.chat.dto.response.MarkConversationReadResponse;
+import com.homeservice.chat.dto.response.MessagePageResponse;
+import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
 import com.homeservice.chat.enums.ConversationType;
 import com.homeservice.chat.mapper.ConversationMapper;
+import com.homeservice.chat.mapper.MessageMapper;
 import com.homeservice.chat.repository.ConversationRepository;
 import com.homeservice.chat.repository.MessageRepository;
 import com.homeservice.common.dto.PageResponse;
@@ -70,6 +75,9 @@ class ProviderChatServiceTest {
 
     @Spy
     private ConversationMapper conversationMapper;
+
+    @Spy
+    private MessageMapper messageMapper;
 
     @InjectMocks
     private ProviderChatService providerChatService;
@@ -315,5 +323,204 @@ class ProviderChatServiceTest {
         // Cố xem phòng SUPPORT qua endpoint PROVIDER -> 404 ResourceNotFoundException
         assertThrows(ResourceNotFoundException.class,
                 () -> providerChatService.getCustomerConversationDetail(5L, 60L));
+    }
+
+    @Test
+    @DisplayName("getCustomerMessages - Tải trang mới nhất ASC, tính hasMore/nextBeforeId, chặn trùng beforeId+afterId, IDOR & SUPPORT")
+    void shouldLoadCustomerMessagesAndValidateGuards() {
+        Conversation providerConv = new Conversation();
+        providerConv.setId(50L);
+        providerConv.setType(ConversationType.PROVIDER);
+        providerConv.setCustomer(customer);
+        providerConv.setProvider(providerProfile);
+
+        Conversation supportConv = new Conversation();
+        supportConv.setId(60L);
+        supportConv.setType(ConversationType.SUPPORT);
+        supportConv.setCustomer(customer);
+
+        Booking booking = new Booking();
+        booking.setId(10L);
+        booking.setBookingCode("BK-202612-010");
+
+        Message m1 = buildMessage(1L, providerConv, customer, null, "Tin 1");
+        Message m2 = buildMessage(2L, providerConv, providerAccount, booking, "Tin 2");
+        Message m3 = buildMessage(3L, providerConv, customer, null, "Tin 3");
+
+        when(conversationRepository.findByIdWithDetails(50L)).thenReturn(Optional.of(providerConv));
+        when(conversationRepository.findByIdWithDetails(60L)).thenReturn(Optional.of(supportConv));
+        when(messageRepository.findLatestPage(eq(50L), any(Pageable.class))).thenReturn(List.of(m3, m2, m1));
+
+        MessagePageResponse page = providerChatService.getCustomerMessages(5L, 50L, null, null, 2);
+        assertThat(page.getConversationId()).isEqualTo(50L);
+        assertThat(page.getComplaintId()).isNull();
+        assertThat(page.isCanSendMessage()).isTrue();
+        assertThat(page.isHasMore()).isTrue();
+        assertThat(page.getNextBeforeId()).isEqualTo(2L);
+        assertThat(page.getLastMessageId()).isEqualTo(3L);
+        assertThat(page.getItems()).extracting(MessageResponse::getId).containsExactly(2L, 3L);
+        assertThat(page.getItems().get(0).getBookingCode()).isEqualTo("BK-202612-010");
+
+        // Truyền đồng thời beforeId & afterId -> 400 BusinessException
+        assertThrows(BusinessException.class,
+                () -> providerChatService.getCustomerMessages(5L, 50L, 10L, 5L, 20));
+
+        // IDOR -> 403
+        assertThrows(AccessDeniedException.class,
+                () -> providerChatService.getCustomerMessages(99L, 50L, null, null, 20));
+
+        // Phòng SUPPORT -> 404
+        assertThrows(ResourceNotFoundException.class,
+                () -> providerChatService.getCustomerMessages(5L, 60L, null, null, 20));
+    }
+
+    @Test
+    @DisplayName("sendCustomerMessage - Gửi tin hợp lệ kèm bookingId đúng cặp -> trả bookingCode & cập nhật conversation.updatedAt")
+    void shouldSendCustomerMessageWithMatchingBookingSuccessfully() {
+        Conversation conv = new Conversation();
+        conv.setId(50L);
+        conv.setType(ConversationType.PROVIDER);
+        conv.setCustomer(customer);
+        conv.setProvider(providerProfile);
+
+        Booking booking = new Booking();
+        booking.setId(10L);
+        booking.setBookingCode("BK-202612-010");
+        booking.setCustomer(customer);
+        booking.setProvider(providerProfile);
+
+        when(accountRepository.findById(5L)).thenReturn(Optional.of(customer));
+        when(conversationRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(conv));
+        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(messageRepository.saveAndFlush(any(Message.class))).thenAnswer(inv -> {
+            Message m = inv.getArgument(0);
+            m.setId(701L);
+            return m;
+        });
+
+        SendMessageRequest req = SendMessageRequest.builder()
+                .body("  Sáng mai anh mang thêm thang giúp em nhé  ")
+                .bookingId(10L)
+                .build();
+
+        MessageResponse res = providerChatService.sendCustomerMessage(5L, 50L, req);
+
+        assertThat(res.getId()).isEqualTo(701L);
+        assertThat(res.getBody()).isEqualTo("Sáng mai anh mang thêm thang giúp em nhé");
+        assertThat(res.getSenderId()).isEqualTo(5L);
+        assertThat(res.getSenderType()).isEqualTo(AccountType.CUSTOMER);
+        assertThat(res.getBookingId()).isEqualTo(10L);
+        assertThat(res.getBookingCode()).isEqualTo("BK-202612-010");
+        verify(conversationRepository).saveAndFlush(conv);
+    }
+
+    @Test
+    @DisplayName("sendCustomerMessage - Chặn NCC SUSPENDED (400), khách SUSPENDED (400), IDOR/sai cặp bookingId và SUPPORT (404)")
+    void shouldRejectInvalidSendCustomerMessageCases() {
+        Conversation conv = new Conversation();
+        conv.setId(50L);
+        conv.setType(ConversationType.PROVIDER);
+        conv.setCustomer(customer);
+        conv.setProvider(providerProfile);
+
+        Conversation supportConv = new Conversation();
+        supportConv.setId(60L);
+        supportConv.setType(ConversationType.SUPPORT);
+        supportConv.setCustomer(customer);
+
+        when(accountRepository.findById(5L)).thenReturn(Optional.of(customer));
+        when(conversationRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(conv));
+        when(conversationRepository.findByIdForUpdate(60L)).thenReturn(Optional.of(supportConv));
+
+        SendMessageRequest validReq = SendMessageRequest.builder().body("Xin chào shop").build();
+
+        // 1. Body toàn khoảng trắng -> 400
+        assertThrows(BusinessException.class, () -> providerChatService.sendCustomerMessage(
+                5L, 50L, SendMessageRequest.builder().body("    ").build()));
+
+        // 2. Phòng SUPPORT -> 404
+        assertThrows(ResourceNotFoundException.class,
+                () -> providerChatService.sendCustomerMessage(5L, 60L, validReq));
+
+        // 3. NCC bị SUSPENDED -> 400
+        providerAccount.setStatus(AccountStatus.SUSPENDED);
+        assertThrows(BusinessException.class,
+                () -> providerChatService.sendCustomerMessage(5L, 50L, validReq));
+        providerAccount.setStatus(AccountStatus.ACTIVE);
+
+        // 4. Đính kèm booking thuộc NCC khác -> 400
+        ProviderProfile otherProvider = new ProviderProfile();
+        otherProvider.setAccountId(9L);
+        Booking wrongPairBooking = new Booking();
+        wrongPairBooking.setId(11L);
+        wrongPairBooking.setCustomer(customer);
+        wrongPairBooking.setProvider(otherProvider);
+        when(bookingRepository.findById(11L)).thenReturn(Optional.of(wrongPairBooking));
+        assertThrows(BusinessException.class, () -> providerChatService.sendCustomerMessage(
+                5L, 50L, SendMessageRequest.builder().body("Nhầm đơn").bookingId(11L).build()));
+
+        // 5. Đính kèm booking thuộc khách khác -> 403
+        Account otherCustomer = new Account();
+        otherCustomer.setId(99L);
+        Booking otherCustBooking = new Booking();
+        otherCustBooking.setId(12L);
+        otherCustBooking.setCustomer(otherCustomer);
+        otherCustBooking.setProvider(providerProfile);
+        when(bookingRepository.findById(12L)).thenReturn(Optional.of(otherCustBooking));
+        assertThrows(AccessDeniedException.class, () -> providerChatService.sendCustomerMessage(
+                5L, 50L, SendMessageRequest.builder().body("Trộm đơn").bookingId(12L).build()));
+
+        verify(messageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("markCustomerConversationRead - Đánh dấu đã đọc thành công kể cả khi NCC SUSPENDED, chặn IDOR (403) & SUPPORT (404)")
+    void shouldMarkCustomerConversationReadAndEnforceOwnership() {
+        providerAccount.setStatus(AccountStatus.SUSPENDED);
+
+        Conversation conv = new Conversation();
+        conv.setId(50L);
+        conv.setType(ConversationType.PROVIDER);
+        conv.setCustomer(customer);
+        conv.setProvider(providerProfile);
+
+        Conversation supportConv = new Conversation();
+        supportConv.setId(60L);
+        supportConv.setType(ConversationType.SUPPORT);
+        supportConv.setCustomer(customer);
+
+        when(accountRepository.findById(5L)).thenReturn(Optional.of(customer));
+        when(conversationRepository.findByIdWithDetails(50L)).thenReturn(Optional.of(conv));
+        when(conversationRepository.findByIdWithDetails(60L)).thenReturn(Optional.of(supportConv));
+        when(messageRepository.markAsRead(eq(50L), eq(5L), any(Instant.class))).thenReturn(3);
+
+        MarkConversationReadResponse res = providerChatService.markCustomerConversationRead(5L, 50L);
+        assertThat(res.getConversationId()).isEqualTo(50L);
+        assertThat(res.getMarkedCount()).isEqualTo(3);
+        assertThat(res.getReadAt()).isNotNull();
+
+        // Phòng SUPPORT -> 404
+        assertThrows(ResourceNotFoundException.class,
+                () -> providerChatService.markCustomerConversationRead(5L, 60L));
+
+        // IDOR khách khác -> 403
+        Account otherCust = new Account();
+        otherCust.setId(99L);
+        otherCust.setAccountType(AccountType.CUSTOMER);
+        otherCust.setStatus(AccountStatus.ACTIVE);
+        when(accountRepository.findById(99L)).thenReturn(Optional.of(otherCust));
+        assertThrows(AccessDeniedException.class,
+                () -> providerChatService.markCustomerConversationRead(99L, 50L));
+    }
+
+    private Message buildMessage(Long id, Conversation conv, Account sender, Booking booking, String body) {
+        Message m = new Message();
+        m.setId(id);
+        m.setConversation(conv);
+        m.setSender(sender);
+        m.setBooking(booking);
+        m.setBody(body);
+        m.setCreatedAt(Instant.now());
+        return m;
     }
 }
