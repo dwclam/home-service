@@ -1,4 +1,4 @@
-package com.homeservice.review.dto.request;
+package com.homeservice.review.controller;
 
 import com.homeservice.common.dto.ApiError;
 import com.homeservice.common.dto.PageResponse;
