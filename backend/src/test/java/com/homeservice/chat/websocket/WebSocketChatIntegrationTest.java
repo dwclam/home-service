@@ -241,16 +241,46 @@ class WebSocketChatIntegrationTest {
         assertThat(provJson.path("message").path("bookingId").asLong()).isEqualTo(bookingOfAWithProv1.getId());
         assertThat(provJson.path("message").path("bookingCode").asText()).isEqualTo(bookingOfAWithProv1.getBookingCode());
 
-        // 3. NCC có 1 tin nhắn chưa đọc gửi cho Khách -> Khách đánh dấu đã đọc -> đẩy MESSAGES_READ tới cả hai phía
-        Conversation convEntity = conversationRepository.findById(conv.getId()).orElseThrow();
-        Message providerReply = new Message();
-        providerReply.setConversation(convEntity);
-        providerReply.setSender(provider1.getAccount());
-        providerReply.setBody("Ok em, sáng mai 9h anh có mặt đúng giờ!");
-        providerReply.setReadAt(null);
-        providerReply.setCreatedAt(Instant.now().minusSeconds(1));
-        messageRepository.saveAndFlush(providerReply);
+        // 3. NCC đánh dấu đã đọc tin nhắn vừa rồi của Khách (UC 24 API #12) -> đẩy MESSAGES_READ (readerType = PROVIDER) tới cả hai phía
+        providerChatService.markProviderConversationRead(provider1.getAccountId(), conv.getId());
 
+        String custSawProvReadRaw = customerReadQueue.poll(5, TimeUnit.SECONDS);
+        String provTabSyncReadRaw = providerReadQueue.poll(5, TimeUnit.SECONDS);
+        assertThat(custSawProvReadRaw).as("Khách hàng phải nhận read-receipt 'Đã xem' từ NCC realtime").isNotNull();
+        assertThat(provTabSyncReadRaw).as("NCC phải nhận read-receipt đồng bộ đa tab").isNotNull();
+
+        JsonNode provReadJson = objectMapper.readTree(custSawProvReadRaw);
+        assertThat(provReadJson.path("eventType").asText()).isEqualTo("MESSAGES_READ");
+        assertThat(provReadJson.path("conversationType").asText()).isEqualTo("PROVIDER");
+        assertThat(provReadJson.path("conversationId").asLong()).isEqualTo(conv.getId());
+        assertThat(provReadJson.path("readerAccountId").asLong()).isEqualTo(provider1.getAccountId());
+        assertThat(provReadJson.path("readerType").asText()).isEqualTo("PROVIDER");
+        assertThat(provReadJson.path("markedCount").asInt()).isEqualTo(1);
+
+        // 4. NCC gửi tin nhắn phản hồi thật qua sendProviderMessage (UC 24 API #11) -> đẩy MESSAGE_CREATED tới cả Khách & NCC
+        providerChatService.sendProviderMessage(
+                provider1.getAccountId(),
+                conv.getId(),
+                SendMessageRequest.builder()
+                        .body("Ok em, sáng mai 9h anh có mặt đúng giờ!")
+                        .bookingId(bookingOfAWithProv1.getId())
+                        .build()
+        );
+
+        String custRecvProvMsgRaw = customerMsgQueue.poll(5, TimeUnit.SECONDS);
+        String provEchoMsgRaw = providerMsgQueue.poll(5, TimeUnit.SECONDS);
+        assertThat(custRecvProvMsgRaw).as("Khách hàng phải nhận tin phản hồi từ NCC realtime").isNotNull();
+        assertThat(provEchoMsgRaw).as("NCC phải nhận tin nhắn của mình đồng bộ đa tab").isNotNull();
+
+        JsonNode custRecvProvJson = objectMapper.readTree(custRecvProvMsgRaw);
+        assertThat(custRecvProvJson.path("eventType").asText()).isEqualTo("MESSAGE_CREATED");
+        assertThat(custRecvProvJson.path("conversationType").asText()).isEqualTo("PROVIDER");
+        assertThat(custRecvProvJson.path("message").path("senderId").asLong()).isEqualTo(provider1.getAccountId());
+        assertThat(custRecvProvJson.path("message").path("senderType").asText()).isEqualTo("PROVIDER");
+        assertThat(custRecvProvJson.path("message").path("bookingCode").asText()).isEqualTo(bookingOfAWithProv1.getBookingCode());
+        assertThat(custRecvProvJson.path("message").path("body").asText()).isEqualTo("Ok em, sáng mai 9h anh có mặt đúng giờ!");
+
+        // 5. Khách đánh dấu đã đọc tin phản hồi của NCC (UC 13 API #6) -> đẩy MESSAGES_READ (readerType = CUSTOMER) tới cả hai phía
         providerChatService.markCustomerConversationRead(customerA.getId(), conv.getId());
 
         String providerReceiptRaw = providerReadQueue.poll(5, TimeUnit.SECONDS);

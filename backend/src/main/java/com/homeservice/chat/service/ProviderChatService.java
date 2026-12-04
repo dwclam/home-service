@@ -8,6 +8,7 @@ import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.chat.dto.request.ConversationSearchFilter;
 import com.homeservice.chat.dto.request.OpenCustomerConversationRequest;
+import com.homeservice.chat.dto.request.OpenProviderConversationRequest;
 import com.homeservice.chat.dto.request.SendMessageRequest;
 import com.homeservice.chat.dto.response.ConversationDetailResponse;
 import com.homeservice.chat.dto.response.ConversationSummaryResponse;
@@ -31,6 +32,7 @@ import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.provider.entity.ProviderProfile;
 import com.homeservice.provider.repository.ProviderProfileRepository;
+import com.homeservice.provider.service.ProviderAccountGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -70,6 +72,7 @@ public class ProviderChatService {
     private final MessageRepository messageRepository;
     private final AccountRepository accountRepository;
     private final ProviderProfileRepository providerProfileRepository;
+    private final ProviderAccountGuard providerAccountGuard;
     private final BookingRepository bookingRepository;
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
@@ -372,6 +375,311 @@ public class ProviderChatService {
         int markedCount = messageRepository.markAsRead(conversation.getId(), customerId, now);
         if (markedCount > 0) {
             publishProviderReadReceiptEvent(conversation, customerId, AccountType.CUSTOMER, markedCount, now);
+        }
+
+        return MarkConversationReadResponse.builder()
+                .conversationId(conversation.getId())
+                .markedCount(markedCount)
+                .readAt(now)
+                .build();
+    }
+
+    /**
+     * UC 24 (API #7) — Nhà cung cấp mở hoặc lấy cuộc hội thoại duy nhất với một Khách hàng (find-or-create an toàn đồng thời).
+     * Cho phép mở trực tiếp qua customerId (không bắt buộc bookingId) hoặc mở từ bookingId thuộc chính NCC này.
+     */
+    @Transactional
+    public ConversationDetailResponse openProviderConversation(
+            Long providerId,
+            OpenProviderConversationRequest request
+    ) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+
+        // 1. Kiểm tra NCC còn hoạt động và đã đổi mật khẩu lần đầu (nếu vi phạm -> 403)
+        providerAccountGuard.requireActive(providerId);
+
+        ProviderProfile provider = providerProfileRepository.findByAccountIdWithAccount(providerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ nhà cung cấp với ID: " + providerId));
+        if (provider.getAccount() == null || provider.getAccount().getAccountType() != AccountType.PROVIDER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Nhà cung cấp.");
+        }
+
+        // 2. Bắt buộc truyền ít nhất 1 trong 2: customerId hoặc bookingId
+        if (request == null || (request.getCustomerId() == null && request.getBookingId() == null)) {
+            throw new BusinessException("Vui lòng cung cấp ID khách hàng hoặc ID đơn đặt lịch để mở cuộc trò chuyện.");
+        }
+
+        // 3. Xác định targetCustomerId (kèm kiểm tra IDOR và tính khớp cặp nếu có bookingId)
+        Long targetCustomerId;
+        if (request.getBookingId() != null) {
+            Booking booking = bookingRepository.findById(request.getBookingId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch với ID: " + request.getBookingId()));
+            if (booking.getProvider() == null || !booking.getProvider().getAccountId().equals(providerId)) {
+                throw new AccessDeniedException("Bạn không có quyền mở cuộc trò chuyện từ đơn đặt lịch của nhà cung cấp khác.");
+            }
+            if (booking.getCustomer() == null) {
+                throw new BusinessException("Đơn đặt lịch không có thông tin khách hàng hợp lệ.");
+            }
+            if (request.getCustomerId() != null && !booking.getCustomer().getId().equals(request.getCustomerId())) {
+                throw new BusinessException("Đơn đặt lịch không thuộc khách hàng này.");
+            }
+            targetCustomerId = booking.getCustomer().getId();
+        } else {
+            targetCustomerId = request.getCustomerId();
+        }
+
+        // 4. Khóa bi quan dòng tài khoản khách hàng (cùng khóa với openCustomerConversation để chống race condition 2 chiều)
+        Account customer = accountRepository.findByIdForUpdate(targetCustomerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng với ID: " + targetCustomerId));
+        if (customer.getAccountType() != AccountType.CUSTOMER) {
+            throw new BusinessException("Tài khoản được chọn không phải là Khách hàng.");
+        }
+
+        // 5. Tìm hội thoại PROVIDER duy nhất hiện có của cặp (targetCustomerId, providerId)
+        Optional<Conversation> existingOpt = conversationRepository.findByTypeAndCustomerIdAndProviderAccountId(
+                ConversationType.PROVIDER,
+                targetCustomerId,
+                provider.getAccountId()
+        );
+        if (existingOpt.isPresent()) {
+            Conversation existing = existingOpt.get();
+            long unreadCount = messageRepository.countUnreadByConversationId(existing.getId(), providerId);
+            return conversationMapper.toDetailResponse(existing, AccountType.PROVIDER, false, unreadCount);
+        }
+
+        // 6. Tạo mới: kiểm tra tài khoản khách hàng đang ACTIVE
+        if (customer.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessException(
+                    "Tài khoản khách hàng hiện chưa kích hoạt hoặc đang tạm khóa, không thể bắt đầu cuộc trò chuyện mới."
+            );
+        }
+
+        Instant now = Instant.now();
+        Conversation createdConversation = new Conversation();
+        createdConversation.setType(ConversationType.PROVIDER);
+        createdConversation.setCustomer(customer);
+        createdConversation.setProvider(provider);
+        createdConversation.setComplaint(null);
+        createdConversation.setCreatedAt(now);
+        createdConversation.setUpdatedAt(now);
+
+        Conversation saved = conversationRepository.saveAndFlush(createdConversation);
+        return conversationMapper.toDetailResponse(saved, AccountType.PROVIDER, true, 0L);
+    }
+
+    /**
+     * UC 24 (API #8) — Danh sách hộp thư chat của chính Nhà cung cấp với các Khách hàng.
+     * Hỗ trợ tìm kiếm theo tên/SĐT khách, lọc unreadOnly, phân trang (tối đa 50) và nạp batch tránh N+1.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ConversationSummaryResponse> getProviderConversations(
+            Long providerId,
+            ConversationSearchFilter filter
+    ) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+        providerAccountGuard.requireActive(providerId);
+
+        int page = (filter != null && filter.getPage() != null && filter.getPage() >= 0) ? filter.getPage() : 0;
+        int size = (filter != null && filter.getSize() != null && filter.getSize() > 0)
+                ? Math.min(filter.getSize(), MAX_PAGE_SIZE)
+                : DEFAULT_PAGE_SIZE;
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))
+        );
+
+        Page<Conversation> conversationPage = conversationRepository.findAll(
+                ConversationSpecification.forProvider(providerId, filter),
+                pageable
+        );
+
+        return buildSummaryPage(conversationPage, providerId, AccountType.PROVIDER);
+    }
+
+    /**
+     * UC 24 (API #9) — Nhà cung cấp xem chi tiết một cuộc hội thoại với Khách hàng.
+     * Tách biệt tuyệt đối loại PROVIDER với SUPPORT (trả 404 nếu là SUPPORT) và chặn IDOR (403).
+     */
+    @Transactional(readOnly = true)
+    public ConversationDetailResponse getProviderConversationDetail(Long providerId, Long conversationId) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+        providerAccountGuard.requireActive(providerId);
+
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getProvider() == null || !conversation.getProvider().getAccountId().equals(providerId)) {
+            throw new AccessDeniedException("Bạn không có quyền truy cập cuộc trò chuyện của nhà cung cấp khác.");
+        }
+
+        long unreadCount = messageRepository.countUnreadByConversationId(conversation.getId(), providerId);
+        return conversationMapper.toDetailResponse(conversation, AccountType.PROVIDER, false, unreadCount);
+    }
+
+    /**
+     * UC 24 (API #10) — Nhà cung cấp lấy lịch sử tin nhắn trong cuộc hội thoại với Khách hàng (cursor beforeId + polling afterId).
+     * Danh sách items luôn được sắp xếp tăng dần theo id (ASC) để FE render thẳng khung chat.
+     */
+    @Transactional(readOnly = true)
+    public MessagePageResponse getProviderMessages(
+            Long providerId,
+            Long conversationId,
+            Long beforeId,
+            Long afterId,
+            Integer limit
+    ) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+        providerAccountGuard.requireActive(providerId);
+
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+        if (beforeId != null && afterId != null) {
+            throw new BusinessException("Không thể truyền đồng thời cả beforeId và afterId.");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getProvider() == null || !conversation.getProvider().getAccountId().equals(providerId)) {
+            throw new AccessDeniedException("Bạn không có quyền xem tin nhắn trong cuộc trò chuyện của nhà cung cấp khác.");
+        }
+
+        boolean canSend = conversationMapper.evaluateSendability(conversation).canSend();
+        return loadMessagePage(conversation.getId(), canSend, beforeId, afterId, limit);
+    }
+
+    /**
+     * UC 24 (API #11) — Nhà cung cấp gửi tin nhắn văn bản tới Khách hàng (tùy chọn đính kèm bookingId đúng cặp).
+     * Khóa bi quan dòng conversation để đồng bộ thứ tự updated_at, kiểm tra trạng thái hai bên và đẩy WebSocket AFTER_COMMIT.
+     */
+    @Transactional
+    public MessageResponse sendProviderMessage(
+            Long providerId,
+            Long conversationId,
+            SendMessageRequest request
+    ) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+        providerAccountGuard.requireActive(providerId);
+
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+        if (request == null) {
+            throw new BusinessException("Nội dung tin nhắn không được để trống.");
+        }
+
+        String trimmedBody = validateAndTrimBody(request.getBody());
+
+        Account providerAccount = accountRepository.findById(providerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản nhà cung cấp: " + providerId));
+        if (providerAccount.getAccountType() != AccountType.PROVIDER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Nhà cung cấp.");
+        }
+
+        // Khóa bi quan dòng conversation chống race condition khi 2 bên gửi tin / cập nhật đồng thời
+        Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getProvider() == null || !conversation.getProvider().getAccountId().equals(providerId)) {
+            throw new AccessDeniedException("Bạn không có quyền gửi tin nhắn vào cuộc trò chuyện của nhà cung cấp khác.");
+        }
+
+        ConversationMapper.Sendability sendability = conversationMapper.evaluateSendability(conversation);
+        if (!sendability.canSend()) {
+            throw new BusinessException(sendability.cannotSendReason());
+        }
+
+        Booking messageBooking = resolveMessageBookingForPair(
+                conversation,
+                providerId,
+                AccountType.PROVIDER,
+                request.getBookingId()
+        );
+
+        Instant now = Instant.now();
+
+        Message message = new Message();
+        message.setConversation(conversation);
+        message.setSender(providerAccount);
+        message.setBooking(messageBooking);
+        message.setBody(trimmedBody);
+        message.setReadAt(null);
+        message.setCreatedAt(now);
+        Message savedMessage = messageRepository.saveAndFlush(message);
+
+        conversation.setUpdatedAt(now);
+        conversationRepository.saveAndFlush(conversation);
+
+        MessageResponse response = messageMapper.toResponse(savedMessage);
+        publishProviderMessageEvent(conversation, response);
+        return response;
+    }
+
+    /**
+     * UC 24 (API #12) — Nhà cung cấp đánh dấu đã đọc toàn bộ tin nhắn chưa đọc từ Khách hàng trong cuộc hội thoại.
+     * Vẫn cho phép clear unread kể cả khi khách hàng đã bị SUSPENDED; đảm bảo bất biến read_at >= created_at và idempotent.
+     */
+    @Transactional
+    public MarkConversationReadResponse markProviderConversationRead(Long providerId, Long conversationId) {
+        if (providerId == null) {
+            throw new AccessDeniedException("Không xác định được tài khoản Nhà cung cấp.");
+        }
+        providerAccountGuard.requireActive(providerId);
+
+        if (conversationId == null) {
+            throw new ResourceNotFoundException("ID cuộc trò chuyện không hợp lệ");
+        }
+
+        Account providerAccount = accountRepository.findById(providerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản nhà cung cấp: " + providerId));
+        if (providerAccount.getAccountType() != AccountType.PROVIDER) {
+            throw new AccessDeniedException("Tài khoản không có vai trò Nhà cung cấp.");
+        }
+
+        Conversation conversation = conversationRepository.findByIdWithDetails(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId));
+
+        if (conversation.getType() != ConversationType.PROVIDER) {
+            throw new ResourceNotFoundException("Không tìm thấy cuộc trò chuyện với ID: " + conversationId);
+        }
+
+        if (conversation.getProvider() == null || !conversation.getProvider().getAccountId().equals(providerId)) {
+            throw new AccessDeniedException("Bạn không có quyền cập nhật trạng thái đọc của cuộc trò chuyện khác.");
+        }
+
+        Instant now = Instant.now();
+        int markedCount = messageRepository.markAsRead(conversation.getId(), providerId, now);
+        if (markedCount > 0) {
+            publishProviderReadReceiptEvent(conversation, providerId, AccountType.PROVIDER, markedCount, now);
         }
 
         return MarkConversationReadResponse.builder()
