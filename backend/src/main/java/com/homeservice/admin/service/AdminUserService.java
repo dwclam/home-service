@@ -33,6 +33,7 @@ public class AdminUserService {
     private final RefreshTokenRepository refreshTokens;  // thu hồi refresh token
     private final AdminAuditLogService audit;            // ghi nhật ký admin
     private final Clock clock;
+    private final AdminAccountGuard adminGuard;
 
     // Danh sách: lọc tùy chọn theo loại, trạng thái, từ khóa; mới nhất trước.
     @Transactional(readOnly = true)
@@ -64,7 +65,7 @@ public class AdminUserService {
         if (adminId.equals(id)) {
             throw new BusinessException("Không thể tự khóa tài khoản của chính mình.");
         }
-        Account admin = findOrThrow(adminId);
+        Account admin = adminGuard.requireActiveAdmin(adminId);
         // Khóa dòng để nối tiếp với login/refresh đang chạy cùng account
         Account target = accounts.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản."));
@@ -90,7 +91,7 @@ public class AdminUserService {
     // Mở khóa: chỉ SUSPENDED; lý do không bắt buộc.
     @Transactional
     public AdminUserDetailResponse unsuspend(Long adminId, Long id, String reason) {
-        Account admin = findOrThrow(adminId);
+        Account admin = adminGuard.requireActiveAdmin(adminId);
         Account target = accounts.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản."));
         if (target.getStatus() != AccountStatus.SUSPENDED) {
