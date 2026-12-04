@@ -32,7 +32,7 @@ import java.util.Map;
 
 // UC29: API admin quản lý người dùng. Trả thẳng DTO, danh sách trả PageResponse.
 @RestController
-@RequestMapping("/api/admin/users")
+@RequestMapping({"/api/admin/users", "/api/v1/admin/users"})
 @RequiredArgsConstructor
 public class AdminUserController {
     private final AdminUserService users;

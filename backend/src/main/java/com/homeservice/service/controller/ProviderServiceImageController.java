@@ -23,7 +23,7 @@ import java.util.List;
 
 // UC19: NCC quản lý ảnh của dịch vụ của mình
 @RestController
-@RequestMapping("/api/provider/services/{serviceId}/images")
+@RequestMapping({"/api/provider/services/{serviceId}/images", "/api/v1/provider/services/{serviceId}/images"})
 @RequiredArgsConstructor
 public class ProviderServiceImageController {
 
