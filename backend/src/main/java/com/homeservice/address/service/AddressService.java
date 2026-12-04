@@ -7,6 +7,8 @@ import com.homeservice.address.dto.request.AddressRequest;
 import com.homeservice.address.dto.response.AddressResponse;
 import com.homeservice.address.repository.AddressRepository;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.account.enums.AccountStatus;
+import com.homeservice.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,9 +80,15 @@ public class AddressService {
     }
 
     // Khóa dòng account của khách để các thao tác ghi cùng khách nối tiếp nhau
+    // Khóa dòng account của khách để các thao tác ghi cùng khách nối tiếp nhau;
+    // chặn khách bị khóa (access JWT cũ vẫn dùng được đến khi hết hạn)
     private Account lockCustomer(Long customerId) {
-        return accounts.findByIdForUpdate(customerId)
+        Account customer = accounts.findByIdForUpdate(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản."));
+        if (customer.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessException("Tài khoản không ở trạng thái hoạt động nên không thể thay đổi sổ địa chỉ.");
+        }
+        return customer;
     }
 
     // Tìm đúng chủ và chưa lưu trữ; người khác hoặc không tồn tại đều 404
