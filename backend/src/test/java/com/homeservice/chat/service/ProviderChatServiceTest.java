@@ -17,6 +17,10 @@ import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
 import com.homeservice.chat.enums.ConversationType;
+import com.homeservice.chat.event.ChatMessageCreatedEvent;
+import com.homeservice.chat.event.ChatMessagesReadEvent;
+import com.homeservice.chat.event.ChatReadReceiptEvent;
+import com.homeservice.chat.event.ChatRealtimeMessageEvent;
 import com.homeservice.chat.mapper.ConversationMapper;
 import com.homeservice.chat.mapper.MessageMapper;
 import com.homeservice.chat.repository.ConversationRepository;
@@ -35,6 +39,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -78,6 +83,9 @@ class ProviderChatServiceTest {
 
     @Spy
     private MessageMapper messageMapper;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private ProviderChatService providerChatService;
@@ -412,6 +420,16 @@ class ProviderChatServiceTest {
         assertThat(res.getBookingId()).isEqualTo(10L);
         assertThat(res.getBookingCode()).isEqualTo("BK-202612-010");
         verify(conversationRepository).saveAndFlush(conv);
+
+        ArgumentCaptor<ChatMessageCreatedEvent> eventCaptor = ArgumentCaptor.forClass(ChatMessageCreatedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        ChatMessageCreatedEvent published = eventCaptor.getValue();
+        assertThat(published.recipientAccountIds()).containsExactlyInAnyOrder(5L, 2L);
+        assertThat(published.payload().getEventType()).isEqualTo(ChatRealtimeMessageEvent.EVENT_TYPE);
+        assertThat(published.payload().getConversationType()).isEqualTo(ConversationType.PROVIDER);
+        assertThat(published.payload().getConversationId()).isEqualTo(50L);
+        assertThat(published.payload().getComplaintId()).isNull();
+        assertThat(published.payload().getMessage().getId()).isEqualTo(701L);
     }
 
     @Test
@@ -498,6 +516,23 @@ class ProviderChatServiceTest {
         assertThat(res.getConversationId()).isEqualTo(50L);
         assertThat(res.getMarkedCount()).isEqualTo(3);
         assertThat(res.getReadAt()).isNotNull();
+
+        ArgumentCaptor<ChatMessagesReadEvent> readEventCaptor = ArgumentCaptor.forClass(ChatMessagesReadEvent.class);
+        verify(eventPublisher).publishEvent(readEventCaptor.capture());
+        ChatMessagesReadEvent publishedRead = readEventCaptor.getValue();
+        assertThat(publishedRead.recipientAccountIds()).containsExactlyInAnyOrder(5L, 2L);
+        assertThat(publishedRead.payload().getEventType()).isEqualTo(ChatReadReceiptEvent.EVENT_TYPE);
+        assertThat(publishedRead.payload().getConversationType()).isEqualTo(ConversationType.PROVIDER);
+        assertThat(publishedRead.payload().getConversationId()).isEqualTo(50L);
+        assertThat(publishedRead.payload().getReaderAccountId()).isEqualTo(5L);
+        assertThat(publishedRead.payload().getReaderType()).isEqualTo(AccountType.CUSTOMER);
+        assertThat(publishedRead.payload().getMarkedCount()).isEqualTo(3);
+
+        // Gọi lại khi không còn tin chưa đọc (markedCount = 0) -> không phát thêm sự kiện read-receipt
+        when(messageRepository.markAsRead(eq(50L), eq(5L), any(Instant.class))).thenReturn(0);
+        MarkConversationReadResponse idempotentRes = providerChatService.markCustomerConversationRead(5L, 50L);
+        assertThat(idempotentRes.getMarkedCount()).isZero();
+        verify(eventPublisher).publishEvent(any(ChatMessagesReadEvent.class));
 
         // Phòng SUPPORT -> 404
         assertThrows(ResourceNotFoundException.class,

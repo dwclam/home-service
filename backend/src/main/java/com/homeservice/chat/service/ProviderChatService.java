@@ -17,6 +17,10 @@ import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
 import com.homeservice.chat.enums.ConversationType;
+import com.homeservice.chat.event.ChatMessageCreatedEvent;
+import com.homeservice.chat.event.ChatMessagesReadEvent;
+import com.homeservice.chat.event.ChatReadReceiptEvent;
+import com.homeservice.chat.event.ChatRealtimeMessageEvent;
 import com.homeservice.chat.mapper.ConversationMapper;
 import com.homeservice.chat.mapper.MessageMapper;
 import com.homeservice.chat.repository.ConversationRepository;
@@ -28,6 +32,7 @@ import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.provider.entity.ProviderProfile;
 import com.homeservice.provider.repository.ProviderProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -40,9 +45,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,6 +73,7 @@ public class ProviderChatService {
     private final BookingRepository bookingRepository;
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * UC 13 (API #1) — Khách hàng mở hoặc lấy cuộc hội thoại duy nhất với một Nhà cung cấp (find-or-create an toàn đồng thời).
@@ -322,7 +330,9 @@ public class ProviderChatService {
         conversation.setUpdatedAt(now);
         conversationRepository.saveAndFlush(conversation);
 
-        return messageMapper.toResponse(savedMessage);
+        MessageResponse response = messageMapper.toResponse(savedMessage);
+        publishProviderMessageEvent(conversation, response);
+        return response;
     }
 
     /**
@@ -360,12 +370,64 @@ public class ProviderChatService {
 
         Instant now = Instant.now();
         int markedCount = messageRepository.markAsRead(conversation.getId(), customerId, now);
+        if (markedCount > 0) {
+            publishProviderReadReceiptEvent(conversation, customerId, AccountType.CUSTOMER, markedCount, now);
+        }
 
         return MarkConversationReadResponse.builder()
                 .conversationId(conversation.getId())
                 .markedCount(markedCount)
                 .readAt(now)
                 .build();
+    }
+
+    protected void publishProviderMessageEvent(Conversation conversation, MessageResponse response) {
+        Set<Long> recipients = collectProviderConversationRecipients(conversation);
+        if (recipients.isEmpty()) {
+            return;
+        }
+        ChatRealtimeMessageEvent payload = ChatRealtimeMessageEvent.builder()
+                .eventType(ChatRealtimeMessageEvent.EVENT_TYPE)
+                .conversationType(ConversationType.PROVIDER)
+                .conversationId(conversation.getId())
+                .complaintId(null)
+                .message(response)
+                .build();
+        eventPublisher.publishEvent(new ChatMessageCreatedEvent(recipients, payload));
+    }
+
+    protected void publishProviderReadReceiptEvent(
+            Conversation conversation,
+            Long readerAccountId,
+            AccountType readerType,
+            int markedCount,
+            Instant readAt
+    ) {
+        Set<Long> recipients = collectProviderConversationRecipients(conversation);
+        if (recipients.isEmpty()) {
+            return;
+        }
+        ChatReadReceiptEvent payload = ChatReadReceiptEvent.builder()
+                .eventType(ChatReadReceiptEvent.EVENT_TYPE)
+                .conversationType(ConversationType.PROVIDER)
+                .conversationId(conversation.getId())
+                .readerAccountId(readerAccountId)
+                .readerType(readerType)
+                .markedCount(markedCount)
+                .readAt(readAt)
+                .build();
+        eventPublisher.publishEvent(new ChatMessagesReadEvent(recipients, payload));
+    }
+
+    private Set<Long> collectProviderConversationRecipients(Conversation conversation) {
+        Set<Long> recipients = new LinkedHashSet<>();
+        if (conversation.getCustomer() != null && conversation.getCustomer().getId() != null) {
+            recipients.add(conversation.getCustomer().getId());
+        }
+        if (conversation.getProvider() != null && conversation.getProvider().getAccountId() != null) {
+            recipients.add(conversation.getProvider().getAccountId());
+        }
+        return recipients;
     }
 
     protected MessagePageResponse loadMessagePage(
