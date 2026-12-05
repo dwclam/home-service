@@ -1,6 +1,7 @@
 package com.homeservice.review.controller;
 
 import com.homeservice.common.dto.ApiError;
+import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.review.dto.request.CreateReviewRequest;
 import com.homeservice.review.dto.response.ReviewResponse;
 import com.homeservice.review.service.CustomerReviewService;
@@ -24,8 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.Map;
 
-// UC12: đánh giá đơn của khách. Trả thẳng DTO (không bọc StandardResponse).
-// Cùng đường dẫn gốc với controller đơn của Thuỷ nhưng khác đường con nên không trùng.
+// UC12: đánh giá đơn của khách. Bọc StandardResponse.
 @RestController
 @RequestMapping({"/api/customer/bookings", "/api/v1/customer/bookings"})
 @RequiredArgsConstructor
@@ -39,18 +39,18 @@ public class CustomerReviewController {
 
     @PostMapping("/{bookingId}/review")
     @ResponseStatus(HttpStatus.CREATED)
-    public ReviewResponse create(@AuthenticationPrincipal CurrentAccount me,
-                                 @PathVariable Long bookingId,
-                                 @Valid @RequestBody CreateReviewRequest request) {
-        return reviews.create(me.getId(), bookingId, request);
+    public StandardResponse<ReviewResponse> create(@AuthenticationPrincipal CurrentAccount me,
+                                                   @PathVariable Long bookingId,
+                                                   @Valid @RequestBody CreateReviewRequest request) {
+        return StandardResponse.success("Đã gửi đánh giá", reviews.create(me.getId(), bookingId, request));
     }
 
     @GetMapping("/{bookingId}/review")
-    public ReviewResponse get(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long bookingId) {
-        return reviews.get(me.getId(), bookingId);
+    public StandardResponse<ReviewResponse> get(@AuthenticationPrincipal CurrentAccount me,
+                                                @PathVariable Long bookingId) {
+        return StandardResponse.success(reviews.get(me.getId(), bookingId));
     }
 
-    // bookingId không phải số: trả VALIDATION_ERROR giống các controller khác
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError invalidParameter(MethodArgumentTypeMismatchException exception) {

@@ -1,5 +1,6 @@
 package com.homeservice.service.controller;
 
+import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.security.CurrentAccount;
 import com.homeservice.service.dto.AddServiceImageRequest;
 import com.homeservice.service.dto.ReorderServiceImagesRequest;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// UC19: NCC quản lý ảnh của dịch vụ của mình
+// UC19: NCC quản lý ảnh của dịch vụ của mình. Bọc StandardResponse.
 @RestController
 @RequestMapping({"/api/provider/services/{serviceId}/images", "/api/v1/provider/services/{serviceId}/images"})
 @RequiredArgsConstructor
@@ -31,34 +32,34 @@ public class ProviderServiceImageController {
 
     // Danh sách ảnh của dịch vụ (kèm id để xóa hoặc đổi thứ tự)
     @GetMapping
-    public List<ServiceImageResponse> list(@AuthenticationPrincipal CurrentAccount me,
-                                           @PathVariable Long serviceId) {
-        return serviceImageService.list(me.getId(), serviceId);
+    public StandardResponse<List<ServiceImageResponse>> list(@AuthenticationPrincipal CurrentAccount me,
+                                                             @PathVariable Long serviceId) {
+        return StandardResponse.success(serviceImageService.list(me.getId(), serviceId));
     }
 
     // Thêm một ảnh vào cuối danh sách
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ServiceImageResponse add(@AuthenticationPrincipal CurrentAccount me,
-                                    @PathVariable Long serviceId,
-                                    @Valid @RequestBody AddServiceImageRequest req) {
-        return serviceImageService.add(me.getId(), serviceId, req);
+    public StandardResponse<ServiceImageResponse> add(@AuthenticationPrincipal CurrentAccount me,
+                                                      @PathVariable Long serviceId,
+                                                      @Valid @RequestBody AddServiceImageRequest req) {
+        return StandardResponse.success("Đã thêm ảnh", serviceImageService.add(me.getId(), serviceId, req));
     }
 
-    // Xóa một ảnh
+    // Xóa một ảnh. Đổi từ 204 sang 200 vì không thể bọc body vào 204.
     @DeleteMapping("/{imageId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal CurrentAccount me,
-                       @PathVariable Long serviceId,
-                       @PathVariable Long imageId) {
+    public StandardResponse<Void> delete(@AuthenticationPrincipal CurrentAccount me,
+                                         @PathVariable Long serviceId,
+                                         @PathVariable Long imageId) {
         serviceImageService.delete(me.getId(), serviceId, imageId);
+        return StandardResponse.success("Đã xóa ảnh", null);
     }
 
     // Đổi thứ tự: gửi danh sách id ảnh theo thứ tự mới
     @PutMapping("/order")
-    public List<ServiceImageResponse> reorder(@AuthenticationPrincipal CurrentAccount me,
-                                              @PathVariable Long serviceId,
-                                              @Valid @RequestBody ReorderServiceImagesRequest req) {
-        return serviceImageService.reorder(me.getId(), serviceId, req);
+    public StandardResponse<List<ServiceImageResponse>> reorder(@AuthenticationPrincipal CurrentAccount me,
+                                                                @PathVariable Long serviceId,
+                                                                @Valid @RequestBody ReorderServiceImagesRequest req) {
+        return StandardResponse.success("Đã đổi thứ tự ảnh", serviceImageService.reorder(me.getId(), serviceId, req));
     }
 }

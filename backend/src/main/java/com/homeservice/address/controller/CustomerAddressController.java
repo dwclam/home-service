@@ -4,6 +4,7 @@ import com.homeservice.address.dto.request.AddressRequest;
 import com.homeservice.address.dto.response.AddressResponse;
 import com.homeservice.address.service.AddressService;
 import com.homeservice.common.dto.ApiError;
+import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.security.CurrentAccount;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,7 +28,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.List;
 import java.util.Map;
 
-// UC37: sổ địa chỉ của khách. Trả thẳng DTO (không bọc StandardResponse).
+// UC37: sổ địa chỉ của khách. Bọc StandardResponse.
 @RestController
 @RequestMapping({"/api/customer/addresses", "/api/v1/customer/addresses"})
 @RequiredArgsConstructor
@@ -40,40 +41,43 @@ public class CustomerAddressController {
     }
 
     @GetMapping
-    public List<AddressResponse> list(@AuthenticationPrincipal CurrentAccount me) {
-        return addresses.list(me.getId());
+    public StandardResponse<List<AddressResponse>> list(@AuthenticationPrincipal CurrentAccount me) {
+        return StandardResponse.success(addresses.list(me.getId()));
     }
 
     @GetMapping("/{id}")
-    public AddressResponse get(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long id) {
-        return addresses.get(me.getId(), id);
+    public StandardResponse<AddressResponse> get(@AuthenticationPrincipal CurrentAccount me,
+                                                 @PathVariable Long id) {
+        return StandardResponse.success(addresses.get(me.getId(), id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AddressResponse create(@AuthenticationPrincipal CurrentAccount me,
-                                  @Valid @RequestBody AddressRequest request) {
-        return addresses.create(me.getId(), request);
+    public StandardResponse<AddressResponse> create(@AuthenticationPrincipal CurrentAccount me,
+                                                    @Valid @RequestBody AddressRequest request) {
+        return StandardResponse.success("Đã thêm địa chỉ", addresses.create(me.getId(), request));
     }
 
     @PutMapping("/{id}")
-    public AddressResponse update(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long id,
-                                  @Valid @RequestBody AddressRequest request) {
-        return addresses.update(me.getId(), id, request);
+    public StandardResponse<AddressResponse> update(@AuthenticationPrincipal CurrentAccount me,
+                                                    @PathVariable Long id,
+                                                    @Valid @RequestBody AddressRequest request) {
+        return StandardResponse.success("Đã cập nhật địa chỉ", addresses.update(me.getId(), id, request));
     }
 
     @PutMapping("/{id}/default")
-    public AddressResponse setDefault(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long id) {
-        return addresses.setDefault(me.getId(), id);
+    public StandardResponse<AddressResponse> setDefault(@AuthenticationPrincipal CurrentAccount me,
+                                                        @PathVariable Long id) {
+        return StandardResponse.success("Đã đặt làm địa chỉ mặc định", addresses.setDefault(me.getId(), id));
     }
 
+    // Đổi từ 204 sang 200 vì không thể bọc body vào 204
     @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void archive(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long id) {
+    public StandardResponse<Void> archive(@AuthenticationPrincipal CurrentAccount me, @PathVariable Long id) {
         addresses.archive(me.getId(), id);
+        return StandardResponse.success("Đã lưu trữ địa chỉ", null);
     }
 
-    // id không phải số: trả VALIDATION_ERROR giống các controller khác
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError invalidParameter(MethodArgumentTypeMismatchException exception) {

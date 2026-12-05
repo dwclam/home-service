@@ -2,6 +2,7 @@ package com.homeservice.review.controller;
 
 import com.homeservice.common.dto.ApiError;
 import com.homeservice.common.dto.PageResponse;
+import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.review.dto.response.ProviderReviewResponse;
 import com.homeservice.review.dto.response.ProviderReviewSummaryResponse;
 import com.homeservice.review.service.ProviderReviewService;
@@ -22,7 +23,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.Map;
 
-// UC25: NCC xem đánh giá của mình. URL không chứa id NCC; id lấy từ token đăng nhập.
+// UC25: NCC xem đánh giá của mình. Bọc StandardResponse; id NCC lấy từ token.
 @RestController
 @RequestMapping({"/api/provider/reviews", "/api/v1/provider/reviews"})
 @RequiredArgsConstructor
@@ -34,24 +35,23 @@ public class ProviderReviewController {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 
-    // GET /api/provider/reviews?serviceId=&rating=&page=&size=
     @GetMapping
-    public PageResponse<ProviderReviewResponse> list(@AuthenticationPrincipal CurrentAccount me,
-                                                     @RequestParam(required = false) Long serviceId,
-                                                     @RequestParam(required = false) Integer rating,
-                                                     @RequestParam(defaultValue = "0") int page,
-                                                     @RequestParam(defaultValue = "20") int size) {
-        return reviews.list(me.getId(), serviceId, rating, page, size);
+    public StandardResponse<PageResponse<ProviderReviewResponse>> list(
+            @AuthenticationPrincipal CurrentAccount me,
+            @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) Integer rating,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return StandardResponse.success(reviews.list(me.getId(), serviceId, rating, page, size));
     }
 
-    // GET /api/provider/reviews/summary?serviceId=
     @GetMapping("/summary")
-    public ProviderReviewSummaryResponse summary(@AuthenticationPrincipal CurrentAccount me,
-                                                 @RequestParam(required = false) Long serviceId) {
-        return reviews.summary(me.getId(), serviceId);
+    public StandardResponse<ProviderReviewSummaryResponse> summary(
+            @AuthenticationPrincipal CurrentAccount me,
+            @RequestParam(required = false) Long serviceId) {
+        return StandardResponse.success(reviews.summary(me.getId(), serviceId));
     }
 
-    // Tham số không phải số: trả VALIDATION_ERROR giống các controller khác
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError invalidParameter(MethodArgumentTypeMismatchException exception) {

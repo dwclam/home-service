@@ -9,6 +9,7 @@ import com.homeservice.admin.dto.response.AdminUserSummaryResponse;
 import com.homeservice.admin.service.AdminUserService;
 import com.homeservice.common.dto.ApiError;
 import com.homeservice.common.dto.PageResponse;
+import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.security.CurrentAccount;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -30,52 +31,49 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.Map;
 
-// UC29: API admin quản lý người dùng. Trả thẳng DTO, danh sách trả PageResponse.
+// UC29: API admin quản lý người dùng. Bọc StandardResponse.
 @RestController
 @RequestMapping({"/api/admin/users", "/api/v1/admin/users"})
 @RequiredArgsConstructor
 public class AdminUserController {
     private final AdminUserService users;
 
-    // Dữ liệu tài khoản không được cache
     @ModelAttribute
     void preventCaching(HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 
-    // GET /api/admin/users?type=&status=&keyword=&page=&size=
     @GetMapping
-    public PageResponse<AdminUserSummaryResponse> list(
+    public StandardResponse<PageResponse<AdminUserSummaryResponse>> list(
             @RequestParam(required = false) AccountType type,
             @RequestParam(required = false) AccountStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return users.list(type, status, keyword, page, size);
+        return StandardResponse.success(users.list(type, status, keyword, page, size));
     }
 
     @GetMapping("/{id}")
-    public AdminUserDetailResponse detail(@PathVariable Long id) {
-        return users.detail(id);
+    public StandardResponse<AdminUserDetailResponse> detail(@PathVariable Long id) {
+        return StandardResponse.success(users.detail(id));
     }
 
-    // Khóa: body bắt buộc có reason
     @PostMapping("/{id}/suspend")
-    public AdminUserDetailResponse suspend(@AuthenticationPrincipal CurrentAccount admin,
-                                           @PathVariable Long id,
-                                           @Valid @RequestBody SuspendUserRequest request) {
-        return users.suspend(admin.getId(), id, request.getReason());
+    public StandardResponse<AdminUserDetailResponse> suspend(@AuthenticationPrincipal CurrentAccount admin,
+                                                             @PathVariable Long id,
+                                                             @Valid @RequestBody SuspendUserRequest request) {
+        return StandardResponse.success("Đã khóa tài khoản",
+                users.suspend(admin.getId(), id, request.getReason()));
     }
 
-    // Mở khóa: body không bắt buộc
     @PostMapping("/{id}/unsuspend")
-    public AdminUserDetailResponse unsuspend(@AuthenticationPrincipal CurrentAccount admin,
-                                             @PathVariable Long id,
-                                             @Valid @RequestBody(required = false) UnsuspendUserRequest request) {
-        return users.unsuspend(admin.getId(), id, request == null ? null : request.getReason());
+    public StandardResponse<AdminUserDetailResponse> unsuspend(@AuthenticationPrincipal CurrentAccount admin,
+                                                               @PathVariable Long id,
+                                                               @Valid @RequestBody(required = false) UnsuspendUserRequest request) {
+        return StandardResponse.success("Đã mở khóa tài khoản",
+                users.unsuspend(admin.getId(), id, request == null ? null : request.getReason()));
     }
 
-    // type/status sai giá trị hoặc id không phải số: trả VALIDATION_ERROR giống controller duyệt NCC
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError invalidParameter(MethodArgumentTypeMismatchException exception) {
