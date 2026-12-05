@@ -1,9 +1,12 @@
 package com.homeservice.review.repository;
 
 import com.homeservice.review.entity.Review;
+import com.homeservice.review.enums.ReviewStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,4 +46,25 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             + "group by r.rating")
     List<Object[]> countByRatingForProvider(@Param("providerId") Long providerId,
                                             @Param("serviceId") Long serviceId);
+
+    // UC52: khóa dòng đánh giá khi admin ẩn/hiện, tránh hai admin ghi đè nhau
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Review r where r.id = :id")
+    Optional<Review> findByIdForUpdate(@Param("id") Long id);
+
+    // UC52: danh sách cho admin, lọc tùy chọn theo trạng thái, số sao, NCC; mới nhất trước.
+    @Query(value = "select r from Review r join fetch r.booking b join fetch b.customer "
+            + "join fetch b.provider p join fetch p.account "
+            + "where (:status is null or r.status = :status) "
+            + "and (:rating is null or r.rating = :rating) "
+            + "and (:providerId is null or p.accountId = :providerId) "
+            + "order by r.createdAt desc, r.id desc",
+            countQuery = "select count(r) from Review r "
+                    + "where (:status is null or r.status = :status) "
+                    + "and (:rating is null or r.rating = :rating) "
+                    + "and (:providerId is null or r.booking.provider.accountId = :providerId)")
+    Page<Review> searchForAdmin(@Param("status") ReviewStatus status,
+                                @Param("rating") Integer rating,
+                                @Param("providerId") Long providerId,
+                                Pageable pageable);
 }
