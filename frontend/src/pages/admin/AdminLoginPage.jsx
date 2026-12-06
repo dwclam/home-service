@@ -15,13 +15,20 @@ import { FormField } from '../../components/ui/FormField'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 
 const resolveAdminRedirect = (fromState) => {
-  if (typeof fromState === 'string' && fromState.startsWith('/admin')) {
+  if (
+    typeof fromState === 'string' &&
+    fromState.startsWith('/admin') &&
+    !fromState.startsWith('/admin/login')
+  ) {
     return fromState
   }
-  if (fromState?.pathname?.startsWith('/admin')) {
+  if (
+    fromState?.pathname?.startsWith('/admin') &&
+    !fromState.pathname.startsWith('/admin/login')
+  ) {
     return `${fromState.pathname}${fromState.search || ''}`
   }
-  return '/admin/categories'
+  return '/admin/dashboard'
 }
 
 export const AdminLoginPage = () => {
