@@ -96,6 +96,10 @@ public class SecurityConfig {
                 paths.matcher("/api/provider-applications"),
                 paths.matcher("/api/provider-applications/verify-email"),
                 paths.matcher("/api/provider-applications/resend-verification"));
+        var publicCallbackEndpoints = new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, "/api/payments/vnpay/ipn"),
+                paths.matcher(HttpMethod.GET, "/api/payments/vnpay/return")
+        );
         var adminEndpoints = new OrRequestMatcher(paths.matcher("/api/admin/**"), paths.matcher("/api/v1/admin/**"));
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -127,7 +131,7 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .oauth2ResourceServer(resource -> resource
-                        .bearerTokenResolver(request -> cookieEndpoints.matches(request)
+                        .bearerTokenResolver(request -> (cookieEndpoints.matches(request) || publicCallbackEndpoints.matches(request))
                                 ? null : bearerTokens.resolve(request))
                         .jwt(jwt -> jwt.decoder(accessJwtDecoder).jwtAuthenticationConverter(token -> {
                             String role = token.getClaimAsString("role");
@@ -142,6 +146,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf",
+                                "/api/payments/vnpay/ipn", "/api/payments/vnpay/return",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/login/admin",
                                 "/api/auth/login/provider", "/api/auth/register/customer",

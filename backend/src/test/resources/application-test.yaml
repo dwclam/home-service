@@ -44,3 +44,7 @@ app:
       request-expire-minutes: 30
       deposit-due-minutes: 15
       balance-due-hours: 24
+  payment:
+    enabled: false
+    vnpay:
+      frontend-result-url: http://localhost:5173/payments/result

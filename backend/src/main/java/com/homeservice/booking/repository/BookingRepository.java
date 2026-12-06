@@ -38,6 +38,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
            "WHERE b.id = :id")
     Optional<Booking> findByIdWithDetails(@Param("id") Long id);
 
+    /**
+     * Scalar customer ID lookup so callers can verify booking ownership BEFORE acquiring
+     * a pessimistic write lock on {@code Booking} without loading a {@code Booking} entity
+     * into Hibernate's 1st-level cache.
+     */
+    @Query("SELECT b.customer.id FROM Booking b WHERE b.id = :id")
+    Optional<Long> findCustomerIdById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Booking b WHERE b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
@@ -137,7 +145,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     );
 
     /**
-     * Tìm danh sách đơn PENDING_PROVIDER đã quá hạn phản hồi của NCC (requestExpiresAt <= now).
+     * Tìm danh sách đơn PENDING_PROVIDER đã quá hạn phản hồi của NCC (requestExpiresAt < now).
      */
     List<Booking> findByStatusAndRequestExpiresAtBefore(
             BookingStatus status,
@@ -146,9 +154,27 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     );
 
     /**
-     * Tìm danh sách đơn PENDING_DEPOSIT đã quá hạn thanh toán tiền cọc (depositDueAt <= now).
+     * Tìm danh sách đơn PENDING_PROVIDER đến hoặc quá hạn phản hồi của NCC (requestExpiresAt <= now).
+     */
+    List<Booking> findByStatusAndRequestExpiresAtLessThanEqual(
+            BookingStatus status,
+            Instant now,
+            Pageable pageable
+    );
+
+    /**
+     * Tìm danh sách đơn PENDING_DEPOSIT đã quá hạn thanh toán tiền cọc (depositDueAt < now).
      */
     List<Booking> findByStatusAndDepositDueAtBefore(
+            BookingStatus status,
+            Instant now,
+            Pageable pageable
+    );
+
+    /**
+     * Tìm danh sách đơn PENDING_DEPOSIT đến hoặc quá hạn thanh toán tiền cọc (depositDueAt <= now).
+     */
+    List<Booking> findByStatusAndDepositDueAtLessThanEqual(
             BookingStatus status,
             Instant now,
             Pageable pageable
@@ -162,6 +188,22 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
            "AND b.status = 'PENDING_DEPOSIT' AND b.depositDueAt <= :now " +
            "AND b.startsAt < :endsAt AND b.endsAt > :startsAt")
     List<Booking> findOverduePendingDepositOverlapping(
+            @Param("providerId") Long providerId,
+            @Param("startsAt") Instant startsAt,
+            @Param("endsAt") Instant endsAt,
+            @Param("now") Instant now
+    );
+
+    /**
+     * Khóa bi quan theo thứ tự ID tăng dần các đơn PENDING_DEPOSIT quá hạn cọc chồng lấn khung giờ [startsAt, endsAt].
+     * Caller phải khóa ProviderProfile trước khi gọi để giữ thứ tự khóa nhất quán: ProviderProfile -> Booking -> Payment.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.provider.accountId = :providerId " +
+           "AND b.status = 'PENDING_DEPOSIT' AND b.depositDueAt <= :now " +
+           "AND b.startsAt < :endsAt AND b.endsAt > :startsAt " +
+           "ORDER BY b.id ASC")
+    List<Booking> findOverduePendingDepositOverlappingForUpdate(
             @Param("providerId") Long providerId,
             @Param("startsAt") Instant startsAt,
             @Param("endsAt") Instant endsAt,

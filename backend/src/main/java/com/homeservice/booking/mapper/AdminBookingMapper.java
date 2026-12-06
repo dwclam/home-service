@@ -5,11 +5,7 @@ import com.homeservice.booking.dto.response.AdminBookingDetailResponse;
 import com.homeservice.booking.dto.response.AdminBookingSummaryResponse;
 import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.entity.BookingStatusHistory;
-import com.homeservice.booking.enums.BookingStatus;
-import com.homeservice.booking.enums.TerminationReason;
 import com.homeservice.payment.entity.PaymentTransaction;
-import com.homeservice.payment.enums.PaymentKind;
-import com.homeservice.payment.enums.PaymentStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -145,52 +141,8 @@ public class AdminBookingMapper {
             Long terminatedById = booking.getTerminatedByAccount() != null ? booking.getTerminatedByAccount().getId() : null;
             String terminatedByName = booking.getTerminatedByAccount() != null ? booking.getTerminatedByAccount().getDisplayName() : null;
 
-            // Xác định xem đơn đã từng nộp cọc thành công hay chưa
-            boolean hasPaidDeposit = false;
-            Long recordedRefundDue = null;
-
-            if (paymentTransactions != null) {
-                for (PaymentTransaction tx : paymentTransactions) {
-                    if (tx.getKind() == PaymentKind.DEPOSIT && tx.getStatus() == PaymentStatus.SUCCEEDED) {
-                        hasPaidDeposit = true;
-                        if (tx.getRefundDueVnd() != null) {
-                            recordedRefundDue = tx.getRefundDueVnd();
-                        }
-                        break;
-                    }
-                }
-            }
-
-            if (!hasPaidDeposit && booking.getGrossCollectedVnd() != null && booking.getGrossCollectedVnd() > 0) {
-                hasPaidDeposit = true;
-            }
-
-            if (!hasPaidDeposit && statusHistories != null) {
-                hasPaidDeposit = statusHistories.stream()
-                        .anyMatch(h -> h.getToStatus() == BookingStatus.CONFIRMED || h.getFromStatus() == BookingStatus.CONFIRMED);
-            }
-
-            // Các lý do kết thúc trước khi cọc thì chắc chắn không có tiền cọc thực thu
-            if (booking.getTerminationReasonCode() == TerminationReason.PROVIDER_RESPONSE_TIMEOUT
-                    || booking.getTerminationReasonCode() == TerminationReason.DEPOSIT_TIMEOUT
-                    || booking.getTerminationReasonCode() == TerminationReason.PROVIDER_REJECT
-                    || booking.getStatus() == BookingStatus.EXPIRED
-                    || booking.getStatus() == BookingStatus.REJECTED) {
-                hasPaidDeposit = false;
-            }
-
-            Long estimatedRefund = 0L;
-            if (hasPaidDeposit) {
-                if (recordedRefundDue != null) {
-                    estimatedRefund = recordedRefundDue;
-                } else if (booking.getRefundPercent() != null && booking.getDepositAmountVnd() != null) {
-                    estimatedRefund = Math.round(booking.getDepositAmountVnd() * booking.getRefundPercent() / 100.0);
-                }
-            } else {
-                estimatedRefund = 0L;
-            }
-
-            Long refundedAmount = booking.getRefundedVnd() != null ? booking.getRefundedVnd() : 0L;
+            Long estimatedRefund = BookingMapper.resolveRefundDueVnd(booking, paymentTransactions);
+            Long refundedAmount = booking.getRefundedVnd();
 
             terminationResponse = AdminBookingDetailResponse.BookingTerminationResponse.builder()
                     .terminationKind(booking.getTerminationKind())

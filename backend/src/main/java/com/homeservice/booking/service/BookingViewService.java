@@ -13,6 +13,7 @@ import com.homeservice.booking.repository.BookingStatusHistoryRepository;
 import com.homeservice.booking.repository.BookingViewRepository;
 import com.homeservice.common.dto.PageResponse;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
 import com.homeservice.provider.service.ProviderAccountGuard;
 import lombok.RequiredArgsConstructor;
@@ -56,11 +57,12 @@ public class BookingViewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch"));
 
         List<BookingStatusHistory> history = historyRepository.findByBookingIdOrderByCreatedAtAsc(bookingId);
-        BookingPaymentSummaryResponse paymentSummary = bookingViewMapper.toPaymentSummary(
-                paymentTransactionRepository.findByBookingId(bookingId));
+        List<PaymentTransaction> payments = paymentTransactionRepository.findByBookingId(bookingId);
+        BookingPaymentSummaryResponse paymentSummary = bookingViewMapper.toPaymentSummary(payments);
 
         return bookingViewMapper.maskForCustomer(
-                bookingViewMapper.toViewDetail(booking, history, paymentSummary));    }
+                bookingViewMapper.toViewDetail(booking, history, payments, paymentSummary));
+    }
 
     // ===== UC40: NCC =====
 

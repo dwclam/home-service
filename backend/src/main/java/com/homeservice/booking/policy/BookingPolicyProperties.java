@@ -1,5 +1,6 @@
 package com.homeservice.booking.policy;
 
+import com.homeservice.payment.util.MoneyMath;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
@@ -102,7 +103,7 @@ public class BookingPolicyProperties {
      * Tính toán số tiền cọc (làm tròn theo quy tắc ROUND_HALF_UP).
      */
     public long calculateDepositAmountVnd(long totalAmountVnd) {
-        return Math.round(totalAmountVnd * (double) depositPercent / 100.0);
+        return MoneyMath.percentageHalfUp(totalAmountVnd, depositPercent);
     }
 
     /**

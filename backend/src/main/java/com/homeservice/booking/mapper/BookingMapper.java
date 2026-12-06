@@ -3,41 +3,36 @@ package com.homeservice.booking.mapper;
 import com.homeservice.booking.dto.response.BookingDetailResponse;
 import com.homeservice.booking.dto.response.BookingResponse;
 import com.homeservice.booking.entity.Booking;
-import com.homeservice.booking.enums.BookingStatus;
-import com.homeservice.booking.enums.TerminationReason;
+import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.enums.PaymentAllocationStatus;
+import com.homeservice.payment.enums.PaymentStatus;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 public class BookingMapper {
 
+    /**
+     * Maps booking fields without fabricating money values from BookingStatus.
+     * When payment transaction records are not supplied, estimatedRefundAmountVnd remains null
+     * and refundedAmountVnd reflects only the persisted booking.refundedVnd snapshot.
+     */
     public BookingDetailResponse toDetailResponse(Booking booking) {
+        return toDetailResponse(booking, null);
+    }
+
+    /**
+     * Maps booking fields together with verified payment transactions so refund obligations
+     * come from payment_transactions rather than status/snapshot heuristics.
+     */
+    public BookingDetailResponse toDetailResponse(Booking booking, List<PaymentTransaction> paymentTransactions) {
         if (booking == null) {
             return null;
         }
 
-        Long estimatedRefund = null;
-        Long refundedAmount = null;
-        if (booking.getTerminationKind() != null || booking.getTerminatedAt() != null) {
-            refundedAmount = booking.getRefundedVnd() != null ? booking.getRefundedVnd() : 0L;
-        } else {
-            refundedAmount = booking.getRefundedVnd();
-        }
-
-        if (booking.getRefundPercent() != null && booking.getDepositAmountVnd() != null) {
-            boolean hasPaidDeposit = true;
-            if (booking.getTerminationReasonCode() == TerminationReason.PROVIDER_RESPONSE_TIMEOUT
-                    || booking.getTerminationReasonCode() == TerminationReason.DEPOSIT_TIMEOUT
-                    || booking.getTerminationReasonCode() == TerminationReason.PROVIDER_REJECT
-                    || booking.getStatus() == BookingStatus.EXPIRED
-                    || booking.getStatus() == BookingStatus.REJECTED) {
-                hasPaidDeposit = false;
-            }
-            if (hasPaidDeposit) {
-                estimatedRefund = Math.round(booking.getDepositAmountVnd() * booking.getRefundPercent() / 100.0);
-            } else {
-                estimatedRefund = 0L;
-            }
-        }
+        Long estimatedRefund = resolveRefundDueVnd(booking, paymentTransactions);
+        Long refundedAmount = booking.getRefundedVnd();
 
         return BookingDetailResponse.builder()
                 .id(booking.getId())
@@ -90,6 +85,42 @@ public class BookingMapper {
                 .estimatedRefundAmountVnd(estimatedRefund)
                 .refundedAmountVnd(refundedAmount)
                 .build();
+    }
+
+    /**
+     * Computes verified refund obligation from payment_transactions.
+     * Returns null when payment data is unavailable or any payment is still unresolved
+     * (CREATED / PENDING / UNKNOWN, or SUCCEEDED with null refundDueVnd).
+     */
+    public static Long resolveRefundDueVnd(Booking booking, List<PaymentTransaction> paymentTransactions) {
+        if (paymentTransactions == null) {
+            return null;
+        }
+        long totalRefundDue = 0L;
+        boolean hasAnySucceeded = false;
+        for (PaymentTransaction tx : paymentTransactions) {
+            if (tx == null || tx.getStatus() == null) {
+                return null;
+            }
+            PaymentStatus status = tx.getStatus();
+            if (status == PaymentStatus.CREATED
+                    || status == PaymentStatus.PENDING
+                    || status == PaymentStatus.UNKNOWN) {
+                return null;
+            }
+            if (status == PaymentStatus.SUCCEEDED) {
+                hasAnySucceeded = true;
+                if (tx.getAllocationStatus() == PaymentAllocationStatus.UNRESOLVED
+                        || tx.getRefundDueVnd() == null) {
+                    return null;
+                }
+                totalRefundDue += tx.getRefundDueVnd();
+            }
+        }
+        if (hasAnySucceeded || booking.getTerminationKind() != null || booking.getTerminatedAt() != null) {
+            return totalRefundDue;
+        }
+        return null;
     }
 
     public BookingResponse toSummaryResponse(Booking booking) {

@@ -246,6 +246,42 @@ class SecurityConfigTests {
         assertThat(passwordEncoder.encode("Test-only-password-123!")).isNotEqualTo(hash);
     }
 
+    @Test
+    void onlyVnpayIpnAndReturnGetRoutesArePublicInPaymentModule() throws Exception {
+        MvcResult ipnResult = mvc.perform(get("/api/payments/vnpay/ipn"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").isNotEmpty())
+                .andExpect(cookie().doesNotExist("JSESSIONID"))
+                .andReturn();
+        assertThat(ipnResult.getRequest().getSession(false)).isNull();
+
+        MvcResult returnResult = mvc.perform(get("/api/payments/vnpay/return"))
+                .andExpect(status().isFound())
+                .andExpect(header().exists(HttpHeaders.LOCATION))
+                .andExpect(cookie().doesNotExist("JSESSIONID"))
+                .andReturn();
+        assertThat(returnResult.getRequest().getSession(false)).isNull();
+
+        // Invalid/expired Bearer header on public GET callback routes must be ignored (never 401)
+        mvc.perform(get("/api/payments/vnpay/ipn")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.expired.jwt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").isNotEmpty());
+
+        mvc.perform(get("/api/payments/vnpay/return")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.expired.jwt"))
+                .andExpect(status().isFound())
+                .andExpect(header().exists(HttpHeaders.LOCATION));
+
+        // POST to IPN and other /api/payments/** routes remain protected
+        mvc.perform(withCsrfCookie(post("/api/payments/vnpay/ipn")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/payments/vnpay/other"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(withCsrfCookie(post("/api/v1/customer/payments/1/sync")))
+                .andExpect(status().isUnauthorized());
+    }
+
     private MockHttpServletRequestBuilder withCsrfCookie(MockHttpServletRequestBuilder request) throws Exception {
         // Use the real cookie/header flow; csrf() replaces the filter's repository in tests.
         MvcResult response = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();

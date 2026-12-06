@@ -1,0 +1,96 @@
+package com.homeservice.payment.controller;
+
+import com.homeservice.common.dto.StandardResponse;
+import com.homeservice.payment.dto.request.CreatePaymentRequest;
+import com.homeservice.payment.dto.response.PaymentDetailResponse;
+import com.homeservice.payment.dto.response.PaymentResponse;
+import com.homeservice.payment.service.CustomerPaymentService;
+import com.homeservice.payment.service.CustomerPaymentSyncService;
+import com.homeservice.security.CurrentAccount;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Authenticated customer payment endpoints under {@code /api/v1/customer} (UC09, UC43).
+ */
+@RestController
+@RequestMapping("/api/v1/customer")
+public class CustomerPaymentController {
+
+    private final CustomerPaymentService customerPaymentService;
+    private final CustomerPaymentSyncService customerPaymentSyncService;
+
+    public CustomerPaymentController(
+            CustomerPaymentService customerPaymentService,
+            CustomerPaymentSyncService customerPaymentSyncService
+    ) {
+        this.customerPaymentService = customerPaymentService;
+        this.customerPaymentSyncService = customerPaymentSyncService;
+    }
+
+    @PostMapping("/bookings/{bookingId}/payments")
+    public ResponseEntity<StandardResponse<PaymentResponse>> createPayment(
+            @AuthenticationPrincipal CurrentAccount currentAccount,
+            @PathVariable Long bookingId,
+            @Valid @RequestBody CreatePaymentRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        String clientIp = servletRequest != null ? servletRequest.getRemoteAddr() : "127.0.0.1";
+        CustomerPaymentService.CreatePaymentOutcome outcome = customerPaymentService.createPaymentAttempt(
+                currentAccount != null ? currentAccount.getId() : null,
+                bookingId,
+                request,
+                clientIp
+        );
+
+        HttpStatus status = outcome.created() ? HttpStatus.CREATED : HttpStatus.OK;
+        String message = outcome.created()
+                ? "Khởi tạo lượt thanh toán thành công"
+                : "Trả lại lượt thanh toán đã khởi tạo";
+
+        return ResponseEntity.status(status)
+                .cacheControl(CacheControl.noStore())
+                .body(StandardResponse.success(message, outcome.response()));
+    }
+
+    @GetMapping("/payments/{paymentId}")
+    public ResponseEntity<StandardResponse<PaymentDetailResponse>> getPaymentDetail(
+            @AuthenticationPrincipal CurrentAccount currentAccount,
+            @PathVariable Long paymentId
+    ) {
+        PaymentDetailResponse detail = customerPaymentService.getPaymentDetailForCustomer(
+                currentAccount != null ? currentAccount.getId() : null,
+                paymentId
+        );
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(StandardResponse.success("Lấy thông tin giao dịch thanh toán thành công", detail));
+    }
+
+    @PostMapping("/payments/{paymentId}/sync")
+    public ResponseEntity<StandardResponse<PaymentDetailResponse>> syncPayment(
+            @AuthenticationPrincipal CurrentAccount currentAccount,
+            @PathVariable Long paymentId,
+            HttpServletRequest servletRequest
+    ) {
+        String clientIp = servletRequest != null ? servletRequest.getRemoteAddr() : "127.0.0.1";
+        PaymentDetailResponse detail = customerPaymentSyncService.syncPaymentForCustomer(
+                currentAccount != null ? currentAccount.getId() : null,
+                paymentId,
+                clientIp
+        );
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(StandardResponse.success("Đồng bộ trạng thái giao dịch thanh toán thành công", detail));
+    }
+}

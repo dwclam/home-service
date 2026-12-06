@@ -3,6 +3,8 @@ package com.homeservice.common.exception;
 import com.homeservice.common.dto.ApiError;
 import com.homeservice.auth.exception.AuthException;
 import com.homeservice.auth.exception.LoginRateLimitException;
+import com.homeservice.payment.dto.response.PaymentApiError;
+import com.homeservice.payment.exception.PaymentException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
@@ -48,6 +50,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AuthException.class)
     ResponseEntity<ApiError> handleAuth(AuthException exception) {
         return ResponseEntity.status(exception.getStatus()).body(new ApiError(exception.getCode(), exception.getMessage()));
+    }
+
+    @ExceptionHandler(PaymentException.class)
+    public ResponseEntity<ApiError> handlePayment(PaymentException exception) {
+        ApiError body = exception.getExistingPaymentId() != null
+                ? new PaymentApiError(exception.getCode(), exception.getMessage(), exception.getExistingPaymentId())
+                : new ApiError(exception.getCode(), exception.getMessage());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.getStatus());
+        if (exception.getRetryAfterSeconds() != null && exception.getRetryAfterSeconds() > 0) {
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.getRetryAfterSeconds()));
+        }
+        return response.body(body);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

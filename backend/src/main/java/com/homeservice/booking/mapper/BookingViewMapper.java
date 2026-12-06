@@ -61,25 +61,41 @@ public class BookingViewMapper {
         boolean balancePaid = false;
         boolean unresolved = false;
 
-        for (PaymentTransaction p : payments) {
-            if (p.getStatus() == PaymentStatus.SUCCEEDED) {
-                if (p.getReceivedAmountVnd() != null) {
-                    paid += p.getReceivedAmountVnd();
+        if (payments == null) {
+            unresolved = true;
+        } else {
+            for (PaymentTransaction p : payments) {
+                if (p == null || p.getStatus() == null) {
+                    unresolved = true;
+                    continue;
                 }
-                if (p.getRefundDueVnd() != null) {
-                    refundDue += p.getRefundDueVnd();
-                }
-                // Khoản thu hợp lệ đã áp vào nghĩa vụ cọc hoặc phần còn lại
-                if (p.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
-                    if (p.getKind() == PaymentKind.DEPOSIT) {
-                        depositPaid = true;
-                    } else if (p.getKind() == PaymentKind.BALANCE) {
-                        balancePaid = true;
+                if (p.getStatus() == PaymentStatus.SUCCEEDED) {
+                    if (p.getReceivedAmountVnd() != null) {
+                        paid += p.getReceivedAmountVnd();
+                    } else {
+                        unresolved = true;
                     }
+                    if (p.getAllocationStatus() == PaymentAllocationStatus.UNRESOLVED
+                            || p.getRefundDueVnd() == null) {
+                        // Giao dịch đã thu thành công nhưng chưa phân loại/chốt nghĩa vụ hoàn -> chưa xác định
+                        unresolved = true;
+                    } else {
+                        refundDue += p.getRefundDueVnd();
+                    }
+                    // Khoản thu hợp lệ đã áp vào nghĩa vụ cọc hoặc phần còn lại
+                    if (p.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
+                        if (p.getKind() == PaymentKind.DEPOSIT) {
+                            depositPaid = true;
+                        } else if (p.getKind() == PaymentKind.BALANCE) {
+                            balancePaid = true;
+                        }
+                    }
+                } else if (p.getStatus() == PaymentStatus.CREATED
+                        || p.getStatus() == PaymentStatus.PENDING
+                        || p.getStatus() == PaymentStatus.UNKNOWN) {
+                    // Còn giao dịch chưa rõ kết quả nên chưa xác định được số cần hoàn
+                    unresolved = true;
                 }
-            } else if (p.getStatus() == PaymentStatus.PENDING || p.getStatus() == PaymentStatus.UNKNOWN) {
-                // Còn giao dịch chưa rõ kết quả nên chưa xác định được số cần hoàn
-                unresolved = true;
             }
         }
 
@@ -95,9 +111,17 @@ public class BookingViewMapper {
     public BookingViewDetailResponse toViewDetail(Booking booking,
                                                   List<BookingStatusHistory> history,
                                                   BookingPaymentSummaryResponse paymentSummary) {
+        return toViewDetail(booking, history, null, paymentSummary);
+    }
+
+    // Ghép chi tiết kèm danh sách payment thực tế để ước tính hoàn tiền đồng nhất với paymentSummary
+    public BookingViewDetailResponse toViewDetail(Booking booking,
+                                                  List<BookingStatusHistory> history,
+                                                  List<PaymentTransaction> payments,
+                                                  BookingPaymentSummaryResponse paymentSummary) {
         BookingViewDetailResponse r = new BookingViewDetailResponse();
         // Chép toàn bộ trường của BookingDetailResponse sang bản kế thừa
-        BeanUtils.copyProperties(bookingMapper.toDetailResponse(booking), r);
+        BeanUtils.copyProperties(bookingMapper.toDetailResponse(booking, payments), r);
         r.setPaymentSummary(paymentSummary);
         r.setHistory(history.stream().map(this::toHistoryItem).toList());
         return r;

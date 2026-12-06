@@ -19,6 +19,7 @@ import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.booking.enums.SettlementStatus;
 import com.homeservice.booking.enums.TerminationKind;
 import com.homeservice.booking.enums.TerminationReason;
+import com.homeservice.booking.exception.BookingExpiredException;
 import com.homeservice.booking.mapper.BookingMapper;
 import com.homeservice.booking.policy.BookingPolicyProperties;
 import com.homeservice.booking.repository.BookingRepository;
@@ -31,29 +32,35 @@ import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.DataConflictException;
 import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.enums.RefundReason;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
+import com.homeservice.payment.util.MoneyMath;
 import com.homeservice.provider.entity.ProviderProfile;
 import com.homeservice.provider.repository.ProviderAvailabilityRepository;
-import lombok.RequiredArgsConstructor;
+import com.homeservice.provider.repository.ProviderProfileRepository;
 import com.homeservice.booking.policy.BookingExpirationProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class BookingService {
+
+    public static final String REASON_DEPOSIT_CONFIRMED = "DEPOSIT_CONFIRMED";
 
     private final BookingRepository bookingRepository;
     private final BookingStatusHistoryRepository historyRepository;
@@ -61,12 +68,44 @@ public class BookingService {
     private final CustomerAddressRepository customerAddressRepository;
     private final ServiceOfferingRepository serviceOfferingRepository;
     private final ProviderAvailabilityRepository providerAvailabilityRepository;
+    private final ProviderProfileRepository providerProfileRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final BookingMapper bookingMapper;
     private final BookingPolicyProperties policyProperties;
     private final BookingExpirationService bookingExpirationService;
+    private final Clock clock;
 
     @Autowired
+    public BookingService(
+            BookingRepository bookingRepository,
+            BookingStatusHistoryRepository historyRepository,
+            AccountRepository accountRepository,
+            CustomerAddressRepository customerAddressRepository,
+            ServiceOfferingRepository serviceOfferingRepository,
+            ProviderAvailabilityRepository providerAvailabilityRepository,
+            ProviderProfileRepository providerProfileRepository,
+            PaymentTransactionRepository paymentTransactionRepository,
+            BookingMapper bookingMapper,
+            BookingPolicyProperties policyProperties,
+            BookingExpirationService bookingExpirationService,
+            Clock clock
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.historyRepository = historyRepository;
+        this.accountRepository = accountRepository;
+        this.customerAddressRepository = customerAddressRepository;
+        this.serviceOfferingRepository = serviceOfferingRepository;
+        this.providerAvailabilityRepository = providerAvailabilityRepository;
+        this.providerProfileRepository = providerProfileRepository;
+        this.paymentTransactionRepository = paymentTransactionRepository;
+        this.bookingMapper = bookingMapper;
+        this.policyProperties = policyProperties;
+        this.clock = clock != null ? clock : Clock.systemUTC();
+        this.bookingExpirationService = bookingExpirationService != null
+                ? bookingExpirationService
+                : new BookingExpirationService(bookingRepository, historyRepository, new BookingExpirationProperties(), this.clock);
+    }
+
     public BookingService(
             BookingRepository bookingRepository,
             BookingStatusHistoryRepository historyRepository,
@@ -79,18 +118,9 @@ public class BookingService {
             BookingPolicyProperties policyProperties,
             BookingExpirationService bookingExpirationService
     ) {
-        this.bookingRepository = bookingRepository;
-        this.historyRepository = historyRepository;
-        this.accountRepository = accountRepository;
-        this.customerAddressRepository = customerAddressRepository;
-        this.serviceOfferingRepository = serviceOfferingRepository;
-        this.providerAvailabilityRepository = providerAvailabilityRepository;
-        this.paymentTransactionRepository = paymentTransactionRepository;
-        this.bookingMapper = bookingMapper;
-        this.policyProperties = policyProperties;
-        this.bookingExpirationService = bookingExpirationService != null
-                ? bookingExpirationService
-                : new BookingExpirationService(bookingRepository, historyRepository, new BookingExpirationProperties(), Clock.systemUTC());
+        this(bookingRepository, historyRepository, accountRepository, customerAddressRepository,
+                serviceOfferingRepository, providerAvailabilityRepository, null, paymentTransactionRepository,
+                bookingMapper, policyProperties, bookingExpirationService, Clock.systemUTC());
     }
 
     public BookingService(
@@ -105,8 +135,8 @@ public class BookingService {
             BookingPolicyProperties policyProperties
     ) {
         this(bookingRepository, historyRepository, accountRepository, customerAddressRepository,
-                serviceOfferingRepository, providerAvailabilityRepository, paymentTransactionRepository,
-                bookingMapper, policyProperties, null);
+                serviceOfferingRepository, providerAvailabilityRepository, null, paymentTransactionRepository,
+                bookingMapper, policyProperties, null, Clock.systemUTC());
     }
 
     @Transactional
@@ -116,10 +146,10 @@ public class BookingService {
                 customerId, request.getClientRequestKey()
         );
         if (existing.isPresent()) {
-            return bookingMapper.toDetailResponse(existing.get());
+            return mapBookingDetail(existing.get());
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // 2. Validate Customer Status
         Account customer = accountRepository.findById(customerId)
@@ -252,7 +282,7 @@ public class BookingService {
         // request_expires_at = min(now + requestExpireMinutes, starts_at - requestExpireMinutes) (MD01)
         Instant requestExpiresAt = policyProperties.calculateRequestExpiresAt(now, startsAt);
 
-        String bookingCode = generateBookingCode();
+        String bookingCode = generateBookingCode(now);
 
         // 9. Build Booking Entity
         Booking booking = new Booking();
@@ -286,6 +316,8 @@ public class BookingService {
         booking.setSystemRefundPercent(systemRefundPercent);
         booking.setSettlementStatus(SettlementStatus.DRAFT);
         booking.setCustomerNote(request.getCustomerNote() != null ? request.getCustomerNote().trim() : null);
+        booking.setCreatedAt(now);
+        booking.setUpdatedAt(now);
 
         Booking savedBooking = bookingRepository.save(booking);
 
@@ -298,19 +330,20 @@ public class BookingService {
         history.setActorAccount(customer);
         history.setReasonCode("BOOKING_CREATED");
         history.setNote("Khách hàng tạo yêu cầu đặt lịch");
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return bookingMapper.toDetailResponse(savedBooking, List.of());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingExpiredException.class)
     public BookingDetailResponse cancelBookingByCustomer(Long customerId, Long bookingId, CancelBookingRequest request) {
         // 1. Validate customer account exists
         Account customer = accountRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin khách hàng"));
 
-        // 2. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 2. Lock booking (lock order: Booking -> Payment)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
 
         // 3. Ownership check: Must be the customer who created this booking
@@ -325,54 +358,35 @@ public class BookingService {
 
         // 5. Status & Timing checks
         BookingStatus currentStatus = booking.getStatus();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         int refundPercent;
-        long refundDueVnd = 0L;
 
         switch (currentStatus) {
             case PENDING_PROVIDER -> {
-                // Endpoint Lazy Check (MD01 / UC 51): Kiem tra deadline phan hoi cua NCC
+                // Endpoint Lazy Check (MD01 / UC 51): expire in the SAME transaction to avoid self-deadlock
                 if (booking.getRequestExpiresAt() != null && !now.isBefore(booking.getRequestExpiresAt())) {
-                    if (bookingExpirationService != null) {
-                        bookingExpirationService.expireSingleBookingInNewTransaction(
-                                booking.getId(),
-                                TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
-                                "Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)",
-                                now
-                        );
-                    }
-                    booking.setStatus(BookingStatus.EXPIRED);
-                    booking.setTerminationKind(TerminationKind.EXPIRE);
-                    booking.setTerminationReasonCode(TerminationReason.PROVIDER_RESPONSE_TIMEOUT);
-                    booking.setTerminationReason("Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)");
-                    booking.setTerminatedAt(now);
-                    booking.setTerminationActorType(ActorType.SYSTEM);
-                    throw new BusinessException("Đơn đặt lịch đã quá hạn phản hồi của Nhà cung cấp và đã kết thúc (EXPIRED).");
+                    bookingExpirationService.expireBookingInCurrentTransaction(
+                            booking,
+                            TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
+                            BookingExpirationService.PROVIDER_TIMEOUT_NOTE,
+                            now
+                    );
+                    throw new BookingExpiredException("Đơn đặt lịch đã quá hạn phản hồi của Nhà cung cấp và đã kết thúc (EXPIRED).");
                 }
                 refundPercent = booking.getProviderRefundPercent() != null ? booking.getProviderRefundPercent() : 100;
-                refundDueVnd = 0L;
             }
             case PENDING_DEPOSIT -> {
-                // Endpoint Lazy Check (MD01 / UC 51): Kiem tra deadline giu cho coc
+                // Endpoint Lazy Check (MD01 / UC 51): expire in the SAME transaction to avoid self-deadlock
                 if (booking.getDepositDueAt() != null && !now.isBefore(booking.getDepositDueAt())) {
-                    if (bookingExpirationService != null) {
-                        bookingExpirationService.expireSingleBookingInNewTransaction(
-                                booking.getId(),
-                                TerminationReason.DEPOSIT_TIMEOUT,
-                                "Quá thời hạn giữ chỗ chờ thanh toán cọc (15 phút hoặc sát giờ hẹn)",
-                                now
-                        );
-                    }
-                    booking.setStatus(BookingStatus.EXPIRED);
-                    booking.setTerminationKind(TerminationKind.EXPIRE);
-                    booking.setTerminationReasonCode(TerminationReason.DEPOSIT_TIMEOUT);
-                    booking.setTerminationReason("Quá thời hạn giữ chỗ chờ thanh toán cọc (15 phút hoặc sát giờ hẹn)");
-                    booking.setTerminatedAt(now);
-                    booking.setTerminationActorType(ActorType.SYSTEM);
-                    throw new BusinessException("Đơn đặt lịch đã quá thời hạn giữ chỗ chờ thanh toán cọc và đã kết thúc (EXPIRED).");
+                    bookingExpirationService.expireBookingInCurrentTransaction(
+                            booking,
+                            TerminationReason.DEPOSIT_TIMEOUT,
+                            BookingExpirationService.DEPOSIT_TIMEOUT_NOTE,
+                            now
+                    );
+                    throw new BookingExpiredException("Đơn đặt lịch đã quá thời hạn giữ chỗ chờ thanh toán cọc và đã kết thúc (EXPIRED).");
                 }
                 refundPercent = booking.getProviderRefundPercent() != null ? booking.getProviderRefundPercent() : 100;
-                refundDueVnd = 0L;
             }
             case CONFIRMED -> {
                 // Deposit was paid, checking timing vs startsAt
@@ -393,23 +407,7 @@ public class BookingService {
                     refundPercent = booking.getLateRefundPercent() != null ? booking.getLateRefundPercent() : 0;
                 }
 
-                if (refundPercent > 0 && booking.getDepositAmountVnd() != null) {
-                    refundDueVnd = Math.round(booking.getDepositAmountVnd() * refundPercent / 100.0);
-                }
-
-                final long finalRefundDueVnd = refundDueVnd;
-                // If deposit payment exists, update refund_due_vnd
-                if (paymentTransactionRepository != null) {
-                    Optional<PaymentTransaction> depositTx = paymentTransactionRepository
-                            .findFirstByBookingIdAndKindAndStatusOrderByCreatedAtDesc(
-                                    bookingId, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED
-                            );
-                    depositTx.ifPresent(tx -> {
-                        tx.setRefundDueVnd(finalRefundDueVnd);
-                        tx.setRefundReason(RefundReason.CANCEL_POLICY);
-                        paymentTransactionRepository.save(tx);
-                    });
-                }
+                applyCancellationRefundObligation(bookingId, refundPercent);
             }
             case IN_PROGRESS -> throw new BusinessException("Không thể hủy khi dịch vụ đang được thực hiện.");
             case COMPLETED -> throw new BusinessException("Không thể hủy đơn đặt lịch đã hoàn thành.");
@@ -430,7 +428,7 @@ public class BookingService {
         booking.setTerminatedAt(now);
         booking.setRefundPercent(refundPercent);
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 7. Record History
         BookingStatusHistory history = new BookingStatusHistory();
@@ -441,12 +439,13 @@ public class BookingService {
         history.setActorAccount(customer);
         history.setReasonCode("CUSTOMER_CANCEL");
         history.setNote(reasonText != null ? reasonText : "Khách hàng hủy đơn đặt lịch");
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingExpiredException.class)
     public BookingDetailResponse acceptBookingByProvider(Long providerAccountId, Long bookingId, AcceptBookingRequest request) {
         // 1. Validate provider account
         Account providerAccount = accountRepository.findById(providerAccountId)
@@ -456,8 +455,11 @@ public class BookingService {
             throw new BusinessException("Tài khoản nhà cung cấp chưa được kích hoạt hoặc đã bị khóa.");
         }
 
-        // 2. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 2. Lock ProviderProfile FIRST to serialize competing accepts/availability on this provider, then lock Booking
+        if (providerProfileRepository != null) {
+            providerProfileRepository.findByAccountIdForUpdate(providerAccountId);
+        }
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
 
         // 3. Ownership check: Must be the provider assigned to this booking
@@ -470,30 +472,22 @@ public class BookingService {
             throw new DataConflictException("Thông tin đơn đặt lịch đã bị thay đổi đồng thời. Vui lòng tải lại trang và thử lại.");
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // 5. Current status check: Must be PENDING_PROVIDER
         if (booking.getStatus() != BookingStatus.PENDING_PROVIDER) {
             throw new BusinessException("Đơn đặt lịch không ở trạng thái chờ phản hồi: " + booking.getStatus());
         }
 
-        // 6. Deadline check (MD01 / UC 51): now must be before requestExpiresAt
-        if (now.isAfter(booking.getRequestExpiresAt())) {
-            if (bookingExpirationService != null) {
-                bookingExpirationService.expireSingleBookingInNewTransaction(
-                        booking.getId(),
-                        TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
-                        "Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)",
-                        now
-                );
-            }
-            booking.setStatus(BookingStatus.EXPIRED);
-            booking.setTerminationKind(TerminationKind.EXPIRE);
-            booking.setTerminationReasonCode(TerminationReason.PROVIDER_RESPONSE_TIMEOUT);
-            booking.setTerminationReason("Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)");
-            booking.setTerminatedAt(now);
-            booking.setTerminationActorType(ActorType.SYSTEM);
-            throw new BusinessException("Yêu cầu đặt lịch đã quá hạn phản hồi của Nhà cung cấp.");
+        // 6. Deadline check (MD01 / UC 51): now must be strictly before requestExpiresAt
+        if (booking.getRequestExpiresAt() != null && !now.isBefore(booking.getRequestExpiresAt())) {
+            bookingExpirationService.expireBookingInCurrentTransaction(
+                    booking,
+                    TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
+                    BookingExpirationService.PROVIDER_TIMEOUT_NOTE,
+                    now
+            );
+            throw new BookingExpiredException("Yêu cầu đặt lịch đã quá hạn phản hồi của Nhà cung cấp.");
         }
 
         // 7. Check provider availability: must have AVAILABLE slot covering [startsAt, endsAt] and not BLOCKED
@@ -531,7 +525,7 @@ public class BookingService {
         booking.setAcceptedAt(now);
         booking.setDepositDueAt(policyProperties.calculateDepositDueAt(now, booking.getStartsAt()));
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 10. Record status history
         BookingStatusHistory history = new BookingStatusHistory();
@@ -542,12 +536,13 @@ public class BookingService {
         history.setActorAccount(providerAccount);
         history.setReasonCode("PROVIDER_ACCEPTED");
         history.setNote("Nhà cung cấp chấp nhận đơn đặt lịch");
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingExpiredException.class)
     public BookingDetailResponse rejectBookingByProvider(Long providerAccountId, Long bookingId, RejectBookingRequest request) {
         // 1. Validate request and reason
         if (request == null || request.getReason() == null || request.getReason().trim().isEmpty()) {
@@ -566,8 +561,8 @@ public class BookingService {
             throw new BusinessException("Tài khoản nhà cung cấp chưa được kích hoạt hoặc đã bị khóa.");
         }
 
-        // 3. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 3. Lock booking
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
 
         // 4. Ownership check: Must be the provider assigned to this booking
@@ -580,30 +575,22 @@ public class BookingService {
             throw new DataConflictException("Thông tin đơn đặt lịch đã bị thay đổi đồng thời. Vui lòng tải lại trang và thử lại.");
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // 6. Current status check: Must be PENDING_PROVIDER
         if (booking.getStatus() != BookingStatus.PENDING_PROVIDER) {
             throw new BusinessException("Đơn đặt lịch không ở trạng thái chờ phản hồi: " + booking.getStatus());
         }
 
-        // 7. Deadline check (MD01 / UC 51)
-        if (now.isAfter(booking.getRequestExpiresAt())) {
-            if (bookingExpirationService != null) {
-                bookingExpirationService.expireSingleBookingInNewTransaction(
-                        booking.getId(),
-                        TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
-                        "Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)",
-                        now
-                );
-            }
-            booking.setStatus(BookingStatus.EXPIRED);
-            booking.setTerminationKind(TerminationKind.EXPIRE);
-            booking.setTerminationReasonCode(TerminationReason.PROVIDER_RESPONSE_TIMEOUT);
-            booking.setTerminationReason("Quá hạn phản hồi của Nhà cung cấp (30 phút hoặc sát giờ hẹn)");
-            booking.setTerminatedAt(now);
-            booking.setTerminationActorType(ActorType.SYSTEM);
-            throw new BusinessException("Yêu cầu đặt lịch đã quá hạn phản hồi của Nhà cung cấp.");
+        // 7. Deadline check (MD01 / UC 51): now must be strictly before requestExpiresAt
+        if (booking.getRequestExpiresAt() != null && !now.isBefore(booking.getRequestExpiresAt())) {
+            bookingExpirationService.expireBookingInCurrentTransaction(
+                    booking,
+                    TerminationReason.PROVIDER_RESPONSE_TIMEOUT,
+                    BookingExpirationService.PROVIDER_TIMEOUT_NOTE,
+                    now
+            );
+            throw new BookingExpiredException("Yêu cầu đặt lịch đã quá hạn phản hồi của Nhà cung cấp.");
         }
 
         // 8. Update booking to REJECTED
@@ -616,7 +603,7 @@ public class BookingService {
         booking.setTerminatedAt(now);
         booking.setRefundPercent(booking.getProviderRefundPercent() != null ? booking.getProviderRefundPercent() : 100);
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 9. Record status history
         BookingStatusHistory history = new BookingStatusHistory();
@@ -627,12 +614,13 @@ public class BookingService {
         history.setActorAccount(providerAccount);
         history.setReasonCode(TerminationReason.PROVIDER_REJECT.name());
         history.setNote(trimmedReason);
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingExpiredException.class)
     public BookingDetailResponse cancelBookingByProvider(Long providerAccountId, Long bookingId, ProviderCancelBookingRequest request) {
         // 1. Validate request and reason
         if (request == null || request.getReason() == null || request.getReason().trim().isEmpty()) {
@@ -651,8 +639,8 @@ public class BookingService {
             throw new BusinessException("Tài khoản nhà cung cấp chưa được kích hoạt hoặc đã bị khóa.");
         }
 
-        // 3. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 3. Lock booking (lock order: Booking -> Payment)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
 
         // 4. Ownership check: Must be the provider assigned to this booking
@@ -666,48 +654,26 @@ public class BookingService {
         }
 
         BookingStatus currentStatus = booking.getStatus();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         int refundPercent = booking.getProviderRefundPercent() != null ? booking.getProviderRefundPercent() : 100;
-        long refundDueVnd = 0L;
 
         // 6. Current status & Timing checks
         switch (currentStatus) {
             case PENDING_DEPOSIT -> {
-                // Endpoint Lazy Check (MD01 / UC 51): Kiem tra deadline giu cho coc
+                // Endpoint Lazy Check (MD01 / UC 51): expire in the SAME transaction to avoid self-deadlock
                 if (booking.getDepositDueAt() != null && !now.isBefore(booking.getDepositDueAt())) {
-                    if (bookingExpirationService != null) {
-                        bookingExpirationService.expireSingleBookingInNewTransaction(
-                                booking.getId(),
-                                TerminationReason.DEPOSIT_TIMEOUT,
-                                "Quá thời hạn giữ chỗ chờ thanh toán cọc (15 phút hoặc sát giờ hẹn)",
-                                now
-                        );
-                    }
-                    booking.setStatus(BookingStatus.EXPIRED);
-                    booking.setTerminationKind(TerminationKind.EXPIRE);
-                    booking.setTerminationReasonCode(TerminationReason.DEPOSIT_TIMEOUT);
-                    booking.setTerminationReason("Quá thời hạn giữ chỗ chờ thanh toán cọc (15 phút hoặc sát giờ hẹn)");
-                    booking.setTerminatedAt(now);
-                    booking.setTerminationActorType(ActorType.SYSTEM);
-                    throw new BusinessException("Đơn đặt lịch đã quá thời hạn giữ chỗ chờ thanh toán cọc và đã kết thúc (EXPIRED).");
+                    bookingExpirationService.expireBookingInCurrentTransaction(
+                            booking,
+                            TerminationReason.DEPOSIT_TIMEOUT,
+                            BookingExpirationService.DEPOSIT_TIMEOUT_NOTE,
+                            now
+                    );
+                    throw new BookingExpiredException("Đơn đặt lịch đã quá thời hạn giữ chỗ chờ thanh toán cọc và đã kết thúc (EXPIRED).");
                 }
-                refundDueVnd = 0L;
             }
             case CONFIRMED -> {
-                // Đã thu cọc -> hoàn 100% cọc cho khách
-                refundDueVnd = booking.getDepositAmountVnd() != null ? booking.getDepositAmountVnd() : 0L;
-                final long finalRefundDueVnd = refundDueVnd;
-                if (paymentTransactionRepository != null && finalRefundDueVnd > 0) {
-                    Optional<PaymentTransaction> depositTx = paymentTransactionRepository
-                            .findFirstByBookingIdAndKindAndStatusOrderByCreatedAtDesc(
-                                    bookingId, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED
-                            );
-                    depositTx.ifPresent(tx -> {
-                        tx.setRefundDueVnd(finalRefundDueVnd);
-                        tx.setRefundReason(RefundReason.CANCEL_POLICY);
-                        paymentTransactionRepository.save(tx);
-                    });
-                }
+                // Đã thu cọc -> cập nhật nghĩa vụ hoàn 100% chỉ trên giao dịch cọc APPLIED
+                applyCancellationRefundObligation(bookingId, refundPercent);
             }
             case PENDING_PROVIDER -> throw new BusinessException("Đơn đặt lịch đang chờ phản hồi. Vui lòng sử dụng tính năng từ chối đơn đặt lịch thay vì hủy đơn.");
             case IN_PROGRESS -> throw new BusinessException("Không thể tự hủy khi dịch vụ đang được thực hiện (IN_PROGRESS). Vui lòng liên hệ Quản trị viên để được hỗ trợ xử lý sự cố.");
@@ -726,7 +692,7 @@ public class BookingService {
         booking.setTerminatedAt(now);
         booking.setRefundPercent(refundPercent);
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 8. Record Status History
         BookingStatusHistory history = new BookingStatusHistory();
@@ -737,9 +703,10 @@ public class BookingService {
         history.setActorAccount(providerAccount);
         history.setReasonCode(TerminationReason.PROVIDER_CANCEL.name());
         history.setNote(trimmedReason);
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
     @Transactional
@@ -752,8 +719,11 @@ public class BookingService {
             throw new BusinessException("Tài khoản nhà cung cấp chưa được kích hoạt hoặc đã bị khóa.");
         }
 
-        // 2. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 2. Lock ProviderProfile FIRST (serialize concurrent starts), then lock Booking
+        if (providerProfileRepository != null) {
+            providerProfileRepository.findByAccountIdForUpdate(providerAccountId);
+        }
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
 
         // 3. Ownership check: Must be the provider assigned to this booking
@@ -771,7 +741,7 @@ public class BookingService {
             throw new BusinessException("Đơn đặt lịch không ở trạng thái đã xác nhận (CONFIRMED): " + booking.getStatus());
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // 6. Timing check: Must start at or after startsAt (BR-UC22-03)
         if (now.isBefore(booking.getStartsAt())) {
@@ -791,7 +761,7 @@ public class BookingService {
         booking.setStatus(BookingStatus.IN_PROGRESS);
         booking.setStartedAt(now);
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 9. Record status history
         String noteText = (request != null && request.getNote() != null && !request.getNote().trim().isEmpty())
@@ -806,9 +776,10 @@ public class BookingService {
         history.setActorAccount(providerAccount);
         history.setReasonCode("PROVIDER_STARTED");
         history.setNote(noteText);
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
     @Transactional
@@ -821,10 +792,9 @@ public class BookingService {
             throw new BusinessException("Tài khoản nhà cung cấp chưa được kích hoạt hoặc đã bị khóa.");
         }
 
-        // 2. Find booking
-        Booking booking = bookingRepository.findById(bookingId)
+        // 2. Lock booking
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
-
 
         // 3. Ownership check: Must be the provider assigned to this booking
         if (booking.getProvider() == null || !booking.getProvider().getAccountId().equals(providerAccountId)) {
@@ -841,7 +811,7 @@ public class BookingService {
             throw new BusinessException("Đơn đặt lịch không ở trạng thái đang thực hiện (IN_PROGRESS): " + booking.getStatus());
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // 6. Timing check: completedAt must not be before startedAt (BR-UC22-06)
         if (booking.getStartedAt() != null && now.isBefore(booking.getStartedAt())) {
@@ -853,7 +823,7 @@ public class BookingService {
         booking.setCompletedAt(now);
         booking.setBalanceDueAt(policyProperties.calculateBalanceDueAt(now));
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
         // 8. Record status history
         String noteText = (request != null && request.getNote() != null && !request.getNote().trim().isEmpty())
@@ -868,15 +838,131 @@ public class BookingService {
         history.setActorAccount(providerAccount);
         history.setReasonCode("PROVIDER_COMPLETED");
         history.setNote(noteText);
+        history.setCreatedAt(now);
         historyRepository.save(history);
 
-        return bookingMapper.toDetailResponse(savedBooking);
+        return mapBookingDetail(savedBooking);
     }
 
-    private String generateBookingCode() {
+    /**
+     * Internal booking-payment integration contract (PAY-01 / UC09 / UC49).
+     * Confirms a verified deposit inside the caller's active transaction after the caller has locked
+     * the booking row via {@link BookingRepository#findByIdForUpdate(Long)}.
+     * Never expose this directly as a public REST endpoint.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DepositConfirmationResult confirmDepositForPayment(Booking lockedBooking, Instant verifiedAt, String note) {
+        if (lockedBooking == null) {
+            throw new IllegalArgumentException("Booking cần xác nhận cọc không được để trống.");
+        }
+        Instant effectiveNow = verifiedAt != null ? verifiedAt : clock.instant();
+        BookingStatus currentStatus = lockedBooking.getStatus();
+
+        return switch (currentStatus) {
+            case PENDING_DEPOSIT -> {
+                // Deadline check under lock: at or after depositDueAt is expired, never revive.
+                if (lockedBooking.getDepositDueAt() != null && !effectiveNow.isBefore(lockedBooking.getDepositDueAt())) {
+                    bookingExpirationService.expireBookingInCurrentTransaction(
+                            lockedBooking,
+                            TerminationReason.DEPOSIT_TIMEOUT,
+                            BookingExpirationService.DEPOSIT_TIMEOUT_NOTE,
+                            effectiveNow
+                    );
+                    yield new DepositConfirmationResult(
+                            DepositConfirmationResult.Outcome.EXPIRED_ON_CHECK,
+                            BookingStatus.EXPIRED,
+                            lockedBooking.getRefundPercent()
+                    );
+                }
+
+                lockedBooking.setStatus(BookingStatus.CONFIRMED);
+                Booking savedBooking = bookingRepository.saveAndFlush(lockedBooking);
+
+                BookingStatusHistory history = new BookingStatusHistory();
+                history.setBooking(savedBooking);
+                history.setFromStatus(BookingStatus.PENDING_DEPOSIT);
+                history.setToStatus(BookingStatus.CONFIRMED);
+                history.setActorType(ActorType.SYSTEM);
+                history.setActorAccount(null);
+                history.setReasonCode(REASON_DEPOSIT_CONFIRMED);
+                history.setNote(note != null && !note.isBlank()
+                        ? note.trim()
+                        : "Xác minh thanh toán cọc 30% thành công");
+                history.setCreatedAt(effectiveNow);
+                historyRepository.saveAndFlush(history);
+
+                yield new DepositConfirmationResult(
+                        DepositConfirmationResult.Outcome.CONFIRMED,
+                        BookingStatus.CONFIRMED,
+                        null
+                );
+            }
+            case CONFIRMED, IN_PROGRESS, COMPLETED -> new DepositConfirmationResult(
+                    DepositConfirmationResult.Outcome.ALREADY_CONFIRMED,
+                    currentStatus,
+                    null
+            );
+            case CANCELLED -> new DepositConfirmationResult(
+                    DepositConfirmationResult.Outcome.CANCELLED,
+                    BookingStatus.CANCELLED,
+                    lockedBooking.getRefundPercent()
+            );
+            case EXPIRED -> new DepositConfirmationResult(
+                    DepositConfirmationResult.Outcome.EXPIRED,
+                    BookingStatus.EXPIRED,
+                    lockedBooking.getRefundPercent()
+            );
+            case REJECTED -> new DepositConfirmationResult(
+                    DepositConfirmationResult.Outcome.REJECTED,
+                    BookingStatus.REJECTED,
+                    lockedBooking.getRefundPercent()
+            );
+            case PENDING_PROVIDER -> new DepositConfirmationResult(
+                    DepositConfirmationResult.Outcome.INVALID_PHASE,
+                    BookingStatus.PENDING_PROVIDER,
+                    null
+            );
+        };
+    }
+
+    /**
+     * Updates refund obligation ONLY on the SUCCEEDED + APPLIED deposit payment transaction
+     * using verified receivedAmountVnd and snapshot refundPercent (ROUND_HALF_UP).
+     * Duplicate / mismatch / late transactions (RETURN_REQUIRED) are left untouched with their full refund obligation.
+     */
+    private void applyCancellationRefundObligation(Long bookingId, int refundPercent) {
+        if (paymentTransactionRepository == null) {
+            return;
+        }
+        List<PaymentTransaction> appliedDeposits = paymentTransactionRepository
+                .findByBookingIdAndKindAndStatusAndAllocationStatusForUpdate(
+                        bookingId,
+                        PaymentKind.DEPOSIT,
+                        PaymentStatus.SUCCEEDED,
+                        PaymentAllocationStatus.APPLIED
+                );
+        for (PaymentTransaction tx : appliedDeposits) {
+            if (tx.getReceivedAmountVnd() == null) {
+                continue;
+            }
+            long calculatedRefundDue = MoneyMath.percentageHalfUp(tx.getReceivedAmountVnd(), refundPercent);
+            tx.setRefundDueVnd(calculatedRefundDue);
+            tx.setRefundReason(calculatedRefundDue > 0 ? RefundReason.CANCEL_POLICY : null);
+            paymentTransactionRepository.save(tx);
+        }
+    }
+
+    private BookingDetailResponse mapBookingDetail(Booking booking) {
+        List<PaymentTransaction> payments = paymentTransactionRepository != null
+                ? paymentTransactionRepository.findByBookingIdOrderByCreatedAtAsc(booking.getId())
+                : null;
+        return bookingMapper.toDetailResponse(booking, payments);
+    }
+
+    private String generateBookingCode(Instant now) {
         String datePart = DateTimeFormatter.ofPattern("yyyyMMdd")
                 .withZone(ZoneOffset.UTC)
-                .format(Instant.now());
+                .format(now);
         for (int i = 0; i < 10; i++) {
             String randomPart = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
             String code = "BK-" + datePart + "-" + randomPart;
@@ -884,6 +970,6 @@ public class BookingService {
                 return code;
             }
         }
-        return "BK-" + datePart + "-" + System.currentTimeMillis();
+        return "BK-" + datePart + "-" + now.toEpochMilli();
     }
 }

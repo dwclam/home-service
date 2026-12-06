@@ -19,6 +19,7 @@ import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.booking.enums.SettlementStatus;
 import com.homeservice.booking.enums.TerminationKind;
 import com.homeservice.booking.enums.TerminationReason;
+import com.homeservice.booking.exception.BookingExpiredException;
 import com.homeservice.booking.mapper.AdminBookingMapper;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.booking.repository.BookingStatusHistoryRepository;
@@ -34,7 +35,8 @@ import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.enums.RefundReason;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
-import lombok.RequiredArgsConstructor;
+import com.homeservice.payment.util.MoneyMath;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +45,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +56,6 @@ import java.util.Set;
  * Service xử lý nghiệp vụ quản trị đơn đặt lịch cho Admin (UC 31).
  */
 @Service
-@RequiredArgsConstructor
 public class AdminBookingService {
 
     public static final String ENTITY_TYPE_BOOKING = "BOOKING";
@@ -73,6 +75,42 @@ public class AdminBookingService {
     private final AdminBookingMapper adminBookingMapper;
     private final AccountRepository accountRepository;
     private final AdminAuditLogService adminAuditLogService;
+    private final Clock clock;
+
+    @Autowired
+    public AdminBookingService(
+            BookingRepository bookingRepository,
+            BookingStatusHistoryRepository bookingStatusHistoryRepository,
+            PaymentTransactionRepository paymentTransactionRepository,
+            AdminAuditLogRepository adminAuditLogRepository,
+            AdminBookingMapper adminBookingMapper,
+            AccountRepository accountRepository,
+            AdminAuditLogService adminAuditLogService,
+            Clock clock
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.bookingStatusHistoryRepository = bookingStatusHistoryRepository;
+        this.paymentTransactionRepository = paymentTransactionRepository;
+        this.adminAuditLogRepository = adminAuditLogRepository;
+        this.adminBookingMapper = adminBookingMapper;
+        this.accountRepository = accountRepository;
+        this.adminAuditLogService = adminAuditLogService;
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
+    public AdminBookingService(
+            BookingRepository bookingRepository,
+            BookingStatusHistoryRepository bookingStatusHistoryRepository,
+            PaymentTransactionRepository paymentTransactionRepository,
+            AdminAuditLogRepository adminAuditLogRepository,
+            AdminBookingMapper adminBookingMapper,
+            AccountRepository accountRepository,
+            AdminAuditLogService adminAuditLogService
+    ) {
+        this(bookingRepository, bookingStatusHistoryRepository, paymentTransactionRepository,
+                adminAuditLogRepository, adminBookingMapper, accountRepository, adminAuditLogService,
+                Clock.systemUTC());
+    }
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
             "createdAt", "startsAt", "totalAmountVnd", "status", "id"
@@ -80,9 +118,10 @@ public class AdminBookingService {
 
     /**
      * Ngoại lệ nội bộ dùng khi phát hiện đơn đã quá hạn trong lúc khóa bi quan (Lazy Expiration).
-     * Kế thừa {@link BusinessException} để trả về 400 BUSINESS_ERROR nhưng KHÔNG rollback trạng thái EXPIRED đã ghi.
+     * Kế thừa {@link BookingExpiredException} (và {@link BusinessException}) để trả về 400 BUSINESS_ERROR
+     * nhưng KHÔNG rollback trạng thái EXPIRED đã ghi.
      */
-    static class LazyExpiredBusinessException extends BusinessException {
+    static class LazyExpiredBusinessException extends BookingExpiredException {
         LazyExpiredBusinessException(String message) {
             super(message);
         }
@@ -151,7 +190,7 @@ public class AdminBookingService {
      * 2. SYSTEM_CANCEL: Hủy đơn trước khi làm (PENDING_PROVIDER, PENDING_DEPOSIT, CONFIRMED) do lỗi hệ thống / vi phạm -> hoàn 100% cọc nếu đã cọc, tự động nhả lịch.
      * Ghi kiểm toán kép nguyên tử vào booking_status_history và admin_audit_logs.
      */
-    @Transactional(noRollbackFor = LazyExpiredBusinessException.class)
+    @Transactional(noRollbackFor = BookingExpiredException.class)
     public AdminBookingDetailResponse cancelBookingByAdmin(
             Long adminId,
             Long bookingId,
@@ -175,14 +214,14 @@ public class AdminBookingService {
         String trimmedReason = validateAndTrimReason(request.getReason(), "Lý do can thiệp");
         Account adminAccount = loadActiveAdmin(adminId);
 
-        // Khóa bi quan dòng booking chống race condition
+        // Khóa bi quan dòng booking chống race condition (thứ tự khóa: Booking -> Payment)
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch với ID: " + bookingId));
 
         verifyVersionIfPresent(booking, request.getVersion());
 
         BookingStatus previousStatus = booking.getStatus();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         // Kiểm tra Lazy Expiration (MD01 / UC51) dưới khóa bi quan trước khi quyết định hủy
         checkAndCommitLazyExpirationIfOverdue(booking, now);
@@ -214,26 +253,28 @@ public class AdminBookingService {
 
         Booking savedBooking = bookingRepository.saveAndFlush(booking);
 
-        // Cập nhật nghĩa vụ hoàn cọc (refund_due_vnd) nếu đơn đã thu cọc hợp lệ (CONFIRMED / IN_PROGRESS)
+        // Cập nhật nghĩa vụ hoàn cọc (refund_due_vnd) chỉ trên khoản cọc hợp lệ SUCCEEDED + APPLIED
         Long refundDueVnd = 0L;
         Long depositPaymentTransactionId = null;
         if (previousStatus == BookingStatus.CONFIRMED || previousStatus == BookingStatus.IN_PROGRESS) {
-            List<PaymentTransaction> transactions = paymentTransactionRepository.findByBookingIdOrderByCreatedAtAsc(bookingId);
-            for (PaymentTransaction tx : transactions) {
-                boolean isValidDeposit = tx.getKind() == PaymentKind.DEPOSIT
-                        && tx.getStatus() == PaymentStatus.SUCCEEDED
-                        && (tx.getAllocationStatus() == null || tx.getAllocationStatus() == PaymentAllocationStatus.APPLIED);
-                if (isValidDeposit) {
-                    long baseAmount = tx.getReceivedAmountVnd() != null
-                            ? tx.getReceivedAmountVnd()
-                            : (savedBooking.getDepositAmountVnd() != null ? savedBooking.getDepositAmountVnd() : 0L);
-                    long calculatedRefundDue = Math.round(baseAmount * refundPercent / 100.0);
+            List<PaymentTransaction> appliedDeposits = paymentTransactionRepository
+                    .findByBookingIdAndKindAndStatusAndAllocationStatusForUpdate(
+                            bookingId,
+                            PaymentKind.DEPOSIT,
+                            PaymentStatus.SUCCEEDED,
+                            PaymentAllocationStatus.APPLIED
+                    );
+            if (!appliedDeposits.isEmpty()) {
+                PaymentTransaction tx = appliedDeposits.get(0);
+                if (tx.getReceivedAmountVnd() != null) {
+                    long calculatedRefundDue = MoneyMath.percentageHalfUp(tx.getReceivedAmountVnd(), refundPercent);
                     tx.setRefundDueVnd(calculatedRefundDue);
-                    tx.setRefundReason(RefundReason.CANCEL_POLICY);
+                    tx.setRefundReason(calculatedRefundDue > 0 ? RefundReason.CANCEL_POLICY : null);
                     paymentTransactionRepository.save(tx);
                     refundDueVnd = calculatedRefundDue;
                     depositPaymentTransactionId = tx.getId();
-                    break;
+                } else {
+                    refundDueVnd = null;
                 }
             }
         }
@@ -245,7 +286,8 @@ public class AdminBookingService {
                 BookingStatus.CANCELLED,
                 adminAccount,
                 reasonCode.name(),
-                trimmedReason
+                trimmedReason,
+                now
         );
 
         // Kiểm toán kép 2: admin_audit_logs
@@ -314,7 +356,7 @@ public class AdminBookingService {
         }
 
         String previousSettlementNote = booking.getSettlementNote();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         Map<String, Object> beforeState = new LinkedHashMap<>();
         beforeState.put("settlementStatus", previousSettlementStatus != null ? previousSettlementStatus.name() : null);
@@ -335,7 +377,8 @@ public class AdminBookingService {
                 currentStatus,
                 adminAccount,
                 ACTION_HOLD_SETTLEMENT,
-                trimmedReason
+                trimmedReason,
+                now
         );
 
         // Kiểm toán kép 2: admin_audit_logs
@@ -406,7 +449,7 @@ public class AdminBookingService {
 
         BookingStatus currentStatus = booking.getStatus();
         String previousSettlementNote = booking.getSettlementNote();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         Map<String, Object> beforeState = new LinkedHashMap<>();
         beforeState.put("settlementStatus", previousSettlementStatus.name());
@@ -424,7 +467,8 @@ public class AdminBookingService {
                 currentStatus,
                 adminAccount,
                 ACTION_RELEASE_SETTLEMENT,
-                trimmedReason
+                trimmedReason,
+                now
         );
 
         // Kiểm toán kép 2: admin_audit_logs
@@ -542,7 +586,8 @@ public class AdminBookingService {
         history.setActorAccount(null);
         history.setReasonCode(reasonCode.name());
         history.setNote(note);
-        bookingStatusHistoryRepository.save(history);
+        history.setCreatedAt(now);
+        bookingStatusHistoryRepository.saveAndFlush(history);
     }
 
     private void validateCancelStateAndReason(BookingStatus currentStatus, TerminationReason reasonCode) {
@@ -580,7 +625,8 @@ public class AdminBookingService {
             BookingStatus toStatus,
             Account adminAccount,
             String reasonCode,
-            String note
+            String note,
+            Instant now
     ) {
         BookingStatusHistory history = new BookingStatusHistory();
         history.setBooking(booking);
@@ -590,6 +636,7 @@ public class AdminBookingService {
         history.setActorAccount(adminAccount);
         history.setReasonCode(reasonCode);
         history.setNote(note);
+        history.setCreatedAt(now);
         bookingStatusHistoryRepository.save(history);
     }
 

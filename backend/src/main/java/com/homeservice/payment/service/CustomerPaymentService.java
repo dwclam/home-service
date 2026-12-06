@@ -1,0 +1,350 @@
+package com.homeservice.payment.service;
+
+import com.homeservice.booking.entity.Booking;
+import com.homeservice.booking.enums.BookingStatus;
+import com.homeservice.booking.enums.TerminationReason;
+import com.homeservice.booking.repository.BookingRepository;
+import com.homeservice.booking.service.BookingExpirationService;
+import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.payment.config.PaymentProperties;
+import com.homeservice.payment.dto.request.CreatePaymentRequest;
+import com.homeservice.payment.dto.response.PaymentDetailResponse;
+import com.homeservice.payment.dto.response.PaymentResponse;
+import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.enums.PaymentAllocationStatus;
+import com.homeservice.payment.enums.PaymentKind;
+import com.homeservice.payment.enums.PaymentStatus;
+import com.homeservice.payment.exception.BookingExpiredPaymentException;
+import com.homeservice.payment.exception.PaymentException;
+import com.homeservice.payment.gateway.GatewayPaymentUrlRequest;
+import com.homeservice.payment.gateway.GatewayPaymentUrlResult;
+import com.homeservice.payment.gateway.PaymentGateway;
+import com.homeservice.payment.gateway.vnpay.VnpayTimeUtil;
+import com.homeservice.payment.mapper.PaymentMapper;
+import com.homeservice.payment.repository.PaymentTransactionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * Customer payment creation and verified status lookup (PAY-04 / UC09; extended to BALANCE in PAY-06).
+ * <p>
+ * Canonical lock order: {@code Booking (FOR UPDATE) -> PaymentTransaction (FOR UPDATE)}.
+ * Ownership is verified via scalar projection BEFORE locking {@code Booking} so unauthorized
+ * accounts cannot acquire row locks and Hibernate's 1st-level cache is never pre-populated.
+ * Creating a payment URL NEVER confirms the booking; only verified IPN/QueryDR can confirm payment.
+ */
+@Service
+public class CustomerPaymentService {
+
+    private static final int MAX_MERCHANT_REF_ATTEMPTS = 5;
+    private static final int MERCHANT_REF_SUFFIX_LENGTH = 8;
+    private static final int MERCHANT_REF_FALLBACK_SUFFIX_LENGTH = 12;
+
+    public record CreatePaymentOutcome(boolean created, PaymentResponse response) {
+    }
+
+    private record PayableSpec(long expectedAmountVnd, Instant attemptExpiresAt) {
+    }
+
+    private final BookingRepository bookingRepository;
+    private final PaymentTransactionRepository paymentRepository;
+    private final CustomerPaymentAccessGuard customerAccessGuard;
+    private final BookingExpirationService bookingExpirationService;
+    private final PaymentGateway paymentGateway;
+    private final PaymentProperties paymentProperties;
+    private final PaymentMapper paymentMapper;
+    private final Clock clock;
+
+    public CustomerPaymentService(
+            BookingRepository bookingRepository,
+            PaymentTransactionRepository paymentRepository,
+            CustomerPaymentAccessGuard customerAccessGuard,
+            BookingExpirationService bookingExpirationService,
+            PaymentGateway paymentGateway,
+            PaymentProperties paymentProperties,
+            PaymentMapper paymentMapper,
+            Clock clock
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.paymentRepository = paymentRepository;
+        this.customerAccessGuard = customerAccessGuard;
+        this.bookingExpirationService = bookingExpirationService;
+        this.paymentGateway = paymentGateway;
+        this.paymentProperties = paymentProperties;
+        this.paymentMapper = paymentMapper;
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
+    /**
+     * Creates or idempotently replays a customer payment attempt for a booking.
+     * In PAY-04, only {@link PaymentKind#DEPOSIT} is enabled; {@link PaymentKind#BALANCE} is enabled in PAY-06.
+     */
+    @Transactional(noRollbackFor = BookingExpiredPaymentException.class)
+    public CreatePaymentOutcome createPaymentAttempt(
+            Long customerId,
+            Long bookingId,
+            CreatePaymentRequest request,
+            String clientIpAddress
+    ) {
+        if (!paymentGateway.isEnabled()) {
+            throw PaymentException.gatewayDisabled("Cổng thanh toán VNPay hiện đang tắt trên môi trường này.");
+        }
+        if (bookingId == null || bookingId <= 0) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn đặt lịch.");
+        }
+        if (request == null || request.getKind() == null || request.getClientRequestKey() == null) {
+            throw new IllegalArgumentException("Thiếu thông tin loại thanh toán hoặc clientRequestKey.");
+        }
+
+        customerAccessGuard.requireActiveCustomer(customerId);
+
+        // Scalar ownership check BEFORE acquiring Booking FOR UPDATE (avoids lock abuse and 1st-level cache stale reads)
+        Long ownerCustomerId = bookingRepository.findCustomerIdById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
+        if (!ownerCustomerId.equals(customerId)) {
+            throw PaymentException.forbidden("Bạn không có quyền thanh toán cho đơn đặt lịch này.");
+        }
+
+        // Canonical lock order: Booking (FOR UPDATE) -> PaymentTransaction (FOR UPDATE)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
+
+        if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(customerId)) {
+            throw PaymentException.forbidden("Bạn không có quyền thanh toán cho đơn đặt lịch này.");
+        }
+
+        Instant rawNow = clock.instant();
+
+        // 1. Idempotency check on (bookingId, clientRequestKey) BEFORE creating anything new
+        List<PaymentTransaction> sameKeyRows = paymentRepository.findByBookingIdAndClientRequestKey(
+                bookingId, request.getClientRequestKey()
+        );
+        if (!sameKeyRows.isEmpty()) {
+            return handleIdempotentReplay(booking, sameKeyRows, request.getKind(), rawNow, clientIpAddress);
+        }
+
+        if (request.getKind() != PaymentKind.DEPOSIT) {
+            throw PaymentException.bookingNotPayable(
+                    "Thanh toán phần còn lại (BALANCE) chưa được mở ở giai đoạn hiện tại."
+            );
+        }
+
+        // 2. Lazy-expire overdue booking in the SAME transaction (commits via noRollbackFor)
+        if (bookingExpirationService.expireIfOverdueInCurrentTransaction(booking, rawNow)) {
+            String expiredMessage = booking.getTerminationReasonCode() == TerminationReason.PROVIDER_RESPONSE_TIMEOUT
+                    ? "Đơn đặt lịch đã quá hạn phản hồi của Nhà cung cấp và đã tự động kết thúc (EXPIRED)."
+                    : "Đơn đặt lịch đã quá hạn thanh toán cọc và đã tự động kết thúc (EXPIRED).";
+            throw new BookingExpiredPaymentException(expiredMessage);
+        }
+
+        // 3. Validate booking eligibility, snapshot amount, and whole-second VNPay expiry window
+        Instant attemptCreatedAt = VnpayTimeUtil.truncateToSeconds(rawNow);
+        PayableSpec payableSpec = resolvePayableSpec(booking, request.getKind(), rawNow, attemptCreatedAt);
+
+        // 4. Lock existing transactions of this booking to enforce single-open and single-applied invariants
+        List<PaymentTransaction> existingPayments = paymentRepository.findByBookingIdForUpdate(bookingId);
+        for (PaymentTransaction tx : existingPayments) {
+            if (tx.getKind() != request.getKind()) {
+                continue;
+            }
+            if (tx.getStatus() == PaymentStatus.SUCCEEDED
+                    && tx.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
+                throw PaymentException.bookingNotPayable("Đơn đặt lịch đã hoàn tất thanh toán cho khoản này.");
+            }
+            if (PaymentTransactionRepository.OPEN_STATUSES.contains(tx.getStatus())) {
+                throw PaymentException.paymentInProgress(
+                        "Đơn đặt lịch đang có lượt thanh toán chờ xác minh. Vui lòng theo dõi hoặc đồng bộ lượt thanh toán hiện tại.",
+                        tx.getId()
+                );
+            }
+        }
+
+        // 5. Generate unique merchantReference and sign VNPay URL in memory (no network I/O)
+        String merchantReference = generateUniqueMerchantReference(bookingId, attemptCreatedAt);
+        GatewayPaymentUrlResult urlResult = paymentGateway.createPaymentUrl(new GatewayPaymentUrlRequest(
+                merchantReference,
+                payableSpec.expectedAmountVnd(),
+                buildOrderInfo(booking, request.getKind()),
+                attemptCreatedAt,
+                payableSpec.attemptExpiresAt(),
+                clientIpAddress
+        ));
+
+        // 6. Single INSERT with status=PENDING and exact Clock timestamps (no double-flush / @PreUpdate override)
+        PaymentTransaction tx = new PaymentTransaction();
+        tx.setBooking(booking);
+        tx.setKind(request.getKind());
+        tx.setProcessor(paymentGateway.processor());
+        tx.setMerchantReference(merchantReference);
+        tx.setClientRequestKey(request.getClientRequestKey());
+        tx.setExpectedAmountVnd(payableSpec.expectedAmountVnd());
+        tx.setStatus(PaymentStatus.PENDING);
+        tx.setExpiresAt(urlResult.expiresAt());
+        tx.setCreatedAt(attemptCreatedAt);
+        tx.setUpdatedAt(attemptCreatedAt);
+        PaymentTransaction saved = paymentRepository.saveAndFlush(tx);
+
+        PaymentResponse response = paymentMapper.toPaymentResponse(
+                saved, booking, urlResult.environment(), urlResult.paymentUrl()
+        );
+        return new CreatePaymentOutcome(true, response);
+    }
+
+    /**
+     * Read-only verified payment lookup strictly for the booking owner.
+     * NEVER calls the external gateway and NEVER mutates payment status (browser expiry != confirmed failure).
+     */
+    @Transactional(readOnly = true)
+    public PaymentDetailResponse getPaymentDetailForCustomer(Long customerId, Long paymentId) {
+        if (paymentId == null || paymentId <= 0) {
+            throw PaymentException.notFound("Không tìm thấy giao dịch thanh toán.");
+        }
+        customerAccessGuard.requireActiveCustomer(customerId);
+
+        PaymentTransaction tx = paymentRepository.findByIdWithBookingAndCustomer(paymentId)
+                .orElseThrow(() -> PaymentException.notFound("Không tìm thấy giao dịch thanh toán: " + paymentId));
+
+        if (tx.getBooking() == null
+                || tx.getBooking().getCustomer() == null
+                || !tx.getBooking().getCustomer().getId().equals(customerId)) {
+            throw PaymentException.forbidden("Bạn không có quyền xem giao dịch thanh toán này.");
+        }
+
+        return paymentMapper.toDetailResponse(tx, paymentGateway.environment());
+    }
+
+    private CreatePaymentOutcome handleIdempotentReplay(
+            Booking booking,
+            List<PaymentTransaction> sameKeyRows,
+            PaymentKind requestedKind,
+            Instant rawNow,
+            String clientIpAddress
+    ) {
+        PaymentTransaction matched = null;
+        for (PaymentTransaction row : sameKeyRows) {
+            if (row.getKind() == requestedKind) {
+                matched = row;
+                break;
+            }
+        }
+        if (matched == null) {
+            throw PaymentException.idempotencyKeyConflict(
+                    "clientRequestKey đã được sử dụng cho loại thanh toán khác trên đơn đặt lịch này."
+            );
+        }
+
+        // Keep booking status accurate on replay if deposit deadline already passed, without mutating payment status
+        bookingExpirationService.expireIfOverdueInCurrentTransaction(booking, rawNow);
+
+        boolean stillPayable = (matched.getStatus() == PaymentStatus.CREATED || matched.getStatus() == PaymentStatus.PENDING)
+                && isBookingStillPayableForReplay(booking, matched, rawNow)
+                && matched.getExpiresAt() != null
+                && rawNow.isBefore(matched.getExpiresAt())
+                && matched.getCreatedAt() != null
+                && matched.getExpiresAt().isAfter(VnpayTimeUtil.truncateToSeconds(matched.getCreatedAt()));
+
+        String replayUrl = null;
+        if (stillPayable) {
+            GatewayPaymentUrlResult urlResult = paymentGateway.createPaymentUrl(new GatewayPaymentUrlRequest(
+                    matched.getMerchantReference(),
+                    matched.getExpectedAmountVnd(),
+                    buildOrderInfo(booking, matched.getKind()),
+                    matched.getCreatedAt(),
+                    matched.getExpiresAt(),
+                    clientIpAddress
+            ));
+            replayUrl = urlResult.paymentUrl();
+        }
+
+        PaymentResponse response = paymentMapper.toPaymentResponse(
+                matched, booking, paymentGateway.environment(), replayUrl
+        );
+        return new CreatePaymentOutcome(false, response);
+    }
+
+    private PayableSpec resolvePayableSpec(
+            Booking booking,
+            PaymentKind kind,
+            Instant rawNow,
+            Instant attemptCreatedAt
+    ) {
+        return switch (kind) {
+            case DEPOSIT -> {
+                validateDepositBookingEligibility(booking, rawNow);
+                Long depositAmountVnd = booking.getDepositAmountVnd();
+                if (depositAmountVnd == null || depositAmountVnd <= 0) {
+                    throw PaymentException.bookingNotPayable("Số tiền cọc trên đơn đặt lịch không hợp lệ.");
+                }
+                Instant gatewayDeadline = attemptCreatedAt.plus(paymentProperties.getVnpay().getPaymentTimeout());
+                Instant bookingDeadline = VnpayTimeUtil.truncateToSeconds(booking.getDepositDueAt());
+                Instant attemptExpiresAt = gatewayDeadline.isBefore(bookingDeadline) ? gatewayDeadline : bookingDeadline;
+                if (!attemptExpiresAt.isAfter(attemptCreatedAt)) {
+                    throw PaymentException.bookingNotPayable(
+                            "Thời gian giữ chỗ thanh toán cọc còn lại dưới 1 giây, không đủ để khởi tạo giao dịch VNPay."
+                    );
+                }
+                yield new PayableSpec(depositAmountVnd, attemptExpiresAt);
+            }
+            case BALANCE -> throw PaymentException.bookingNotPayable(
+                    "Thanh toán phần còn lại (BALANCE) chưa được mở ở giai đoạn hiện tại."
+            );
+        };
+    }
+
+    private boolean isBookingStillPayableForReplay(Booking booking, PaymentTransaction matched, Instant rawNow) {
+        return switch (matched.getKind()) {
+            case DEPOSIT -> booking.getStatus() == BookingStatus.PENDING_DEPOSIT
+                    && booking.getDepositDueAt() != null
+                    && rawNow.isBefore(booking.getDepositDueAt());
+            case BALANCE -> false;
+        };
+    }
+
+    private void validateDepositBookingEligibility(Booking booking, Instant rawNow) {
+        BookingStatus status = booking.getStatus();
+        if (status == BookingStatus.EXPIRED) {
+            throw PaymentException.bookingExpired("Đơn đặt lịch đã hết hạn, không thể thanh toán cọc.");
+        }
+        if (status != BookingStatus.PENDING_DEPOSIT) {
+            throw PaymentException.bookingNotPayable(
+                    "Đơn đặt lịch không ở trạng thái chờ thanh toán cọc (PENDING_DEPOSIT). Trạng thái hiện tại: " + status
+            );
+        }
+        if (booking.getDepositDueAt() == null || !rawNow.isBefore(booking.getDepositDueAt())) {
+            throw PaymentException.bookingExpired("Đơn đặt lịch đã quá hạn thanh toán cọc.");
+        }
+    }
+
+    private String generateUniqueMerchantReference(Long bookingId, Instant createdAt) {
+        String ts = VnpayTimeUtil.formatTimestamp(createdAt);
+        for (int attempt = 0; attempt < MAX_MERCHANT_REF_ATTEMPTS; attempt++) {
+            String suffix = UUID.randomUUID().toString().replace("-", "")
+                    .substring(0, MERCHANT_REF_SUFFIX_LENGTH)
+                    .toUpperCase(Locale.ROOT);
+            String candidate = "NP" + ts + "B" + bookingId + "R" + suffix;
+            if (paymentRepository.findByMerchantReference(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+        String fallback = UUID.randomUUID().toString().replace("-", "")
+                .substring(0, MERCHANT_REF_FALLBACK_SUFFIX_LENGTH)
+                .toUpperCase(Locale.ROOT);
+        return "NP" + ts + "B" + bookingId + "R" + fallback;
+    }
+
+    private String buildOrderInfo(Booking booking, PaymentKind kind) {
+        String code = booking.getBookingCode() != null && !booking.getBookingCode().isBlank()
+                ? booking.getBookingCode()
+                : ("BK" + booking.getId());
+        if (kind == PaymentKind.DEPOSIT) {
+            return "Thanh toan coc 30 phan tram don " + code;
+        }
+        return "Thanh toan phan con lai 70 phan tram don " + code;
+    }
+}
