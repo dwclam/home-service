@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
+  LayoutDashboard,
   ClipboardList,
+  LifeBuoy,
+  FileBarChart2,
   Layers,
   UserCheck,
   Globe,
@@ -37,9 +40,24 @@ export const AdminLayout = () => {
 
   const navItems = [
     {
+      to: '/admin/dashboard',
+      label: 'Tổng quan',
+      icon: LayoutDashboard,
+    },
+    {
       to: '/admin/bookings',
       label: 'Quản lý Đơn hàng',
       icon: ClipboardList,
+    },
+    {
+      to: '/admin/complaints',
+      label: 'Khiếu nại & Hỗ trợ',
+      icon: LifeBuoy,
+    },
+    {
+      to: '/admin/reports',
+      label: 'Báo cáo & Xuất CSV',
+      icon: FileBarChart2,
     },
     {
       to: '/admin/categories',
@@ -57,7 +75,7 @@ export const AdminLayout = () => {
     <div className="min-h-screen bg-neutral-50 flex font-sans">
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-neutral-200 shrink-0">
         <div className="h-16 flex items-center justify-between px-6 border-b border-neutral-200">
-          <BrandLogo size="sm" to="/admin/bookings" />
+          <BrandLogo size="sm" to="/admin/dashboard" />
           <span className="text-xs font-medium text-neutral-500">
             Quản trị
           </span>

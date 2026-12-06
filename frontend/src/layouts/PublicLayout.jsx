@@ -71,7 +71,7 @@ function Header() {
   if (account?.accountType === 'ADMIN') {
     accountMenuLinks.push({
       label: 'Quản trị hệ thống',
-      to: '/admin/bookings',
+      to: '/admin/dashboard',
       icon: Shield,
     })
   } else if (account?.accountType === 'PROVIDER') {

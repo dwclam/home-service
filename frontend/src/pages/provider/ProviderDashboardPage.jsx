@@ -7,6 +7,8 @@ import {
   ClipboardList,
   Wrench,
   CalendarClock,
+  Star,
+  MessageSquare,
   Store,
   ArrowRight,
 } from 'lucide-react'
@@ -129,7 +131,7 @@ export const ProviderDashboardPage = () => {
         </dl>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
           {
             to: '/provider/bookings',
@@ -145,6 +147,16 @@ export const ProviderDashboardPage = () => {
             to: '/provider/availability',
             label: 'Lịch làm việc',
             icon: CalendarClock,
+          },
+          {
+            to: '/provider/reviews',
+            label: 'Đánh giá',
+            icon: Star,
+          },
+          {
+            to: '/provider/messages',
+            label: 'Tin nhắn',
+            icon: MessageSquare,
           },
           {
             to: '/provider/profile',

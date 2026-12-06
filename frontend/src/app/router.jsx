@@ -15,11 +15,17 @@ import { ProviderProfilePage } from '../pages/provider/ProviderProfilePage'
 import { ProviderServicesPage } from '../pages/provider/ProviderServicesPage'
 import { ProviderAvailabilityPage } from '../pages/provider/ProviderAvailabilityPage'
 import { ProviderBookingsPage } from '../pages/provider/ProviderBookingsPage'
+import { ProviderReviewsPage } from '../pages/provider/ProviderReviewsPage'
+import { ProviderChatPage } from '../pages/provider/ProviderChatPage'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage'
 import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage'
 import { AdminProviderApplicationsPage } from '../pages/admin/AdminProviderApplicationsPage'
 import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage'
 import { AdminBookingDetailPage } from '../pages/admin/AdminBookingDetailPage'
+import { AdminComplaintsPage } from '../pages/admin/AdminComplaintsPage'
+import { AdminComplaintDetailPage } from '../pages/admin/AdminComplaintDetailPage'
+import { AdminReportsPage } from '../pages/admin/AdminReportsPage'
 import { CreateBookingPage } from '../pages/booking/CreateBookingPage'
 import { BookingDetailPage } from '../pages/booking/BookingDetailPage'
 import { CustomerBookingsPage } from '../pages/customer/CustomerBookingsPage'
@@ -167,6 +173,14 @@ export const router = createBrowserRouter([
         element: <ProviderAvailabilityPage />,
       },
       {
+        path: 'reviews',
+        element: <ProviderReviewsPage />,
+      },
+      {
+        path: 'messages',
+        element: <ProviderChatPage />,
+      },
+      {
         path: 'profile',
         element: <ProviderProfilePage />,
       },
@@ -186,7 +200,11 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Navigate to="/admin/bookings" replace />,
+        element: <Navigate to="/admin/dashboard" replace />,
+      },
+      {
+        path: 'dashboard',
+        element: <AdminDashboardPage />,
       },
       {
         path: 'bookings',
@@ -195,6 +213,18 @@ export const router = createBrowserRouter([
       {
         path: 'bookings/:bookingId',
         element: <AdminBookingDetailPage />,
+      },
+      {
+        path: 'complaints',
+        element: <AdminComplaintsPage />,
+      },
+      {
+        path: 'complaints/:complaintId',
+        element: <AdminComplaintDetailPage />,
+      },
+      {
+        path: 'reports',
+        element: <AdminReportsPage />,
       },
       {
         path: 'categories',

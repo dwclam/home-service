@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Search,
   RefreshCw,
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   Eye,
   Ban,
+  MessageSquare,
   AlertCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -432,6 +434,17 @@ export const ProviderBookingsPage = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Link to={`/provider/messages?bookingId=${booking.id}`}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<MessageSquare className="w-4 h-4" />}
+                      >
+                        Nhắn tin
+                      </Button>
+                    </Link>
+
                     <Button
                       type="button"
                       variant="ghost"
