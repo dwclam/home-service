@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
+import { ROLE_DEFAULT_ROUTES } from '../constants/roles'
 
 export const AdminRoute = ({ children }) => {
   const location = useLocation()
@@ -35,9 +36,10 @@ export const AdminRoute = ({ children }) => {
     return <Navigate to="/admin/login" replace state={{ from: location }} />
   }
 
-  // Đã đăng nhập nhưng không phải tài khoản ADMIN
+  // Đã đăng nhập nhưng không phải tài khoản ADMIN -> về đúng trang mặc định của vai trò đó
   if (isNotAdmin) {
-    return <Navigate to="/" replace />
+    const fallbackRoute = ROLE_DEFAULT_ROUTES[account?.accountType] || '/'
+    return <Navigate to={fallbackRoute} replace />
   }
 
   return children || <Outlet />

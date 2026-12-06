@@ -12,8 +12,8 @@ export const ROLE_LABELS = {
 
 export const ROLE_DEFAULT_ROUTES = {
   [ROLES.CUSTOMER]: '/',
-  [ROLES.PROVIDER]: '/provider/profile',
-  [ROLES.ADMIN]: '/admin',
+  [ROLES.PROVIDER]: '/provider',
+  [ROLES.ADMIN]: '/admin/dashboard',
 }
 
 export default ROLES

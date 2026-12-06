@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import {
   Menu,
   X,
   LogOut,
-  Shield,
-  Briefcase,
   ClipboardList,
   LifeBuoy,
 } from 'lucide-react'
@@ -14,6 +12,7 @@ import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
 import { logout } from '../features/auth/api'
 import { clearCsrfToken } from '../lib/http'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../constants/roles'
 import { Button } from '../components/ui/Button'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
@@ -67,33 +66,20 @@ function Header() {
     .charAt(0)
     .toUpperCase()
 
-  const accountMenuLinks = []
-  if (account?.accountType === 'ADMIN') {
-    accountMenuLinks.push({
-      label: 'Quản trị hệ thống',
-      to: '/admin/dashboard',
-      icon: Shield,
-    })
-  } else if (account?.accountType === 'PROVIDER') {
-    accountMenuLinks.push({
-      label: 'Kênh Nhà cung cấp',
-      to: '/provider',
-      icon: Briefcase,
-    })
-  } else if (isAuthenticated) {
-    accountMenuLinks.push(
-      {
-        label: 'Đơn đặt của tôi',
-        to: '/customer/bookings',
-        icon: ClipboardList,
-      },
-      {
-        label: 'Hỗ trợ & Khiếu nại',
-        to: '/customer/complaints',
-        icon: LifeBuoy,
-      }
-    )
-  }
+  const accountMenuLinks = isAuthenticated
+    ? [
+        {
+          label: 'Đơn đặt của tôi',
+          to: '/customer/bookings',
+          icon: ClipboardList,
+        },
+        {
+          label: 'Hỗ trợ & Khiếu nại',
+          to: '/customer/complaints',
+          icon: LifeBuoy,
+        },
+      ]
+    : []
 
   return (
     <header id="top" className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
@@ -313,6 +299,17 @@ function Footer() {
 }
 
 export const PublicLayout = ({ children }) => {
+  const { isAuthenticated, isInitialized, account } = useAuthStore()
+  const role = account?.accountType || account?.role
+
+  if (
+    isInitialized &&
+    isAuthenticated &&
+    (role === ROLES.PROVIDER || role === ROLES.ADMIN)
+  ) {
+    return <Navigate to={ROLE_DEFAULT_ROUTES[role]} replace />
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <ScrollToTop />

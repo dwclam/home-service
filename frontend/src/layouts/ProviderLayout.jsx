@@ -8,7 +8,6 @@ import {
   Star,
   MessageSquare,
   Store,
-  Globe,
   Menu,
   X,
 } from 'lucide-react'
@@ -131,9 +130,7 @@ export const ProviderLayout = () => {
           <AccountMenu
             account={account}
             fallbackName="Nhà cung cấp"
-            menuLinks={[
-              { label: 'Về trang khách hàng', to: '/', icon: Globe },
-            ]}
+            menuLinks={[]}
             onLogout={handleLogout}
           />
         </header>

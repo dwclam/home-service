@@ -7,7 +7,6 @@ import {
   FileBarChart2,
   Layers,
   UserCheck,
-  Globe,
   Menu,
   X,
 } from 'lucide-react'
@@ -34,7 +33,7 @@ export const AdminLayout = () => {
       clearCsrfToken()
       clearAuth()
       toast.success('Đã đăng xuất tài khoản quản trị.')
-      navigate('/')
+      navigate('/admin/login')
     }
   }
 
@@ -123,9 +122,7 @@ export const AdminLayout = () => {
           <AccountMenu
             account={account}
             fallbackName="Quản trị viên"
-            menuLinks={[
-              { label: 'Về trang khách hàng', to: '/', icon: Globe },
-            ]}
+            menuLinks={[]}
             onLogout={handleLogout}
           />
         </header>
