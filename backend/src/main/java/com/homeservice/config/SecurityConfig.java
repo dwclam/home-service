@@ -147,6 +147,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf",
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/return",
+                                "/ws",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/login/admin",
                                 "/api/auth/login/provider", "/api/auth/register/customer",

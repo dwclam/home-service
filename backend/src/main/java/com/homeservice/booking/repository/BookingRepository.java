@@ -231,4 +231,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
             @Param("to") Instant to,
             @Param("now") Instant now
     );
+
+    /**
+     * UC13 / UC24 — Kiểm tra cặp Khách hàng – Nhà cung cấp đã từng có ít nhất 1 đơn đặt lịch với nhau hay chưa.
+     */
+    boolean existsByCustomerIdAndProviderAccountId(Long customerId, Long providerId);
 }

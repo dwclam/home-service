@@ -23,6 +23,7 @@ public class MessageMapper {
                 .senderType(sender != null ? sender.getAccountType() : null)
                 .senderDisplayName(sender != null ? sender.getDisplayName() : null)
                 .bookingId(message.getBooking() != null ? message.getBooking().getId() : null)
+                .bookingCode(message.getBooking() != null ? message.getBooking().getBookingCode() : null)
                 .body(message.getBody())
                 .readAt(message.getReadAt())
                 .createdAt(message.getCreatedAt())

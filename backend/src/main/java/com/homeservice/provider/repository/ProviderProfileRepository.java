@@ -19,6 +19,9 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
     @Query("SELECT p FROM ProviderProfile p WHERE p.accountId = :accountId")
     Optional<ProviderProfile> findByAccountIdForUpdate(@Param("accountId") Long accountId);
 
+    @Query("SELECT p FROM ProviderProfile p JOIN FETCH p.account WHERE p.accountId = :accountId")
+    Optional<ProviderProfile> findByAccountIdWithAccount(@Param("accountId") Long accountId);
+
     Optional<ProviderProfile> findByApplicationId(Long applicationId);
 
     boolean existsByAccountIdAndApplication_StatusAndApplication_Email(

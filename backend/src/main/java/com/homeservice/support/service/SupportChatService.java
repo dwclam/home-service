@@ -11,6 +11,9 @@ import com.homeservice.chat.dto.response.MessagePageResponse;
 import com.homeservice.chat.dto.response.MessageResponse;
 import com.homeservice.chat.entity.Conversation;
 import com.homeservice.chat.entity.Message;
+import com.homeservice.chat.enums.ConversationType;
+import com.homeservice.chat.event.ChatMessageCreatedEvent;
+import com.homeservice.chat.event.ChatRealtimeMessageEvent;
 import com.homeservice.chat.mapper.MessageMapper;
 import com.homeservice.chat.repository.ConversationRepository;
 import com.homeservice.chat.repository.MessageRepository;
@@ -20,6 +23,7 @@ import com.homeservice.support.entity.Complaint;
 import com.homeservice.support.enums.ComplaintStatus;
 import com.homeservice.support.repository.ComplaintRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,7 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Service xử lý Chat hỗ trợ (Conversation type = SUPPORT) cho Khách hàng (UC 39) và Admin (UC 33).
@@ -47,6 +53,7 @@ public class SupportChatService {
     private final BookingRepository bookingRepository;
     private final AccountRepository accountRepository;
     private final MessageMapper messageMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * UC 39 — Khách hàng lấy lịch sử tin nhắn hỗ trợ (hỗ trợ cursor beforeId và polling afterId).
@@ -141,7 +148,9 @@ public class SupportChatService {
         complaint.setUpdatedAt(now);
         complaintRepository.save(complaint);
 
-        return messageMapper.toResponse(savedMessage);
+        MessageResponse response = messageMapper.toResponse(savedMessage);
+        publishSupportMessageEvent(conversation, complaint, customerId, response);
+        return response;
     }
 
     /**
@@ -243,7 +252,38 @@ public class SupportChatService {
         complaint.setUpdatedAt(now);
         complaintRepository.saveAndFlush(complaint);
 
-        return messageMapper.toResponse(savedMessage);
+        MessageResponse response = messageMapper.toResponse(savedMessage);
+        publishSupportMessageEvent(conversation, complaint, adminAccount.getId(), response);
+        return response;
+    }
+
+    private void publishSupportMessageEvent(
+            Conversation conversation,
+            Complaint complaint,
+            Long senderAccountId,
+            MessageResponse response
+    ) {
+        Set<Long> recipients = new LinkedHashSet<>();
+        if (senderAccountId != null) {
+            recipients.add(senderAccountId);
+        }
+        if (complaint.getCustomer() != null && complaint.getCustomer().getId() != null) {
+            recipients.add(complaint.getCustomer().getId());
+        }
+        if (complaint.getAssignedAdmin() != null && complaint.getAssignedAdmin().getId() != null) {
+            recipients.add(complaint.getAssignedAdmin().getId());
+        }
+        if (recipients.isEmpty()) {
+            return;
+        }
+        ChatRealtimeMessageEvent payload = ChatRealtimeMessageEvent.builder()
+                .eventType(ChatRealtimeMessageEvent.EVENT_TYPE)
+                .conversationType(ConversationType.SUPPORT)
+                .conversationId(conversation.getId())
+                .complaintId(complaint.getId())
+                .message(response)
+                .build();
+        eventPublisher.publishEvent(new ChatMessageCreatedEvent(recipients, payload));
     }
 
     /**

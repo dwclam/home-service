@@ -25,6 +25,7 @@ public class MessageResponse {
     private AccountType senderType;
     private String senderDisplayName;
     private Long bookingId;
+    private String bookingCode;
     private String body;
     private Instant readAt;
     private Instant createdAt;
