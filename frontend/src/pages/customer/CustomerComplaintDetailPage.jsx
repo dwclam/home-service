@@ -27,18 +27,7 @@ import {
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
+import { formatDateTimeVi } from '../../lib/date'
 
 export const CustomerComplaintDetailPage = () => {
   const { complaintId } = useParams()

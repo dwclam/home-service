@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -21,18 +22,6 @@ const RATING_TABS = [
   { key: '2', label: '2 sao' },
   { key: '1', label: '1 sao' },
 ]
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 function StarRow({ rating }) {
   return (

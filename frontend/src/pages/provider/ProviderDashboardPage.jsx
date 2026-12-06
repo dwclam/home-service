@@ -16,6 +16,7 @@ import {
 import { useAuthStore } from '../../features/auth/authStore'
 import { getMe } from '../../features/auth/api'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../lib/date'
 
 const ACCOUNT_STATUS_META = {
   ACTIVE: {
@@ -35,20 +36,7 @@ const ACCOUNT_STATUS_META = {
   },
 }
 
-const formatDateTime = (isoStr) => {
-  if (!isoStr) return '-'
-  try {
-    return new Date(isoStr).toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    })
-  } catch {
-    return '-'
-  }
-}
+const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
 
 export const ProviderDashboardPage = () => {
   const { account } = useAuthStore()

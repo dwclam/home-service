@@ -25,17 +25,9 @@ import {
 import { sendSupportMessageSchema } from '../../features/support/schemas'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { formatDateTimeVi } from '../../lib/date'
 
-const formatTimeVi = (isoStr) => {
-  if (!isoStr) return ''
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
+const formatTimeVi = (isoStr) => formatDateTimeVi(isoStr, '')
 
 export const ProviderChatPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()

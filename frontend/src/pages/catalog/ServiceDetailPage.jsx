@@ -18,6 +18,7 @@ import {
 } from '../../features/catalog/customerCatalogApi'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatWeekdayAndDayMonthVi } from '../../lib/date'
 
 const formatVnd = (amount) => {
   return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
@@ -360,9 +361,8 @@ export const ServiceDetailPage = () => {
                       </label>
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                         {availableDateKeys.map((dateKey) => {
-                          const dateObj = new Date(dateKey)
-                          const dayName = dateObj.toLocaleDateString('vi-VN', { weekday: 'short' })
-                          const dayDate = dateObj.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
+                          const { weekday: dayName, dayMonth: dayDate } =
+                            formatWeekdayAndDayMonthVi(dateKey)
                           const isSelected = activeDate === dateKey
 
                           return (

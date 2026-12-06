@@ -8,6 +8,7 @@ import {
   Calendar,
 } from 'lucide-react'
 
+import toast from 'react-hot-toast'
 import { getAdminDashboard } from '../../features/admin/operationsApi'
 import {
   BOOKING_STATUS,
@@ -16,6 +17,7 @@ import {
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { formatDateTimeVi } from '../../lib/date'
 
 const STATUS_ORDER = [
   BOOKING_STATUS.PENDING_PROVIDER,
@@ -30,18 +32,6 @@ const STATUS_ORDER = [
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 export const AdminDashboardPage = () => {
   const [fromInput, setFromInput] = useState('')
@@ -88,6 +78,10 @@ export const AdminDashboardPage = () => {
 
   const handleApplyFilter = (e) => {
     e.preventDefault()
+    if (fromInput && toInput && fromInput > toInput) {
+      toast.error('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
+      return
+    }
     setIsLoading(true)
     setErrorMessage('')
     setAppliedRange({ from: fromInput, to: toInput })
@@ -152,6 +146,7 @@ export const AdminDashboardPage = () => {
           <Input
             id="dashboard-from"
             type="date"
+            max={toInput || undefined}
             value={fromInput}
             onChange={(e) => setFromInput(e.target.value)}
             leftIcon={<Calendar className="w-4 h-4" />}
@@ -168,6 +163,7 @@ export const AdminDashboardPage = () => {
           <Input
             id="dashboard-to"
             type="date"
+            min={fromInput || undefined}
             value={toInput}
             onChange={(e) => setToInput(e.target.value)}
             leftIcon={<Calendar className="w-4 h-4" />}

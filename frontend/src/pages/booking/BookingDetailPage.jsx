@@ -28,6 +28,7 @@ import {
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../lib/date'
 
 const STATUS_BADGE_MAP = {
   PENDING_PROVIDER: {
@@ -92,21 +93,7 @@ const formatVnd = (amount) => {
   return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
 }
 
-const formatDateTime = (isoStr) => {
-  if (!isoStr) return '-'
-  try {
-    const d = new Date(isoStr)
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    })
-  } catch {
-    return isoStr
-  }
-}
+const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
 
 const calculateRemainingSeconds = (targetIso, status) => {
   if (!targetIso || status !== 'PENDING_PROVIDER') return 0

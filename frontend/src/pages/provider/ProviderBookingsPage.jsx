@@ -36,6 +36,7 @@ import { RejectBookingModal } from '../../features/booking/components/RejectBook
 import { ProviderCancelBookingModal } from '../../features/booking/components/ProviderCancelBookingModal'
 import { ServiceActionModal } from '../../features/booking/components/ServiceActionModal'
 import { ProviderBookingDetailModal } from '../../features/booking/components/ProviderBookingDetailModal'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -53,18 +54,6 @@ const STATUS_FILTER_TABS = [
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 const getCountdownMeta = (targetIso, nowMs, activePrefix, expiredLabel) => {
   if (!targetIso) return null

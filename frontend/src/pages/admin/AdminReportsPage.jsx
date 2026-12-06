@@ -18,6 +18,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 15
 
@@ -43,18 +44,6 @@ const formatVnd = (amount) =>
   amount === null || amount === undefined
     ? '—'
     : new Intl.NumberFormat('vi-VN').format(Number(amount)) + ' đ'
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 const triggerBlobDownload = (blob, filename) => {
   const url = URL.createObjectURL(blob)
@@ -151,6 +140,10 @@ export const AdminReportsPage = () => {
 
   const handleApplyFilter = (e) => {
     e.preventDefault()
+    if (fromInput && toInput && fromInput > toInput) {
+      toast.error('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
+      return
+    }
     setIsLoading(true)
     setErrorMessage('')
     setCurrentPage(0)
@@ -409,6 +402,7 @@ export const AdminReportsPage = () => {
             <Input
               id="report-from"
               type="date"
+              max={toInput || undefined}
               value={fromInput}
               onChange={(e) => setFromInput(e.target.value)}
               leftIcon={<Calendar className="w-4 h-4" />}
@@ -425,6 +419,7 @@ export const AdminReportsPage = () => {
             <Input
               id="report-to"
               type="date"
+              min={fromInput || undefined}
               value={toInput}
               onChange={(e) => setToInput(e.target.value)}
               leftIcon={<Calendar className="w-4 h-4" />}

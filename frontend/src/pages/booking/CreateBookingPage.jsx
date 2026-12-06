@@ -28,22 +28,20 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
 import { EmptyState } from '../../components/ui/EmptyState'
+import {
+  formatDateVi,
+  formatTimeVi,
+  formatWeekdayAndDayMonthVi,
+  toLocalDateInputValue,
+} from '../../lib/date'
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
 const formatDateShortVi = (dateKey) => {
   if (!dateKey) return ''
-  try {
-    const [y, m, d] = dateKey.split('-').map(Number)
-    return new Date(y, m - 1, d).toLocaleDateString('vi-VN', {
-      weekday: 'short',
-      day: '2-digit',
-      month: '2-digit',
-    })
-  } catch {
-    return dateKey
-  }
+  const { weekday, dayMonth } = formatWeekdayAndDayMonthVi(dateKey)
+  return weekday && dayMonth ? `${weekday}, ${dayMonth}` : dateKey
 }
 
 export const CreateBookingPage = () => {
@@ -64,25 +62,14 @@ export const CreateBookingPage = () => {
     if (queryStartsAt && (!date || !time)) {
       const d = new Date(queryStartsAt)
       if (!Number.isNaN(d.getTime())) {
-        const yyyy = d.getFullYear()
-        const mm = String(d.getMonth() + 1).padStart(2, '0')
-        const dd = String(d.getDate()).padStart(2, '0')
-        const hh = String(d.getHours()).padStart(2, '0')
-        const min = String(d.getMinutes()).padStart(2, '0')
-        date = date || `${yyyy}-${mm}-${dd}`
-        time = time || `${hh}:${min}`
+        date = date || toLocalDateInputValue(d)
+        time = time || formatTimeVi(d, '')
       }
     }
     return { queryDate: date, queryTime: time }
   }, [rawQueryDate, rawQueryTime, queryStartsAt])
 
-  const todayStr = useMemo(() => {
-    const d = new Date()
-    const yyyy = d.getFullYear()
-    const mm = String(d.getMonth() + 1).padStart(2, '0')
-    const dd = String(d.getDate()).padStart(2, '0')
-    return `${yyyy}-${mm}-${dd}`
-  }, [])
+  const todayStr = useMemo(() => toLocalDateInputValue(new Date()), [])
 
   const [services, setServices] = useState([])
   const [selectedServiceId, setSelectedServiceId] = useState(queryServiceId)
@@ -295,21 +282,9 @@ export const CreateBookingPage = () => {
       const duration =
         slotsData?.durationMinutes || selectedService.durationMinutes || 60
       const end = new Date(start.getTime() + duration * 60 * 1000)
-      const formatTime = (d) =>
-        d.toLocaleTimeString('vi-VN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        })
-      const formatDate = (d) =>
-        d.toLocaleDateString('vi-VN', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        })
       return {
-        startStr: `${formatTime(start)} ngày ${formatDate(start)}`,
-        endStr: formatTime(end),
+        startStr: `${formatTimeVi(start)} ngày ${formatDateVi(start)}`,
+        endStr: formatTimeVi(end),
       }
     } catch {
       return null
