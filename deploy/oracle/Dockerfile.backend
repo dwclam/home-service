@@ -1,0 +1,32 @@
+# ==============================================================================
+# Runtime-only Dockerfile cho Oracle Free Tier (1 GB RAM)
+# File app.jar da duoc bien dich san tren may local de khong ton RAM build Maven
+# ==============================================================================
+FROM eclipse-temurin:21-jre-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache tzdata wget && \
+    addgroup -S nestify && adduser -S nestify -G nestify
+
+COPY app.jar /tmp/app.jar
+RUN java -Djarmode=tools -jar /tmp/app.jar extract --layers --launcher --destination /tmp/extracted && \
+    cp -a /tmp/extracted/dependencies/. /app/ && \
+    cp -a /tmp/extracted/spring-boot-loader/. /app/ && \
+    cp -a /tmp/extracted/snapshot-dependencies/. /app/ && \
+    cp -a /tmp/extracted/application/. /app/ && \
+    rm -rf /tmp/extracted /tmp/app.jar && \
+    printf '#!/bin/sh\nset -eu\nexec java -cp "/app/BOOT-INF/classes:/app/BOOT-INF/lib/*" com.homeservice.admin.tool.CreateAdmin\n' > /app/create-admin.sh && \
+    chmod +x /app/create-admin.sh && \
+    chown -R nestify:nestify /app
+
+USER nestify
+
+EXPOSE 8080
+
+ENV JAVA_OPTS="-Xms96m -Xmx320m -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC"
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=12 \
+    CMD wget -qO- http://127.0.0.1:8080/api/health | grep -q '"status":"ok"' || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"]
