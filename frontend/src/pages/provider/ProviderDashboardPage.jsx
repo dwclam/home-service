@@ -7,6 +7,8 @@ import {
   ClipboardList,
   Wrench,
   CalendarClock,
+  Star,
+  MessageSquare,
   Store,
   ArrowRight,
 } from 'lucide-react'
@@ -14,6 +16,7 @@ import {
 import { useAuthStore } from '../../features/auth/authStore'
 import { getMe } from '../../features/auth/api'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../lib/date'
 
 const ACCOUNT_STATUS_META = {
   ACTIVE: {
@@ -33,20 +36,7 @@ const ACCOUNT_STATUS_META = {
   },
 }
 
-const formatDateTime = (isoStr) => {
-  if (!isoStr) return '-'
-  try {
-    return new Date(isoStr).toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    })
-  } catch {
-    return '-'
-  }
-}
+const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
 
 export const ProviderDashboardPage = () => {
   const { account } = useAuthStore()
@@ -129,7 +119,7 @@ export const ProviderDashboardPage = () => {
         </dl>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
           {
             to: '/provider/bookings',
@@ -145,6 +135,16 @@ export const ProviderDashboardPage = () => {
             to: '/provider/availability',
             label: 'Lịch làm việc',
             icon: CalendarClock,
+          },
+          {
+            to: '/provider/reviews',
+            label: 'Đánh giá',
+            icon: Star,
+          },
+          {
+            to: '/provider/messages',
+            label: 'Tin nhắn',
+            icon: MessageSquare,
           },
           {
             to: '/provider/profile',

@@ -25,23 +25,12 @@ import {
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { ChatThreadPanel, useChatThread } from '../../components/chat'
+import { formatDateTimeVi } from '../../lib/date'
 
 const SUPPORT_CHAT_ROLE_LABELS = {
   ADMIN: 'Hỗ trợ Nestify',
   PROVIDER: 'Nhà cung cấp',
   CUSTOMER: 'Bạn',
-}
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
 }
 
 export const CustomerComplaintDetailPage = () => {

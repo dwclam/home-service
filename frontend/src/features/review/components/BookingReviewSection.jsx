@@ -9,6 +9,7 @@ import { createReviewSchema } from '../schemas'
 import { Button } from '../../../components/ui/Button'
 import { FormField } from '../../../components/ui/FormField'
 import { StatusText } from '../../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../../lib/date'
 
 const RATING_LABELS = {
   1: 'Rất không hài lòng',
@@ -18,19 +19,7 @@ const RATING_LABELS = {
   5: 'Rất hài lòng',
 }
 
-const formatDateTime = (isoString) => {
-  if (!isoString) return '—'
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour12: false,
-  })
-}
+const formatDateTime = (isoString) => formatDateTimeVi(isoString)
 
 /**
  * Mục Đánh giá dịch vụ cho đơn đã hoàn thành trên trang Chi tiết đơn (UC12).

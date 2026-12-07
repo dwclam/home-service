@@ -32,6 +32,7 @@ import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -56,19 +57,7 @@ const ACCOUNT_STATUS_META = {
   },
 }
 
-const formatDateTime = (isoString) => {
-  if (!isoString) return '—'
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour12: false,
-  })
-}
+const formatDateTime = (isoString) => formatDateTimeVi(isoString)
 
 export const AdminUsersPage = () => {
   const currentAccount = useAuthStore((state) => state.account)

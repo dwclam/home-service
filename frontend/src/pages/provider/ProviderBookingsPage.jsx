@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Search,
   RefreshCw,
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   Eye,
   Ban,
+  MessageSquare,
   AlertCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -34,6 +36,7 @@ import { RejectBookingModal } from '../../features/booking/components/RejectBook
 import { ProviderCancelBookingModal } from '../../features/booking/components/ProviderCancelBookingModal'
 import { ServiceActionModal } from '../../features/booking/components/ServiceActionModal'
 import { ProviderBookingDetailModal } from '../../features/booking/components/ProviderBookingDetailModal'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -51,18 +54,6 @@ const STATUS_FILTER_TABS = [
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 const getCountdownMeta = (targetIso, nowMs, activePrefix, expiredLabel) => {
   if (!targetIso) return null
@@ -432,6 +423,17 @@ export const ProviderBookingsPage = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Link to={`/provider/messages?bookingId=${booking.id}`}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<MessageSquare className="w-4 h-4" />}
+                      >
+                        Nhắn tin
+                      </Button>
+                    </Link>
+
                     <Button
                       type="button"
                       variant="ghost"

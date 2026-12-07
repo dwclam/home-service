@@ -9,14 +9,12 @@ import { FormField } from '../../../components/ui/FormField'
 import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { Button } from '../../../components/ui/Button'
+import { toLocalDateInputValue } from '../../../lib/date'
 
-const getTomorrowDateStr = () => {
-  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000)
-  const year = tomorrow.getFullYear()
-  const month = String(tomorrow.getMonth() + 1).padStart(2, '0')
-  const day = String(tomorrow.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+const getTodayDateStr = () => toLocalDateInputValue(new Date())
+
+const getTomorrowDateStr = () =>
+  toLocalDateInputValue(new Date(Date.now() + 24 * 3600 * 1000))
 
 const toLocalParts = (isoStr) => {
   if (!isoStr) {
@@ -171,6 +169,7 @@ export const AvailabilityFormModal = ({
             <Input
               id="slot-date"
               type="date"
+              min={getTodayDateStr()}
               leftIcon={<Calendar className="w-4 h-4" />}
               {...register('date')}
             />

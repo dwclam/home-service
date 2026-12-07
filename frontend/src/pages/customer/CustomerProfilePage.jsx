@@ -22,17 +22,9 @@ import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateVi } from '../../lib/date'
 
-const formatJoinedDate = (isoString) => {
-  if (!isoString) return '—'
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
-}
+const formatJoinedDate = (isoString) => formatDateVi(isoString)
 
 export const CustomerProfilePage = () => {
   const updateAccount = useAuthStore((state) => state.updateAccount)

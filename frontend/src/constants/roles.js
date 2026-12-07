@@ -13,7 +13,7 @@ export const ROLE_LABELS = {
 export const ROLE_DEFAULT_ROUTES = {
   [ROLES.CUSTOMER]: '/',
   [ROLES.PROVIDER]: '/provider',
-  [ROLES.ADMIN]: '/admin/bookings',
+  [ROLES.ADMIN]: '/admin/dashboard',
 }
 
 export const ROLE_LOGIN_ROUTES = {

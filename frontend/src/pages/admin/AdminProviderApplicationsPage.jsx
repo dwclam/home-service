@@ -25,6 +25,7 @@ import {
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { StatusText } from '../../components/ui/StatusText'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -76,20 +77,7 @@ const CREDENTIAL_EMAIL_STATUS_META = {
   },
 }
 
-const formatDateTime = (isoStr) => {
-  if (!isoStr) return '-'
-  try {
-    return new Date(isoStr).toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    })
-  } catch {
-    return '-'
-  }
-}
+const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
 
 const getSafeHttpUrl = (url) => {
   if (!url) return ''
