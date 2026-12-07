@@ -1,0 +1,113 @@
+name: nestify
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nestify-postgres
+    restart: unless-stopped
+    # Giới hạn bộ nhớ đệm PostgreSQL phù hợp cho VPS nhỏ 1GB - 2GB RAM
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=128MB"
+      - "-c"
+      - "max_connections=50"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nestify}
+      POSTGRES_USER: ${POSTGRES_USER:-nestify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Vui long khai bao POSTGRES_PASSWORD trong file .env.prod}
+      TZ: UTC
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # KHÔNG mở cổng 5432 ra Internet để bảo mật tuyệt đối (chỉ nội bộ Docker truy cập)
+    networks:
+      - nestify-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-nestify} -d $${POSTGRES_DB:-nestify}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/dwclam/home-service-backend:latest}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nestify-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nestify}
+      DB_USERNAME: ${POSTGRES_USER:-nestify}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Lần đầu chạy trên DB trống đặt DDL_AUTO=update để tạo đủ bảng; sau đó có thể đổi sang validate
+      DDL_AUTO: ${DDL_AUTO:-update}
+      FLYWAY_ENABLED: ${FLYWAY_ENABLED:-false}
+      JWT_ISSUER: ${JWT_ISSUER:-nestify}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Vui long khai bao JWT_ACCESS_SECRET trong file .env.prod}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Vui long khai bao JWT_REFRESH_SECRET trong file .env.prod}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-14d}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?Vui long khai bao FRONTEND_ORIGINS trong file .env.prod}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@nestify.local}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms128m -Xmx512m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC}
+    networks:
+      - nestify-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: ${WEB_IMAGE:-ghcr.io/dwclam/home-service-web:latest}
+    build:
+      context: .
+      dockerfile: deploy/caddy/Dockerfile
+    container_name: nestify-caddy
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - nestify-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  nestify-internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
