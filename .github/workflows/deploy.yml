@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   # ============================================================================
-  # JOB 1: Chạy kiểm thử tự động Backend (Java 21) & kiểm tra build Frontend
+  # JOB 1: Chạy kiểm thử tự động Backend (Java 21) & build Frontend (Node 22)
   # ============================================================================
   verify:
     name: Verify Backend Tests & Frontend Build
@@ -45,16 +45,26 @@ jobs:
 
       - name: Install & Build Frontend
         working-directory: frontend
+        env:
+          VITE_API_URL: /api
         run: |
           npm ci
           npm run build
 
+      - name: Upload Frontend dist artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
   # ============================================================================
-  # JOB 2: Build Docker Images trên GitHub Runner (7GB RAM miễn phí) & Push GHCR
-  # -> Giúp VPS giá rẻ (1GB - 2GB RAM) KHÔNG phải gánh việc biên dịch Java/Node!
+  # JOB 2: Build Docker Image Backend trên GitHub Runner (7GB RAM) & Push GHCR
+  # -> Máy ảo Oracle (1GB RAM) KHÔNG phải build Maven/Docker, chỉ pull layer mới!
   # ============================================================================
   build-and-push:
-    name: Build & Push Docker Images (GHCR)
+    name: Build & Push Backend Image (GHCR)
     needs: verify
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -63,17 +73,15 @@ jobs:
       packages: write
     outputs:
       backend_image: ${{ steps.meta.outputs.backend_image }}
-      web_image: ${{ steps.meta.outputs.web_image }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare lowercase GHCR image names
+      - name: Prepare lowercase GHCR image name
         id: meta
         run: |
           REPO_LC=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           echo "backend_image=ghcr.io/${REPO_LC}-backend" >> "$GITHUB_OUTPUT"
-          echo "web_image=ghcr.io/${REPO_LC}-web" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -85,11 +93,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & Push Backend Image
+      - name: Build & Push Backend Image (linux/amd64)
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
+          platforms: linux/amd64
           push: true
           tags: |
             ${{ steps.meta.outputs.backend_image }}:latest
@@ -97,24 +106,12 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build & Push Caddy + Frontend Image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./deploy/caddy/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.web_image }}:latest
-            ${{ steps.meta.outputs.web_image }}:sha-${{ github.sha }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-
   # ============================================================================
-  # JOB 3: Tự động SSH vào VPS kéo image mới & cập nhật không tốn RAM build
-  # (Nếu chưa cài đặt Secret VPS_HOST trên GitHub, job sẽ bỏ qua an toàn xanh lá)
+  # JOB 3: Tự động SSH sang Oracle VM (/home/ubuntu/nestify) cập nhật bản mới
+  # (Nếu chưa thêm GitHub Secret VPS_HOST, bước này bỏ qua an toàn không báo lỗi)
   # ============================================================================
-  deploy-vps:
-    name: Deploy to Cloud VPS via SSH
+  deploy-oracle:
+    name: Deploy to Oracle VM via SSH
     needs: build-and-push
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -132,12 +129,26 @@ jobs:
         run: |
           if [ -z "${VPS_HOST}" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Chưa cấu hình GitHub Secret VPS_HOST -> Bỏ qua bước SSH deploy (Images đã sẵn sàng trên GHCR)."
+            echo "Chưa cấu hình GitHub Secret VPS_HOST -> Bỏ qua bước SSH deploy."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Copy docker-compose.prod.yml to VPS (/opt/nestify)
+      - name: Download Frontend dist artifact
+        if: steps.check_vps.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: release/dist
+
+      - name: Package release bundle (configs + frontend dist)
+        if: steps.check_vps.outputs.configured == 'true'
+        run: |
+          cp deploy/oracle/docker-compose.yml release/docker-compose.yml
+          cp deploy/oracle/nginx.conf release/nginx.conf
+          tar -czf nestify-release.tar.gz -C release .
+
+      - name: Upload release bundle to Oracle VM
         if: steps.check_vps.outputs.configured == 'true'
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -145,10 +156,10 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
-          source: "docker-compose.prod.yml,.env.prod.example"
-          target: "/opt/nestify"
+          source: "nestify-release.tar.gz"
+          target: "/tmp"
 
-      - name: Pull new images & restart containers on VPS
+      - name: Pull Backend image, update Frontend & restart on Oracle VM
         if: steps.check_vps.outputs.configured == 'true'
         uses: appleboy/ssh-action@v1.1.0
         with:
@@ -156,17 +167,48 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 15m
           script_stop: true
           script: |
-            cd /opt/nestify
-            if [ ! -f .env.prod ]; then
-              echo "LỖI: Chưa tìm thấy /opt/nestify/.env.prod trên VPS! Hãy tạo từ .env.prod.example trước."
+            set -e
+            REMOTE_DIR="/home/ubuntu/nestify"
+            if [ ! -f "$REMOTE_DIR/.env" ]; then
+              echo "LỖI: Chưa có file $REMOTE_DIR/.env trên server!"
               exit 1
             fi
+
+            # 1. Cập nhật docker-compose.yml, nginx.conf và dist/ (giữ nguyên .env & DB)
+            rm -rf "$REMOTE_DIR/dist"
+            tar -xzf /tmp/nestify-release.tar.gz -C "$REMOTE_DIR"
+            rm -f /tmp/nestify-release.tar.gz
+
+            # 2. Kéo Backend image mới từ GHCR (chỉ tải layer code thay đổi ~200KB)
+            cd "$REMOTE_DIR"
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             export BACKEND_IMAGE="${{ needs.build-and-push.outputs.backend_image }}:latest"
-            export WEB_IMAGE="${{ needs.build-and-push.outputs.web_image }}:latest"
-            docker compose --env-file .env.prod -f docker-compose.prod.yml pull
-            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --remove-orphans
-            docker image prune -f
+
+            # Lưu BACKEND_IMAGE vào .env để các lần docker compose up tay cũng dùng đúng image
+            if grep -q '^BACKEND_IMAGE=' .env; then
+              sed -i "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=${BACKEND_IMAGE}|" .env
+            else
+              echo "BACKEND_IMAGE=${BACKEND_IMAGE}" >> .env
+            fi
+
+            docker compose pull backend
+            docker compose up -d --no-build --remove-orphans
+            docker image prune -f >/dev/null 2>&1 || true
             docker logout ghcr.io
+
+            # 3. Chờ Backend khởi động khỏe (tối đa 5 phút cho máy E2.1.Micro)
+            echo "Đang chờ nestify-backend sẵn sàng..."
+            for i in $(seq 1 30); do
+              if docker exec nestify-backend wget -qO- http://127.0.0.1:8080/api/health 2>/dev/null | grep -q '"status":"ok"'; then
+                echo "[OK] nestify-backend đã HEALTHY!"
+                docker compose ps
+                exit 0
+              fi
+              sleep 10
+            done
+            echo "[WARN] Backend mất hơn 5 phút để khởi động; kiểm tra log:"
+            docker logs --tail 30 nestify-backend
+            exit 1
