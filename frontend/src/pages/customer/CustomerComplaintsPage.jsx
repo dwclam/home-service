@@ -19,6 +19,7 @@ import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
 import { CreateComplaintModal } from '../../features/support/components/CreateComplaintModal'
+import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
@@ -29,18 +30,6 @@ const STATUS_TABS = [
   { key: COMPLAINT_STATUS.RESOLVED, label: 'Đã giải quyết' },
   { key: COMPLAINT_STATUS.REJECTED, label: 'Đã từ chối' },
 ]
-
-const formatDateTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 export const CustomerComplaintsPage = () => {
   const navigate = useNavigate()

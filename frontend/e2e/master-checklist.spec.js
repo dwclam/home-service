@@ -212,7 +212,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('input[name="email"]').fill(ADMIN_EMAIL)
     await page.locator('input[name="password"]').fill(ADMIN_PASSWORD)
     await submitLoginHandlingRateLimit(page, 'Đăng nhập Quản trị')
-    await expect(page).toHaveURL(/\/admin\/bookings/)
+    await expect(page).toHaveURL(/\/admin\/dashboard/)
 
     await page.getByRole('link', { name: 'Duyệt hồ sơ NCC' }).click()
     await expect(page).toHaveURL(/\/admin\/provider-applications/)
@@ -339,7 +339,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('input[name="email"]').fill(ADMIN_EMAIL)
     await page.locator('input[name="password"]').fill(ADMIN_PASSWORD)
     await submitLoginHandlingRateLimit(page, 'Đăng nhập Quản trị')
-    await expect(page).toHaveURL(/\/admin\/bookings/)
+    await expect(page).toHaveURL(/\/admin\/dashboard/)
 
     const menuTrigger = page.locator('header button[aria-haspopup="menu"]').first()
     await menuTrigger.click()
@@ -348,7 +348,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
     for (const restrictedPath of ['/', '/services', '/provider']) {
       await page.goto(restrictedPath)
-      await expect(page, `Route ${restrictedPath} phải đẩy ADMIN về /admin/bookings`).toHaveURL(/\/admin\/bookings/)
+      await expect(page, `Route ${restrictedPath} phải đẩy ADMIN về /admin/dashboard`).toHaveURL(/\/admin\/dashboard/)
     }
 
     await uiLogoutFromAccountMenu(page)
@@ -1069,7 +1069,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('input[name="email"]').fill(ADMIN_EMAIL)
     await page.locator('input[name="password"]').fill(ADMIN_PASSWORD)
     await submitLoginHandlingRateLimit(page, 'Đăng nhập Quản trị')
-    await expect(page).toHaveURL(/\/admin\/bookings/)
+    await expect(page).toHaveURL(/\/admin\/dashboard/)
 
     await page.getByRole('link', { name: 'Quản lý Người dùng' }).click()
     await expect(page).toHaveURL(/\/admin\/users/)

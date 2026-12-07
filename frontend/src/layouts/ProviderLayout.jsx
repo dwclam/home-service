@@ -5,6 +5,8 @@ import {
   ClipboardList,
   Wrench,
   CalendarClock,
+  Star,
+  MessageSquare,
   Store,
   Menu,
   X,
@@ -59,6 +61,16 @@ export const ProviderLayout = () => {
       to: '/provider/availability',
       label: 'Lịch làm việc',
       icon: CalendarClock,
+    },
+    {
+      to: '/provider/reviews',
+      label: 'Đánh giá',
+      icon: Star,
+    },
+    {
+      to: '/provider/messages',
+      label: 'Tin nhắn',
+      icon: MessageSquare,
     },
     {
       to: '/provider/profile',

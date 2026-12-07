@@ -26,31 +26,13 @@ import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { AvailabilityFormModal } from '../../features/provider/components/AvailabilityFormModal'
+import { formatWeekdayDateVi, formatTimeVi } from '../../lib/date'
 
 const STATE_FILTERS = [
   { key: 'ALL', label: 'Tất cả' },
   { key: AVAILABILITY_STATE.AVAILABLE, label: 'Mở nhận việc' },
   { key: AVAILABILITY_STATE.BLOCKED, label: 'Khóa lịch' },
 ]
-
-const formatDateVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(isoStr))
-}
-
-const formatTimeVi = (isoStr) => {
-  if (!isoStr) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(isoStr))
-}
 
 const formatDurationLabel = (startsAt, endsAt) => {
   const diffMs = new Date(endsAt).getTime() - new Date(startsAt).getTime()
@@ -248,7 +230,7 @@ export const ProviderAvailabilityPage = () => {
         <div className="flex items-center gap-2.5">
           <CalendarClock className="w-4 h-4 text-primary-600 shrink-0" />
           <span className="font-semibold text-ink">
-            {formatDateVi(row.startsAt)}
+            {formatWeekdayDateVi(row.startsAt)}
           </span>
         </div>
       ),
