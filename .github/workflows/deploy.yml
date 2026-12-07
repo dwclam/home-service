@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -107,7 +107,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
   # ============================================================================
-  # JOB 3: Tự động SSH sang Oracle VM (/home/ubuntu/nestify) cập nhật bản mới
+  # JOB 3: Tự động SSH (OpenSSH gốc) sang Oracle VM (/home/ubuntu/nestify)
   # (Nếu chưa thêm GitHub Secret VPS_HOST, bước này bỏ qua an toàn không báo lỗi)
   # ============================================================================
   deploy-oracle:
@@ -148,67 +148,84 @@ jobs:
           cp deploy/oracle/nginx.conf release/nginx.conf
           tar -czf nestify-release.tar.gz -C release .
 
-      - name: Upload release bundle to Oracle VM
+      - name: Configure SSH key
         if: steps.check_vps.outputs.configured == 'true'
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          source: "nestify-release.tar.gz"
-          target: "/tmp"
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
 
-      - name: Pull Backend image, update Frontend & restart on Oracle VM
+      - name: Upload release bundle & deploy on Oracle VM
         if: steps.check_vps.outputs.configured == 'true'
-        uses: appleboy/ssh-action@v1.1.0
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          command_timeout: 15m
-          script_stop: true
-          script: |
-            set -e
-            REMOTE_DIR="/home/ubuntu/nestify"
-            if [ ! -f "$REMOTE_DIR/.env" ]; then
-              echo "LỖI: Chưa có file $REMOTE_DIR/.env trên server!"
-              exit 1
-            fi
+        timeout-minutes: 15
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+          BACKEND_IMAGE: ${{ needs.build-and-push.outputs.backend_image }}:latest
+        run: |
+          set -euo pipefail
+          echo ">> Uploading nestify-release.tar.gz to Oracle VM..."
+          scp -i ~/.ssh/deploy_key -P "$VPS_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
+            nestify-release.tar.gz "${VPS_USER}@${VPS_HOST}:/tmp/nestify-release.tar.gz"
 
-            # 1. Cập nhật docker-compose.yml, nginx.conf và dist/ (giữ nguyên .env & DB)
-            rm -rf "$REMOTE_DIR/dist"
-            tar -xzf /tmp/nestify-release.tar.gz -C "$REMOTE_DIR"
-            rm -f /tmp/nestify-release.tar.gz
+          cat << 'REMOTE_SCRIPT' > remote_deploy.sh
+          set -euo pipefail
+          REMOTE_DIR="$HOME/nestify"
 
-            # 2. Kéo Backend image mới từ GHCR (chỉ tải layer code thay đổi ~200KB)
-            cd "$REMOTE_DIR"
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            export BACKEND_IMAGE="${{ needs.build-and-push.outputs.backend_image }}:latest"
-
-            # Lưu BACKEND_IMAGE vào .env để các lần docker compose up tay cũng dùng đúng image
-            if grep -q '^BACKEND_IMAGE=' .env; then
-              sed -i "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=${BACKEND_IMAGE}|" .env
-            else
-              echo "BACKEND_IMAGE=${BACKEND_IMAGE}" >> .env
-            fi
-
-            docker compose pull backend
-            docker compose up -d --no-build --remove-orphans
-            docker image prune -f >/dev/null 2>&1 || true
-            docker logout ghcr.io
-
-            # 3. Chờ Backend khởi động khỏe (tối đa 5 phút cho máy E2.1.Micro)
-            echo "Đang chờ nestify-backend sẵn sàng..."
-            for i in $(seq 1 30); do
-              if docker exec nestify-backend wget -qO- http://127.0.0.1:8080/api/health 2>/dev/null | grep -q '"status":"ok"'; then
-                echo "[OK] nestify-backend đã HEALTHY!"
-                docker compose ps
-                exit 0
-              fi
-              sleep 10
-            done
-            echo "[WARN] Backend mất hơn 5 phút để khởi động; kiểm tra log:"
-            docker logs --tail 30 nestify-backend
+          echo ">> [1/4] Checking $REMOTE_DIR/.env..."
+          if [ ! -f "$REMOTE_DIR/.env" ]; then
+            echo "ERROR: Missing $REMOTE_DIR/.env on Oracle VM!"
             exit 1
+          fi
+
+          echo ">> [2/4] Updating docker-compose.yml, nginx.conf and Frontend dist/..."
+          rm -rf "$REMOTE_DIR/dist"
+          tar -xzf /tmp/nestify-release.tar.gz -C "$REMOTE_DIR"
+          rm -f /tmp/nestify-release.tar.gz
+
+          echo ">> [3/4] Pulling Backend image from GHCR & restarting containers..."
+          cd "$REMOTE_DIR"
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
+
+          grep -v '^BACKEND_IMAGE=' .env > .env.tmp || true
+          printf '\nBACKEND_IMAGE=%s\n' "$BACKEND_IMAGE" >> .env.tmp
+          sed -i '/^$/d' .env.tmp
+          mv .env.tmp .env
+          chmod 600 .env
+
+          docker compose pull backend
+          docker compose up -d --no-build --remove-orphans
+          docker image prune -f >/dev/null 2>&1 || true
+          docker logout ghcr.io
+
+          echo ">> [4/4] Waiting for nestify-backend health check (up to 5 min)..."
+          for i in $(seq 1 30); do
+            if docker exec nestify-backend wget -qO- http://127.0.0.1:8080/api/health 2>/dev/null | grep -q '"status":"ok"'; then
+              echo "[OK] nestify-backend is HEALTHY!"
+              docker compose ps
+              exit 0
+            fi
+            sleep 10
+          done
+
+          echo "[ERROR] nestify-backend did not become healthy within 5 minutes. Recent logs:"
+          docker logs --tail 40 nestify-backend
+          exit 1
+          REMOTE_SCRIPT
+
+          {
+            printf 'GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
+            printf 'GHCR_ACTOR=%q\n' "$GHCR_ACTOR"
+            printf 'BACKEND_IMAGE=%q\n' "$BACKEND_IMAGE"
+            cat remote_deploy.sh
+          } | ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15 \
+            "${VPS_USER}@${VPS_HOST}" bash -s
