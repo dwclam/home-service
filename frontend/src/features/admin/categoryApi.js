@@ -1,4 +1,4 @@
-import { http } from '../../lib/http'
+import { http, unwrapResponse } from '../../lib/http'
 
 /**
  * Lấy toàn bộ danh mục dịch vụ trong trang quản trị Admin (UC30).
@@ -6,7 +6,8 @@ import { http } from '../../lib/http'
  */
 export const getAdminCategories = async () => {
   const response = await http.get('/admin/categories')
-  return Array.isArray(response.data) ? response.data : []
+  const unwrapped = unwrapResponse(response.data)
+  return Array.isArray(unwrapped) ? unwrapped : []
 }
 
 /**
@@ -24,7 +25,7 @@ export const createAdminCategory = async (payload) => {
   }
 
   const response = await http.post('/admin/categories', cleanPayload)
-  return response.data
+  return unwrapResponse(response.data)
 }
 
 /**
@@ -42,7 +43,7 @@ export const updateAdminCategory = async (id, payload) => {
   }
 
   const response = await http.put(`/admin/categories/${id}`, cleanPayload)
-  return response.data
+  return unwrapResponse(response.data)
 }
 
 /**
@@ -55,5 +56,5 @@ export const toggleAdminCategoryActive = async (id, active) => {
     null,
     { params: { value: active } }
   )
-  return response.data
+  return unwrapResponse(response.data)
 }

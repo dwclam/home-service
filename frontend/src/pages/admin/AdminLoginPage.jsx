@@ -9,6 +9,8 @@ import { loginSchema } from '../../features/auth/schemas'
 import { loginAdmin } from '../../features/auth/api'
 import { useAuthStore } from '../../features/auth/authStore'
 import { clearCsrfToken } from '../../lib/http'
+import { broadcastAuthLogin } from '../../lib/authBroadcast'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
@@ -21,7 +23,7 @@ const resolveAdminRedirect = (fromState) => {
   if (fromState?.pathname?.startsWith('/admin')) {
     return `${fromState.pathname}${fromState.search || ''}`
   }
-  return '/admin/categories'
+  return ROLE_DEFAULT_ROUTES[ROLES.ADMIN]
 }
 
 export const AdminLoginPage = () => {
@@ -61,7 +63,7 @@ export const AdminLoginPage = () => {
     return () => clearInterval(timer)
   }, [rateLimitSeconds])
 
-  if (isInitialized && isAuthenticated && account?.accountType === 'ADMIN') {
+  if (isInitialized && isAuthenticated && account?.accountType === ROLES.ADMIN) {
     return <Navigate to={resolveAdminRedirect(location.state?.from)} replace />
   }
 
@@ -82,6 +84,10 @@ export const AdminLoginPage = () => {
 
       // 2. Xóa token CSRF cũ trong RAM vì backend đã reset cookie CSRF sau login
       clearCsrfToken()
+      broadcastAuthLogin({
+        accountId: data.account?.id,
+        accountType: data.account?.accountType,
+      })
 
       toast.success('Đăng nhập Quản trị viên thành công!')
       navigate(resolveAdminRedirect(location.state?.from), { replace: true })
@@ -135,7 +141,15 @@ export const AdminLoginPage = () => {
     <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       {/* Brand & Title */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo size="lg" className="mb-4" />
+        <BrandLogo
+          size="lg"
+          to={
+            isAuthenticated && account?.accountType === ROLES.ADMIN
+              ? ROLE_DEFAULT_ROUTES[ROLES.ADMIN]
+              : '/'
+          }
+          className="mb-4"
+        />
 
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
           Đăng nhập Quản trị viên

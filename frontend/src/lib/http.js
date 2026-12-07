@@ -1,7 +1,24 @@
 import axios from 'axios'
 import { useAuthStore } from '../features/auth/authStore'
+import { runWithRefreshLock } from './authBroadcast'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
+
+/**
+ * Tự động bóc tách dữ liệu từ StandardResponse { success, message, data, timestamp }
+ * hoặc giữ nguyên nếu endpoint trả thẳng DTO / PageResponse.
+ */
+export const unwrapResponse = (responseData) => {
+  if (
+    responseData &&
+    typeof responseData === 'object' &&
+    'data' in responseData &&
+    'success' in responseData
+  ) {
+    return responseData.data
+  }
+  return responseData
+}
 
 // Bộ nhớ đệm CSRF trong RAM
 let csrfTokenData = null
@@ -193,14 +210,17 @@ http.interceptors.response.use(
           .catch((err) => Promise.reject(err))
       }
 
-      // Request đầu tiên phát hiện 401: bật cờ isRefreshing = true và gọi refresh
+      // Request đầu tiên phát hiện 401: bật cờ isRefreshing = true và gọi refresh tuần tự qua lock đa tab
       isRefreshing = true
+      const previousRole = useAuthStore.getState().account?.accountType || null
 
       return new Promise((resolve, reject) => {
-        http
-          .post('/auth/refresh', null, { _skipRefresh: true })
+        runWithRefreshLock(() =>
+          http.post('/auth/refresh', null, { _skipRefresh: true })
+        )
           .then(({ data }) => {
             const newAccessToken = data?.accessToken
+            const refreshedRole = data?.account?.accountType || null
 
             // Cập nhật accessToken mới (và thông tin account nếu có) vào Zustand store
             if (data?.account) {
@@ -210,6 +230,18 @@ http.interceptors.response.use(
               })
             } else {
               useAuthStore.getState().setAccessToken(newAccessToken)
+            }
+
+            // Nếu tab khác đã đổi sang vai trò khác: không retry request thuộc API vai trò cũ
+            if (previousRole && refreshedRole && refreshedRole !== previousRole) {
+              clearCsrfToken()
+              const roleSwitchError = new Error(
+                'Phiên đăng nhập đã chuyển sang vai trò khác.'
+              )
+              roleSwitchError.code = 'AUTH_ROLE_CHANGED'
+              processQueue(roleSwitchError, null)
+              reject(roleSwitchError)
+              return
             }
 
             // Giải phóng các request đang chờ trong failedQueue

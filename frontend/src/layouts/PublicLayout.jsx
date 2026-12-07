@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import {
   Menu,
   X,
   LogOut,
-  Shield,
-  Briefcase,
+  Loader2,
+  User,
+  MapPin,
   ClipboardList,
+  MessageCircle,
   LifeBuoy,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -14,7 +16,8 @@ import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
 import { logout } from '../features/auth/api'
 import { clearCsrfToken } from '../lib/http'
-import { Button } from '../components/ui/Button'
+import { broadcastAuthLogout } from '../lib/authBroadcast'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../constants/roles'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
@@ -57,6 +60,7 @@ function Header() {
     } finally {
       clearCsrfToken()
       clearAuth()
+      broadcastAuthLogout()
       toast.success('Đã đăng xuất tài khoản.')
       navigate('/')
     }
@@ -67,33 +71,35 @@ function Header() {
     .charAt(0)
     .toUpperCase()
 
-  const accountMenuLinks = []
-  if (account?.accountType === 'ADMIN') {
-    accountMenuLinks.push({
-      label: 'Quản trị hệ thống',
-      to: '/admin/bookings',
-      icon: Shield,
-    })
-  } else if (account?.accountType === 'PROVIDER') {
-    accountMenuLinks.push({
-      label: 'Kênh Nhà cung cấp',
-      to: '/provider',
-      icon: Briefcase,
-    })
-  } else if (isAuthenticated) {
-    accountMenuLinks.push(
-      {
-        label: 'Đơn đặt của tôi',
-        to: '/customer/bookings',
-        icon: ClipboardList,
-      },
-      {
-        label: 'Hỗ trợ & Khiếu nại',
-        to: '/customer/complaints',
-        icon: LifeBuoy,
-      }
-    )
-  }
+  const accountMenuLinks = isAuthenticated
+    ? [
+        {
+          label: 'Hồ sơ cá nhân',
+          to: '/customer/profile',
+          icon: User,
+        },
+        {
+          label: 'Sổ địa chỉ',
+          to: '/customer/addresses',
+          icon: MapPin,
+        },
+        {
+          label: 'Đơn đặt của tôi',
+          to: '/customer/bookings',
+          icon: ClipboardList,
+        },
+        {
+          label: 'Tin nhắn',
+          to: '/customer/messages',
+          icon: MessageCircle,
+        },
+        {
+          label: 'Hỗ trợ & Khiếu nại',
+          to: '/customer/complaints',
+          icon: LifeBuoy,
+        },
+      ]
+    : []
 
   return (
     <header id="top" className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
@@ -125,12 +131,14 @@ function Header() {
           </div>
 
           <div className="hidden items-center gap-3 sm:flex font-sans">
-            <Link
-              to="/provider/apply"
-              className="inline-flex h-9 items-center rounded-md bg-primary-50 px-3.5 text-xs font-medium text-ink hover:bg-primary-100 transition-colors"
-            >
-              Trở thành nhà cung cấp
-            </Link>
+            {!isAuthenticated && (
+              <Link
+                to="/provider/apply"
+                className="inline-flex h-9 items-center rounded-md bg-primary-50 px-3.5 text-xs font-medium text-ink hover:bg-primary-100 transition-colors"
+              >
+                Trở thành nhà cung cấp
+              </Link>
+            )}
 
             {!isAuthenticated ? (
               <>
@@ -141,10 +149,11 @@ function Header() {
                   Đăng nhập
                 </Link>
 
-                <Link to="/register">
-                  <Button variant="primary" size="md">
-                    Đăng ký
-                  </Button>
+                <Link
+                  to="/register"
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-primary-500 px-4 text-[14px] font-medium text-white shadow-sm hover:bg-primary-600 active:bg-primary-700 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                >
+                  Đăng ký
                 </Link>
               </>
             ) : (
@@ -195,26 +204,32 @@ function Header() {
               )
             )}
 
-            <Link
-              to="/provider/apply"
-              onClick={() => setMenuOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-primary-600 hover:bg-neutral-50"
-            >
-              Trở thành nhà cung cấp
-            </Link>
+            {!isAuthenticated && (
+              <Link
+                to="/provider/apply"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-md px-3 py-2 text-sm font-medium text-primary-600 hover:bg-neutral-50"
+              >
+                Trở thành nhà cung cấp
+              </Link>
+            )}
 
             <div className="pt-2 mt-2 border-t border-neutral-200 flex flex-col gap-2">
               {!isAuthenticated ? (
                 <>
-                  <Link to="/login" onClick={() => setMenuOpen(false)}>
-                    <Button variant="secondary" size="md" fullWidth>
-                      Đăng nhập
-                    </Button>
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="inline-flex h-10 w-full items-center justify-center rounded-md border border-neutral-200 bg-white px-4 text-[14px] font-medium text-ink shadow-xs hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+                  >
+                    Đăng nhập
                   </Link>
-                  <Link to="/register" onClick={() => setMenuOpen(false)}>
-                    <Button variant="primary" size="md" fullWidth>
-                      Đăng ký tài khoản
-                    </Button>
+                  <Link
+                    to="/register"
+                    onClick={() => setMenuOpen(false)}
+                    className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary-500 px-4 text-[14px] font-medium text-white shadow-sm hover:bg-primary-600 active:bg-primary-700 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                  >
+                    Đăng ký tài khoản
                   </Link>
                 </>
               ) : (
@@ -313,6 +328,30 @@ function Footer() {
 }
 
 export const PublicLayout = ({ children }) => {
+  const { isAuthenticated, isInitialized, account } = useAuthStore()
+
+  if (!isInitialized) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 font-sans">
+        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+        <p className="text-sm font-medium text-neutral-500">Đang tải...</p>
+      </div>
+    )
+  }
+
+  if (
+    isAuthenticated &&
+    account?.accountType &&
+    account.accountType !== ROLES.CUSTOMER
+  ) {
+    return (
+      <Navigate
+        to={ROLE_DEFAULT_ROUTES[account.accountType] || '/provider'}
+        replace
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <ScrollToTop />

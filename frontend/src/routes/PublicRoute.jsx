@@ -1,10 +1,11 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '../features/auth/authStore'
-import { ROLE_DEFAULT_ROUTES } from '../constants/roles'
+import { ROLES, ROLE_DEFAULT_ROUTES, resolveCustomerReturnPath } from '../constants/roles'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
 
 export const PublicRoute = ({ children }) => {
+  const location = useLocation()
   const { isAuthenticated, isInitialized, account } = useAuthStore()
 
   // Chờ bootstrap kiểm tra refresh cookie hoàn tất
@@ -17,11 +18,14 @@ export const PublicRoute = ({ children }) => {
     )
   }
 
-  // Đã đăng nhập thì điều hướng về trang mặc định theo vai trò
+  // Đã đăng nhập: giữ đúng returnUrl của Khách hàng (state.from) hoặc về trang mặc định theo vai trò
   if (isAuthenticated) {
-    const defaultTarget =
-      ROLE_DEFAULT_ROUTES[account?.accountType || account?.role] || '/'
-    return <Navigate to={defaultTarget} replace />
+    const role = account?.accountType || account?.role
+    const target =
+      role === ROLES.CUSTOMER
+        ? resolveCustomerReturnPath(location.state?.from)
+        : ROLE_DEFAULT_ROUTES[role] || '/'
+    return <Navigate to={target} replace />
   }
 
   return (

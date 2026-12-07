@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   MapPin,
   ShieldCheck,
   Clock,
   ArrowLeft,
+  MessageCircle,
+  LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -12,6 +14,9 @@ import {
   getPublicProviderProfile,
   searchCustomerServices,
 } from '../../features/catalog/customerCatalogApi'
+import { openCustomerConversation } from '../../features/chat/customerChatApi'
+import { useAuthStore } from '../../features/auth/authStore'
+import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
 
@@ -21,16 +26,39 @@ const formatVnd = (amount) => {
 
 export const ProviderPublicProfilePage = () => {
   const { providerId } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { isInitialized, isAuthenticated, account } = useAuthStore()
 
   const [provider, setProvider] = useState(null)
   const [services, setServices] = useState([])
   const [isLoading, setIsLoading] = useState(true)
+  const [authRequired, setAuthRequired] = useState(false)
+  const [isOpeningChat, setIsOpeningChat] = useState(false)
+
+  const canFetchProviderProfile =
+    isInitialized &&
+    isAuthenticated &&
+    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
+
+  const needsCustomerLogin =
+    isInitialized &&
+    (!isAuthenticated ||
+      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
+      authRequired)
+
+  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
 
   useEffect(() => {
+    if (!canFetchProviderProfile) return
+
     let isMounted = true
 
     Promise.resolve().then(() => {
-      if (isMounted) setIsLoading(true)
+      if (isMounted) {
+        setAuthRequired(false)
+        setIsLoading(true)
+      }
     })
 
     Promise.all([
@@ -39,12 +67,21 @@ export const ProviderPublicProfilePage = () => {
     ])
       .then(([prov, svcRes]) => {
         if (!isMounted) return
+        setAuthRequired(false)
         setProvider(prov)
         setServices(svcRes?.items || [])
       })
       .catch((err) => {
+        if (!isMounted) return
+        const status = err?.response?.status
+        if (status === 401 || status === 403) {
+          setAuthRequired(true)
+          setProvider(null)
+          setServices([])
+          return
+        }
         console.warn('Lỗi tải hồ sơ nhà cung cấp:', err)
-        if (isMounted) toast.error('Không thể tải hồ sơ nhà cung cấp.')
+        toast.error('Không thể tải hồ sơ nhà cung cấp.')
       })
       .finally(() => {
         if (isMounted) setIsLoading(false)
@@ -53,12 +90,75 @@ export const ProviderPublicProfilePage = () => {
     return () => {
       isMounted = false
     }
-  }, [providerId])
+  }, [providerId, canFetchProviderProfile])
 
-  if (isLoading) {
+  const handleOpenChat = async () => {
+    const targetProviderId = provider?.accountId || provider?.id || providerId
+    if (!targetProviderId) return
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    if (account?.accountType !== ROLES.CUSTOMER) {
+      toast.error('Chỉ tài khoản Khách hàng mới có thể nhắn tin trực tiếp với nhà cung cấp.')
+      return
+    }
+    setIsOpeningChat(true)
+    try {
+      const conversation = await openCustomerConversation({
+        providerId: targetProviderId,
+      })
+      navigate(`/customer/messages/${conversation.id}`)
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể mở cuộc trò chuyện lúc này.'
+      )
+    } finally {
+      setIsOpeningChat(false)
+    }
+  }
+
+  if (showLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 font-sans">
         <p className="text-sm text-neutral-500">Đang tải hồ sơ nhà cung cấp...</p>
+      </div>
+    )
+  }
+
+  if (needsCustomerLogin) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center">
+        <div className="max-w-md w-full bg-white p-8 rounded-md border border-neutral-200 shadow-xs space-y-4">
+          <LogIn className="w-8 h-8 text-primary-500 mx-auto" aria-hidden="true" />
+          <h2 className="text-xl font-bold font-display text-ink">
+            Đăng nhập để xem hồ sơ nhà cung cấp
+          </h2>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Vui lòng đăng nhập bằng tài khoản Khách hàng để xem hồ sơ đối tác và danh sách dịch vụ đang cung cấp.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="w-full sm:w-auto"
+              onClick={() => navigate('/login', { state: { from: location } })}
+            >
+              Đăng nhập Khách hàng
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-full sm:w-auto"
+              onClick={() => navigate('/services')}
+            >
+              Quay lại danh sách
+            </Button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -72,9 +172,13 @@ export const ProviderPublicProfilePage = () => {
         <p className="text-sm text-neutral-500 max-w-sm">
           Nhà cung cấp không tồn tại hoặc đã tạm dừng hoạt động trên hệ thống.
         </p>
-        <Link to="/services">
-          <Button variant="primary">Khám phá dịch vụ khác</Button>
-        </Link>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => navigate('/services')}
+        >
+          Khám phá dịch vụ khác
+        </Button>
       </div>
     )
   }
@@ -97,33 +201,49 @@ export const ProviderPublicProfilePage = () => {
 
         {/* Provider Profile Header Card */}
         <div className="bg-white p-6 sm:p-8 rounded-md border border-neutral-200 shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-            {/* Avatar / Logo */}
-            <div className="w-20 h-20 rounded-full bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0">
-              {initialLetter}
-            </div>
-
-            {/* Provider Basic Info */}
-            <div className="space-y-1.5 flex-1 min-w-0">
-              <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
-                  {provider.businessName}
-                </h1>
-                <StatusText
-                  icon={ShieldCheck}
-                  label="Đối tác Nestify chính thức"
-                  tone="success"
-                />
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0 flex-1">
+              {/* Avatar / Logo */}
+              <div className="w-20 h-20 rounded-full bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0">
+                {initialLetter}
               </div>
 
-              {provider.address && (
-                <p className="text-sm text-neutral-600 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span>{provider.address}</span>
-                  {provider.city && <span className="text-neutral-400">({provider.city})</span>}
-                </p>
-              )}
+              {/* Provider Basic Info */}
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
+                    {provider.businessName}
+                  </h1>
+                  <StatusText
+                    icon={ShieldCheck}
+                    label="Đối tác Nestify chính thức"
+                    tone="success"
+                  />
+                </div>
+
+                {provider.address && (
+                  <p className="text-sm text-neutral-600 flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <span>{provider.address}</span>
+                    {provider.city && <span className="text-neutral-400">({provider.city})</span>}
+                  </p>
+                )}
+              </div>
             </div>
+
+            {(!isAuthenticated || account?.accountType === ROLES.CUSTOMER) && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                isLoading={isOpeningChat}
+                leftIcon={<MessageCircle className="w-4 h-4" aria-hidden="true" />}
+                onClick={handleOpenChat}
+                className="shrink-0"
+              >
+                Nhắn tin
+              </Button>
+            )}
           </div>
 
           {/* Bio / Giới thiệu năng lực */}
@@ -191,15 +311,17 @@ export const ProviderPublicProfilePage = () => {
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          <Link to={`/services/${sId}`}>
-                            <Button variant="secondary" size="sm">
-                              Chi tiết
-                            </Button>
+                          <Link
+                            to={`/services/${sId}`}
+                            className="inline-flex h-9 items-center justify-center rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-ink shadow-xs hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+                          >
+                            Chi tiết
                           </Link>
-                          <Link to={`/booking/new?serviceId=${sId}`}>
-                            <Button variant="primary" size="sm">
-                              Đặt lịch
-                            </Button>
+                          <Link
+                            to={`/booking/new?serviceId=${sId}`}
+                            className="inline-flex h-9 items-center justify-center rounded-md bg-primary-500 px-3 text-xs font-medium text-white shadow-sm hover:bg-primary-600 active:bg-primary-700 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                          >
+                            Đặt lịch
                           </Link>
                         </div>
                       </div>

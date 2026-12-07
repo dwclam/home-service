@@ -9,9 +9,11 @@ import { loginSchema } from '../schemas'
 import { login } from '../api'
 import { useAuthStore } from '../authStore'
 import { clearCsrfToken } from '../../../lib/http'
+import { broadcastAuthLogin } from '../../../lib/authBroadcast'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { FormField } from '../../../components/ui/FormField'
+import { resolveCustomerReturnPath } from '../../../constants/roles'
 
 export const LoginForm = () => {
   const navigate = useNavigate()
@@ -66,15 +68,13 @@ export const LoginForm = () => {
       })
 
       clearCsrfToken()
+      broadcastAuthLogin({
+        accountId: data.account?.id,
+        accountType: data.account?.accountType,
+      })
       toast.success('Đăng nhập thành công!')
 
-      const fromState = location.state?.from
-      const redirectPath =
-        typeof fromState === 'string'
-          ? fromState
-          : fromState?.pathname
-            ? `${fromState.pathname}${fromState.search || ''}`
-            : '/'
+      const redirectPath = resolveCustomerReturnPath(location.state?.from)
       navigate(redirectPath, { replace: true })
     } catch (error) {
       const errorData = error.response?.data

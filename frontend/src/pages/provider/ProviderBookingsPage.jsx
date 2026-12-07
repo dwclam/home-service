@@ -547,9 +547,15 @@ export const ProviderBookingsPage = () => {
       <ServiceActionModal
         isOpen={Boolean(serviceActionTarget)}
         booking={serviceActionTarget?.booking || null}
-        mode={serviceActionTarget?.mode || 'START'}
+        actionType={serviceActionTarget?.mode || 'START'}
         onClose={() => setServiceActionTarget(null)}
-        onConfirmAction={handleConfirmServiceAction}
+        onConfirmAction={(bookingId, payload) =>
+          handleConfirmServiceAction(
+            bookingId,
+            serviceActionTarget?.mode || 'START',
+            payload
+          )
+        }
       />
 
       <ProviderBookingDetailModal

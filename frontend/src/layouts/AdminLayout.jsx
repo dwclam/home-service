@@ -4,7 +4,7 @@ import {
   ClipboardList,
   Layers,
   UserCheck,
-  Globe,
+  Users,
   Menu,
   X,
 } from 'lucide-react'
@@ -13,6 +13,7 @@ import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
 import { logout } from '../features/auth/api'
 import { clearCsrfToken } from '../lib/http'
+import { broadcastAuthLogout } from '../lib/authBroadcast'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
 
@@ -30,8 +31,9 @@ export const AdminLayout = () => {
     } finally {
       clearCsrfToken()
       clearAuth()
+      broadcastAuthLogout()
       toast.success('Đã đăng xuất tài khoản quản trị.')
-      navigate('/')
+      navigate('/admin/login')
     }
   }
 
@@ -50,6 +52,11 @@ export const AdminLayout = () => {
       to: '/admin/provider-applications',
       label: 'Duyệt hồ sơ NCC',
       icon: UserCheck,
+    },
+    {
+      to: '/admin/users',
+      label: 'Quản lý Người dùng',
+      icon: Users,
     },
   ]
 
@@ -105,9 +112,7 @@ export const AdminLayout = () => {
           <AccountMenu
             account={account}
             fallbackName="Quản trị viên"
-            menuLinks={[
-              { label: 'Về trang khách hàng', to: '/', icon: Globe },
-            ]}
+            menuLinks={[]}
             onLogout={handleLogout}
           />
         </header>

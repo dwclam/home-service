@@ -6,7 +6,6 @@ import {
   Wrench,
   CalendarClock,
   Store,
-  Globe,
   Menu,
   X,
 } from 'lucide-react'
@@ -15,6 +14,7 @@ import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
 import { logout } from '../features/auth/api'
 import { clearCsrfToken } from '../lib/http'
+import { broadcastAuthLogout } from '../lib/authBroadcast'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
 
@@ -32,6 +32,7 @@ export const ProviderLayout = () => {
     } finally {
       clearCsrfToken()
       clearAuth()
+      broadcastAuthLogout()
       toast.success('Đã đăng xuất tài khoản đối tác.')
       navigate('/provider/login')
     }
@@ -120,7 +121,7 @@ export const ProviderLayout = () => {
             account={account}
             fallbackName="Nhà cung cấp"
             menuLinks={[
-              { label: 'Về trang khách hàng', to: '/', icon: Globe },
+              { label: 'Hồ sơ cơ sở', to: '/provider/profile', icon: Store },
             ]}
             onLogout={handleLogout}
           />

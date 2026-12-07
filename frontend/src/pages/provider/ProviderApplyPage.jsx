@@ -1,7 +1,26 @@
+import { Navigate } from 'react-router-dom'
+import { useAuthStore } from '../../features/auth/authStore'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { ProviderApplyForm } from '../../features/provider/components/ProviderApplyForm'
 
 export const ProviderApplyPage = () => {
+  const { isAuthenticated, isInitialized, account } = useAuthStore()
+
+  if (
+    isInitialized &&
+    isAuthenticated &&
+    account?.accountType &&
+    account.accountType !== ROLES.CUSTOMER
+  ) {
+    return (
+      <Navigate
+        to={ROLE_DEFAULT_ROUTES[account.accountType] || '/provider'}
+        replace
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       {/* Brand Header */}

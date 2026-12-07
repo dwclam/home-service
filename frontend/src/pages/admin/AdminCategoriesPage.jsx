@@ -518,11 +518,19 @@ export const AdminCategoriesPage = () => {
 
       {/* Modal Tạo mới & Chỉnh sửa Danh mục */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="category-modal-title"
+        >
           <div className="bg-white rounded-md shadow-xl border border-neutral-200 w-full max-w-lg overflow-hidden animate-in fade-in duration-150">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
-              <h2 className="font-display font-bold text-lg text-ink">
+              <h2
+                id="category-modal-title"
+                className="font-display font-bold text-lg text-ink"
+              >
                 {editingCategory ? 'Chỉnh Sửa Danh Mục' : 'Thêm Mới Danh Mục'}
               </h2>
               <button

@@ -3,13 +3,14 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../constants/roles'
 
 export const AdminRoute = ({ children }) => {
   const location = useLocation()
   const { isAuthenticated, isInitialized, account } = useAuthStore()
   const warnedRef = useRef(false)
 
-  const isNotAdmin = isAuthenticated && account && account.accountType !== 'ADMIN'
+  const isNotAdmin = isAuthenticated && account && account.accountType !== ROLES.ADMIN
 
   useEffect(() => {
     if (isNotAdmin && !warnedRef.current) {
@@ -37,7 +38,7 @@ export const AdminRoute = ({ children }) => {
 
   // Đã đăng nhập nhưng không phải tài khoản ADMIN
   if (isNotAdmin) {
-    return <Navigate to="/" replace />
+    return <Navigate to={ROLE_DEFAULT_ROUTES[account.accountType] || '/'} replace />
   }
 
   return children || <Outlet />

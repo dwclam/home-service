@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  Send,
   RefreshCw,
   AlertCircle,
   CheckCircle2,
@@ -12,14 +9,14 @@ import {
   Loader2,
   ClipboardList,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
 
+import { useAuthStore } from '../../features/auth/authStore'
 import {
   getMyComplaintDetail,
   getMyComplaintMessages,
   sendMyComplaintMessage,
 } from '../../features/support/api'
-import { sendSupportMessageSchema } from '../../features/support/schemas'
+import { subscribeChatEvents } from '../../lib/chatSocket'
 import {
   BOOKING_STATUS_CONFIG,
   COMPLAINT_STATUS_CONFIG,
@@ -27,6 +24,13 @@ import {
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
+import { ChatThreadPanel, useChatThread } from '../../components/chat'
+
+const SUPPORT_CHAT_ROLE_LABELS = {
+  ADMIN: 'Hỗ trợ Nestify',
+  PROVIDER: 'Nhà cung cấp',
+  CUSTOMER: 'Bạn',
+}
 
 const formatDateTimeVi = (isoStr) => {
   if (!isoStr) return '—'
@@ -42,52 +46,74 @@ const formatDateTimeVi = (isoStr) => {
 
 export const CustomerComplaintDetailPage = () => {
   const { complaintId } = useParams()
+  const navigate = useNavigate()
+  const account = useAuthStore((state) => state.account)
 
   const [complaint, setComplaint] = useState(null)
-  const [messages, setMessages] = useState([])
-  const [canSendMessage, setCanSendMessage] = useState(false)
-  const [hasMore, setHasMore] = useState(false)
-  const [nextBeforeId, setNextBeforeId] = useState(null)
-  const [lastMessageId, setLastMessageId] = useState(null)
-
   const [isLoading, setIsLoading] = useState(true)
-  const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
-  const [scrollTrigger, setScrollTrigger] = useState(0)
-  const bottomRef = useRef(null)
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(sendSupportMessageSchema),
-    defaultValues: { body: '' },
+  const reloadComplaintDetail = async () => {
+    if (!complaintId) return
+    try {
+      const detailRes = await getMyComplaintDetail(complaintId)
+      setComplaint(detailRes)
+    } catch {
+      // Bỏ qua nếu không thể tải lại chi tiết
+    }
+  }
+
+  const chatThread = useChatThread({
+    threadKey: complaintId ? `complaint:${complaintId}` : null,
+    enabled: Boolean(complaintId),
+    fetchMessages: (params) => getMyComplaintMessages(complaintId, params),
+    sendMessage: ({ body }) =>
+      sendMyComplaintMessage(complaintId, {
+        body,
+        bookingId: complaint?.booking?.id,
+      }),
+    onCanSendChange: (canSend) => {
+      if (!canSend) {
+        reloadComplaintDetail()
+      }
+    },
   })
+
+  // Nhận tin nhắn hỗ trợ realtime qua WebSocket /ws dùng chung (UC39)
+  useEffect(() => {
+    if (!complaintId) return undefined
+    return subscribeChatEvents({
+      onMessage: (event) => {
+        if (
+          event?.conversationType === 'SUPPORT' &&
+          String(event?.complaintId) === String(complaintId) &&
+          event?.message
+        ) {
+          chatThread.appendExternalMessage(event.message)
+        }
+      },
+      onReconnect: () => {
+        chatThread.pollNow()
+      },
+    })
+  }, [complaintId, chatThread])
 
   const loadAll = () => {
     setIsLoading(true)
     setErrorMessage('')
     setReloadTick((prev) => prev + 1)
+    chatThread.reload()
   }
 
   useEffect(() => {
     let isMounted = true
-    const fetchAll = async () => {
+
+    const fetchDetail = async () => {
       try {
-        const [detailRes, msgRes] = await Promise.all([
-          getMyComplaintDetail(complaintId),
-          getMyComplaintMessages(complaintId, { limit: 30 }),
-        ])
+        const detailRes = await getMyComplaintDetail(complaintId)
         if (!isMounted) return
         setComplaint(detailRes)
-        setMessages(msgRes?.items || [])
-        setCanSendMessage(Boolean(msgRes?.canSendMessage))
-        setHasMore(Boolean(msgRes?.hasMore))
-        setNextBeforeId(msgRes?.nextBeforeId || null)
-        setLastMessageId(msgRes?.lastMessageId || null)
         setErrorMessage('')
       } catch (error) {
         if (!isMounted) return
@@ -99,99 +125,26 @@ export const CustomerComplaintDetailPage = () => {
         if (isMounted) setIsLoading(false)
       }
     }
-    fetchAll()
+
+    fetchDetail()
     return () => {
       isMounted = false
     }
   }, [complaintId, reloadTick])
 
-  useEffect(() => {
-    if (scrollTrigger > 0) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, [scrollTrigger])
-
-  // Polling tin nhắn mới mỗi 8 giây khi cuộc trò chuyện đang mở
-  useEffect(() => {
-    if (!canSendMessage || !complaintId) return
-    const timer = setInterval(async () => {
-      try {
-        const res = await getMyComplaintMessages(complaintId, {
-          afterId: lastMessageId || undefined,
-          limit: 30,
-        })
-        if (Array.isArray(res?.items) && res.items.length > 0) {
-          setMessages((prev) => {
-            const existingIds = new Set(prev.map((m) => m.id))
-            const fresh = res.items.filter((m) => !existingIds.has(m.id))
-            return fresh.length > 0 ? [...prev, ...fresh] : prev
-          })
-          if (res.lastMessageId) {
-            setLastMessageId(res.lastMessageId)
-          }
-        }
-        setCanSendMessage(Boolean(res?.canSendMessage))
-      } catch {
-        // Bỏ qua lỗi mạng thoáng qua khi polling
-      }
-    }, 8000)
-
-    return () => clearInterval(timer)
-  }, [canSendMessage, complaintId, lastMessageId])
-
-  const handleLoadOlderMessages = async () => {
-    if (!hasMore || !nextBeforeId || isLoadingOlder) return
-    setIsLoadingOlder(true)
-    try {
-      const res = await getMyComplaintMessages(complaintId, {
-        beforeId: nextBeforeId,
-        limit: 30,
-      })
-      const older = res?.items || []
-      setMessages((prev) => {
-        const existingIds = new Set(prev.map((m) => m.id))
-        const uniqueOlder = older.filter((m) => !existingIds.has(m.id))
-        return [...uniqueOlder, ...prev]
-      })
-      setHasMore(Boolean(res?.hasMore))
-      setNextBeforeId(res?.nextBeforeId || null)
-    } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể tải tin nhắn cũ hơn.'
-      )
-    } finally {
-      setIsLoadingOlder(false)
-    }
-  }
-
-  const onSendMessage = async (values) => {
-    try {
-      const sent = await sendMyComplaintMessage(complaintId, {
-        body: values.body,
-        bookingId: complaint?.booking?.id,
-      })
-      setMessages((prev) =>
-        prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
-      )
-      if (sent?.id) {
-        setLastMessageId(sent.id)
-      }
-      reset({ body: '' })
-      setScrollTrigger((prev) => prev + 1)
-    } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể gửi tin nhắn lúc này.'
-      )
-    }
-  }
-
   if (isLoading) {
     return (
-      <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 font-sans">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="h-8 w-48 bg-neutral-200 rounded-md animate-pulse" />
-          <div className="h-44 bg-white border border-neutral-200 rounded-md animate-pulse" />
-          <div className="h-80 bg-white border border-neutral-200 rounded-md animate-pulse" />
+      <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="bg-white border border-neutral-200 rounded-md p-12 flex flex-col items-center justify-center gap-3">
+            <Loader2
+              className="w-6 h-6 text-primary-500 animate-spin"
+              aria-hidden="true"
+            />
+            <p className="text-sm text-neutral-500">
+              Đang tải yêu cầu hỗ trợ...
+            </p>
+          </div>
         </div>
       </div>
     )
@@ -201,17 +154,20 @@ export const CustomerComplaintDetailPage = () => {
     return (
       <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-10 font-sans">
         <div className="mx-auto max-w-2xl px-4 bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4">
-          <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+          <AlertCircle className="w-8 h-8 text-red-500 mx-auto" aria-hidden="true" />
           <p className="text-sm text-neutral-700">
             {errorMessage || 'Không tìm thấy yêu cầu hỗ trợ.'}
           </p>
           <div className="flex items-center justify-center gap-3">
-            <Link to="/customer/complaints">
-              <Button variant="secondary" size="sm">
-                Quay lại danh sách
-              </Button>
-            </Link>
-            <Button variant="primary" size="sm" onClick={loadAll}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/customer/complaints')}
+            >
+              Quay lại danh sách
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={loadAll}>
               Thử lại
             </Button>
           </div>
@@ -228,7 +184,7 @@ export const CustomerComplaintDetailPage = () => {
             to="/customer/complaints"
             className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-primary-600 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Danh sách yêu cầu hỗ trợ</span>
           </Link>
 
@@ -236,7 +192,7 @@ export const CustomerComplaintDetailPage = () => {
             type="button"
             variant="secondary"
             size="sm"
-            leftIcon={<RefreshCw className="w-4 h-4" />}
+            leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
             onClick={loadAll}
           >
             Làm mới
@@ -279,7 +235,7 @@ export const CustomerComplaintDetailPage = () => {
           {complaint.booking && (
             <div className="p-3.5 rounded-md bg-neutral-50 border border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" />
+                <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold text-ink">
                     Đơn hàng {complaint.booking.bookingCode}
@@ -307,7 +263,7 @@ export const CustomerComplaintDetailPage = () => {
           {complaint.resolution && (
             <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 space-y-1 text-sm">
               <p className="font-semibold text-emerald-800 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                 <span>Kết quả xử lý</span>
               </p>
               <p className="text-emerald-700 text-xs leading-relaxed">
@@ -322,114 +278,34 @@ export const CustomerComplaintDetailPage = () => {
           )}
         </section>
 
-        {/* Trao đổi hỗ trợ */}
-        <section className="bg-white border border-neutral-200 rounded-md overflow-hidden flex flex-col">
-          <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-ink">
-              Trao đổi với bộ phận hỗ trợ
-            </h2>
-            {!canSendMessage && (
+        {/* Trao đổi hỗ trợ bằng Shared Chat */}
+        <ChatThreadPanel
+          title="Trao đổi với bộ phận hỗ trợ"
+          headerRight={
+            !chatThread.canSendMessage && !chatThread.isLoadingInitial ? (
               <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Đã đóng trao đổi</span>
               </span>
-            )}
-          </div>
-
-          <div className="p-6 space-y-4 max-h-[460px] overflow-y-auto bg-neutral-50/60">
-            {hasMore && (
-              <div className="text-center">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleLoadOlderMessages}
-                  disabled={isLoadingOlder}
-                  leftIcon={
-                    isLoadingOlder ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : undefined
-                  }
-                >
-                  Tải tin nhắn cũ hơn
-                </Button>
-              </div>
-            )}
-
-            {messages.length === 0 ? (
-              <p className="text-center text-xs text-neutral-500 py-8">
-                Chưa có tin nhắn nào. Bạn có thể gửi tin nhắn bổ sung thông tin
-                bên dưới.
-              </p>
-            ) : (
-              messages.map((msg) => {
-                const isCustomer = msg.senderType === 'CUSTOMER'
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${
-                      isCustomer ? 'items-end' : 'items-start'
-                    }`}
-                  >
-                    <span className="text-[11px] text-neutral-500 mb-1 px-1">
-                      {isCustomer
-                        ? 'Bạn'
-                        : msg.senderDisplayName || 'Quản trị viên'}
-                      {' · '}
-                      <span className="tabular-nums">
-                        {formatDateTimeVi(msg.createdAt)}
-                      </span>
-                    </span>
-                    <div
-                      className={`max-w-[82%] rounded-lg px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                        isCustomer
-                          ? 'bg-primary-500 text-white'
-                          : 'bg-white border border-neutral-200 text-ink'
-                      }`}
-                    >
-                      {msg.body}
-                    </div>
-                  </div>
-                )
-              })
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          {canSendMessage ? (
-            <form
-              onSubmit={handleSubmit(onSendMessage)}
-              className="p-4 border-t border-neutral-200 bg-white space-y-2"
-            >
-              <div className="flex items-end gap-2.5">
-                <div className="flex-1">
-                  <textarea
-                    rows={2}
-                    {...register('body')}
-                    placeholder="Nhập nội dung tin nhắn gửi bộ phận hỗ trợ..."
-                    className="w-full rounded-md border border-neutral-200 px-3.5 py-2 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  isLoading={isSubmitting}
-                  leftIcon={<Send className="w-4 h-4" />}
-                >
-                  Gửi
-                </Button>
-              </div>
-              {errors.body?.message && (
-                <p className="text-xs text-red-600">{errors.body.message}</p>
-              )}
-            </form>
-          ) : (
-            <div className="px-6 py-4 border-t border-neutral-200 bg-neutral-50 text-xs text-neutral-500 text-center">
-              Yêu cầu hỗ trợ này đã kết thúc nên không thể gửi thêm tin nhắn.
-            </div>
-          )}
-        </section>
+            ) : null
+          }
+          messages={chatThread.messages}
+          currentAccountId={account?.id}
+          currentAccountType={account?.accountType || 'CUSTOMER'}
+          roleLabelMap={SUPPORT_CHAT_ROLE_LABELS}
+          canSendMessage={chatThread.canSendMessage}
+          hasMoreOlder={chatThread.hasMoreOlder}
+          isLoadingInitial={chatThread.isLoadingInitial}
+          isLoadingOlder={chatThread.isLoadingOlder}
+          isSending={chatThread.isSending}
+          error={chatThread.error}
+          onLoadOlder={chatThread.loadOlder}
+          onReload={chatThread.reload}
+          onSend={chatThread.send}
+          composerPlaceholder="Nhập nội dung tin nhắn gửi bộ phận hỗ trợ..."
+          lockedMessage="Yêu cầu hỗ trợ này đã kết thúc nên không thể gửi thêm tin nhắn."
+          emptyText="Chưa có tin nhắn nào. Bạn có thể gửi tin nhắn bổ sung thông tin bên dưới."
+        />
       </div>
     </div>
   )
