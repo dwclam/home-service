@@ -26,10 +26,17 @@ Write-Host "  Deploy Nestify -> https://$Domain" -ForegroundColor Magenta
 Write-Host "========================================" -ForegroundColor Magenta
 
 if (-not $SkipBuild) {
-    # 1. Build Frontend
+    # 1. Build Frontend (tu dong npm ci neu package-lock.json co thu vien moi)
     Write-Step "Building Frontend (npm run build)..."
     Push-Location $FrontendDir
     try {
+        $lockFile = Join-Path $FrontendDir "package-lock.json"
+        $installedLock = Join-Path $FrontendDir "node_modules\.package-lock.json"
+        if (-not (Test-Path $installedLock) -or ((Get-Item $lockFile).LastWriteTimeUtc -gt (Get-Item $installedLock).LastWriteTimeUtc)) {
+            Write-Step "Detected new frontend dependencies -> running npm ci..."
+            npm ci
+            if ($LASTEXITCODE -ne 0) { Write-Err "Frontend npm ci failed"; exit 1 }
+        }
         $env:VITE_API_URL = "/api"
         npm run build
         if ($LASTEXITCODE -ne 0) { Write-Err "Frontend build failed"; exit 1 }
