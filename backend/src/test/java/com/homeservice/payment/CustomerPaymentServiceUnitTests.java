@@ -152,6 +152,25 @@ class CustomerPaymentServiceUnitTests {
     }
 
     @Test
+    void foreignCustomerIsRejectedOnBalanceRequestWithoutAcquiringBookingLock() {
+        Account stranger = activeVerifiedCustomer(20L);
+        when(paymentGateway.isEnabled()).thenReturn(true);
+        when(accountRepository.findById(20L)).thenReturn(Optional.of(stranger));
+        when(bookingRepository.findCustomerIdById(100L)).thenReturn(Optional.of(10L));
+
+        assertThatThrownBy(() -> service.createPaymentAttempt(
+                20L, 100L, new CreatePaymentRequest(PaymentKind.BALANCE, UUID.randomUUID()), "127.0.0.1"
+        ))
+                .isInstanceOf(PaymentException.class)
+                .extracting(ex -> ((PaymentException) ex).getCode())
+                .isEqualTo(PaymentException.CODE_PAYMENT_FORBIDDEN);
+
+        verify(bookingRepository, times(1)).findCustomerIdById(100L);
+        verify(bookingRepository, never()).findByIdForUpdate(any());
+        verifyNoInteractions(paymentRepository);
+    }
+
+    @Test
     void activeCustomerWithoutVerifiedEmailIsRejectedOnCreateAndDetail() {
         Account activeUnverified = new Account();
         activeUnverified.setId(30L);

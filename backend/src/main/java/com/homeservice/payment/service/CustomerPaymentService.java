@@ -32,12 +32,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Customer payment creation and verified status lookup (PAY-04 / UC09; extended to BALANCE in PAY-06).
+ * Customer payment creation and verified status lookup (UC09 DEPOSIT / UC43 BALANCE).
  * <p>
  * Canonical lock order: {@code Booking (FOR UPDATE) -> PaymentTransaction (FOR UPDATE)}.
  * Ownership is verified via scalar projection BEFORE locking {@code Booking} so unauthorized
  * accounts cannot acquire row locks and Hibernate's 1st-level cache is never pre-populated.
- * Creating a payment URL NEVER confirms the booking; only verified IPN/QueryDR can confirm payment.
+ * Creating a payment URL NEVER confirms the booking or marks payment settled; only verified IPN/QueryDR can.
  */
 @Service
 public class CustomerPaymentService {
@@ -83,7 +83,7 @@ public class CustomerPaymentService {
 
     /**
      * Creates or idempotently replays a customer payment attempt for a booking.
-     * In PAY-04, only {@link PaymentKind#DEPOSIT} is enabled; {@link PaymentKind#BALANCE} is enabled in PAY-06.
+     * Supports both {@link PaymentKind#DEPOSIT} (UC09) and {@link PaymentKind#BALANCE} (UC43).
      */
     @Transactional(noRollbackFor = BookingExpiredPaymentException.class)
     public CreatePaymentOutcome createPaymentAttempt(
@@ -129,13 +129,7 @@ public class CustomerPaymentService {
             return handleIdempotentReplay(booking, sameKeyRows, request.getKind(), rawNow, clientIpAddress);
         }
 
-        if (request.getKind() != PaymentKind.DEPOSIT) {
-            throw PaymentException.bookingNotPayable(
-                    "Thanh toán phần còn lại (BALANCE) chưa được mở ở giai đoạn hiện tại."
-            );
-        }
-
-        // 2. Lazy-expire overdue booking in the SAME transaction (commits via noRollbackFor)
+        // 2. Lazy-expire overdue booking in the SAME transaction (commits via noRollbackFor; safe no-op for COMPLETED)
         if (bookingExpirationService.expireIfOverdueInCurrentTransaction(booking, rawNow)) {
             String expiredMessage = booking.getTerminationReasonCode() == TerminationReason.PROVIDER_RESPONSE_TIMEOUT
                     ? "Đơn đặt lịch đã quá hạn phản hồi của Nhà cung cấp và đã tự động kết thúc (EXPIRED)."
@@ -147,8 +141,13 @@ public class CustomerPaymentService {
         Instant attemptCreatedAt = VnpayTimeUtil.truncateToSeconds(rawNow);
         PayableSpec payableSpec = resolvePayableSpec(booking, request.getKind(), rawNow, attemptCreatedAt);
 
-        // 4. Lock existing transactions of this booking to enforce single-open and single-applied invariants
+        // 4. Lock existing transactions of this booking to enforce prerequisite deposit, single-open, and single-applied invariants
         List<PaymentTransaction> existingPayments = paymentRepository.findByBookingIdForUpdate(bookingId);
+        if (request.getKind() == PaymentKind.BALANCE && !hasAppliedPayment(existingPayments, PaymentKind.DEPOSIT)) {
+            throw PaymentException.bookingNotPayable(
+                    "Đơn đặt lịch chưa có khoản cọc hợp lệ (DEPOSIT APPLIED), không thể thanh toán phần còn lại."
+            );
+        }
         for (PaymentTransaction tx : existingPayments) {
             if (tx.getKind() != request.getKind()) {
                 continue;
@@ -243,11 +242,11 @@ public class CustomerPaymentService {
         bookingExpirationService.expireIfOverdueInCurrentTransaction(booking, rawNow);
 
         boolean stillPayable = (matched.getStatus() == PaymentStatus.CREATED || matched.getStatus() == PaymentStatus.PENDING)
-                && isBookingStillPayableForReplay(booking, matched, rawNow)
                 && matched.getExpiresAt() != null
                 && rawNow.isBefore(matched.getExpiresAt())
                 && matched.getCreatedAt() != null
-                && matched.getExpiresAt().isAfter(VnpayTimeUtil.truncateToSeconds(matched.getCreatedAt()));
+                && matched.getExpiresAt().isAfter(VnpayTimeUtil.truncateToSeconds(matched.getCreatedAt()))
+                && isBookingStillPayableForReplay(booking, matched, rawNow);
 
         String replayUrl = null;
         if (stillPayable) {
@@ -291,18 +290,43 @@ public class CustomerPaymentService {
                 }
                 yield new PayableSpec(depositAmountVnd, attemptExpiresAt);
             }
-            case BALANCE -> throw PaymentException.bookingNotPayable(
-                    "Thanh toán phần còn lại (BALANCE) chưa được mở ở giai đoạn hiện tại."
-            );
+            case BALANCE -> {
+                validateBalanceBookingEligibility(booking);
+                Long balanceAmountVnd = booking.getBalanceAmountVnd();
+                if (balanceAmountVnd == null || balanceAmountVnd <= 0) {
+                    throw PaymentException.bookingNotPayable("Số tiền thanh toán phần còn lại trên đơn đặt lịch không hợp lệ.");
+                }
+                // Overdue balances (past balanceDueAt) remain payable so customers can settle debt and lift MD09 blocks
+                Instant attemptExpiresAt = attemptCreatedAt.plus(paymentProperties.getVnpay().getPaymentTimeout());
+                if (!attemptExpiresAt.isAfter(attemptCreatedAt)) {
+                    throw PaymentException.bookingNotPayable(
+                            "Thời hạn lượt thanh toán phần còn lại không hợp lệ."
+                    );
+                }
+                yield new PayableSpec(balanceAmountVnd, attemptExpiresAt);
+            }
         };
     }
 
     private boolean isBookingStillPayableForReplay(Booking booking, PaymentTransaction matched, Instant rawNow) {
         return switch (matched.getKind()) {
-            case DEPOSIT -> booking.getStatus() == BookingStatus.PENDING_DEPOSIT
-                    && booking.getDepositDueAt() != null
-                    && rawNow.isBefore(booking.getDepositDueAt());
-            case BALANCE -> false;
+            case DEPOSIT -> {
+                if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT
+                        || booking.getDepositDueAt() == null
+                        || !rawNow.isBefore(booking.getDepositDueAt())) {
+                    yield false;
+                }
+                List<PaymentTransaction> bookingPayments = paymentRepository.findByBookingIdForUpdate(booking.getId());
+                yield !hasAppliedPayment(bookingPayments, PaymentKind.DEPOSIT);
+            }
+            case BALANCE -> {
+                if (booking.getStatus() != BookingStatus.COMPLETED) {
+                    yield false;
+                }
+                List<PaymentTransaction> bookingPayments = paymentRepository.findByBookingIdForUpdate(booking.getId());
+                yield hasAppliedPayment(bookingPayments, PaymentKind.DEPOSIT)
+                        && !hasAppliedPayment(bookingPayments, PaymentKind.BALANCE);
+            }
         };
     }
 
@@ -319,6 +343,26 @@ public class CustomerPaymentService {
         if (booking.getDepositDueAt() == null || !rawNow.isBefore(booking.getDepositDueAt())) {
             throw PaymentException.bookingExpired("Đơn đặt lịch đã quá hạn thanh toán cọc.");
         }
+    }
+
+    private void validateBalanceBookingEligibility(Booking booking) {
+        BookingStatus status = booking.getStatus();
+        if (status != BookingStatus.COMPLETED) {
+            throw PaymentException.bookingNotPayable(
+                    "Chỉ có thể thanh toán phần còn lại (70%) khi đơn đặt lịch đã hoàn thành (COMPLETED). Trạng thái hiện tại: " + status
+            );
+        }
+    }
+
+    private static boolean hasAppliedPayment(List<PaymentTransaction> bookingPayments, PaymentKind kind) {
+        for (PaymentTransaction p : bookingPayments) {
+            if (p.getKind() == kind
+                    && p.getStatus() == PaymentStatus.SUCCEEDED
+                    && p.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String generateUniqueMerchantReference(Long bookingId, Instant createdAt) {

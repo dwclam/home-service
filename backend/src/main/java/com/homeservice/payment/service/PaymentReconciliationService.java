@@ -1,6 +1,7 @@
 package com.homeservice.payment.service;
 
 import com.homeservice.booking.entity.Booking;
+import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.booking.service.BookingExpirationService;
 import com.homeservice.booking.service.BookingService;
@@ -437,17 +438,53 @@ public class PaymentReconciliationService {
             return applySucceededDeposit(event, target, booking, received, notification, now);
         }
 
-        // BALANCE allocation will be enabled in PAY-06; record real money safely as INVALID_PHASE until then
+        return applySucceededBalance(event, target, booking, bookingPayments, received, notification, now);
+    }
+
+    private ReconciliationResult applySucceededBalance(
+            GatewayEvent event,
+            PaymentTransaction target,
+            Booking booking,
+            List<PaymentTransaction> bookingPayments,
+            long received,
+            GatewayNotificationResult notification,
+            Instant now
+    ) {
+        if (booking.getStatus() != BookingStatus.COMPLETED) {
+            applySucceededFields(
+                    target, received, now, notification,
+                    PaymentAllocationStatus.RETURN_REQUIRED, received, RefundReason.INVALID_PHASE
+            );
+            paymentRepository.saveAndFlush(target);
+            return markEventApplied(
+                    event, target, booking, now,
+                    "Tiền phần còn lại (BALANCE) về khi đơn không ở trạng thái COMPLETED ("
+                            + booking.getStatus() + "); ghi nhận nghĩa vụ hoàn đủ.",
+                    ReconciliationResult.Status.APPLIED
+            );
+        }
+
+        if (!hasAppliedPayment(bookingPayments, PaymentKind.DEPOSIT)) {
+            applySucceededFields(
+                    target, received, now, notification,
+                    PaymentAllocationStatus.RETURN_REQUIRED, received, RefundReason.INVALID_PHASE
+            );
+            paymentRepository.saveAndFlush(target);
+            return markEventApplied(
+                    event, target, booking, now,
+                    "Tiền phần còn lại (BALANCE) về khi đơn chưa có khoản cọc hợp lệ (DEPOSIT APPLIED); ghi nhận nghĩa vụ hoàn đủ.",
+                    ReconciliationResult.Status.APPLIED
+            );
+        }
+
+        // Valid BALANCE collection (including overdue payments after balanceDueAt):
+        // mark SUCCEEDED + APPLIED, keep booking COMPLETED, and NEVER auto-settle or auto-payout provider.
         applySucceededFields(
                 target, received, now, notification,
-                PaymentAllocationStatus.RETURN_REQUIRED, received, RefundReason.INVALID_PHASE
+                PaymentAllocationStatus.APPLIED, 0L, null
         );
         paymentRepository.saveAndFlush(target);
-        return markEventApplied(
-                event, target, booking, now,
-                "Khoản BALANCE chưa mở phân bổ ở giai đoạn PAY-05; ghi nhận nghĩa vụ hoàn đủ.",
-                ReconciliationResult.Status.APPLIED
-        );
+        return markEventApplied(event, target, booking, now, null, ReconciliationResult.Status.APPLIED);
     }
 
     private ReconciliationResult applySucceededDeposit(
@@ -742,6 +779,17 @@ public class PaymentReconciliationService {
                 savedEvent.getId(),
                 paymentMapper.toDetailResponse(target, paymentGateway.environment())
         );
+    }
+
+    private static boolean hasAppliedPayment(List<PaymentTransaction> bookingPayments, PaymentKind kind) {
+        for (PaymentTransaction p : bookingPayments) {
+            if (p.getKind() == kind
+                    && p.getStatus() == PaymentStatus.SUCCEEDED
+                    && p.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasAnotherAppliedPayment(List<PaymentTransaction> bookingPayments, PaymentTransaction target) {

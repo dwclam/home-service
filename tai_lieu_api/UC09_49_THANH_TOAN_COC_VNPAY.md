@@ -1,27 +1,27 @@
 # Nestify — Tài Liệu Tích Hợp API (Handoff Frontend & Kiểm Thử)
 
-- **Module:** Thanh toán cọc 30% & Xử lý kết quả cổng VNPay (`com.homeservice.payment`)
-- **Use Case:** UC09 — Thanh toán tiền cọc 30%; UC49 — Xử lý kết quả cổng thanh toán VNPay (`PAY-01` đến `PAY-05`)
-- **Ngày cập nhật:** 06/12/2026
+- **Module:** Thanh toán cọc 30%, phần còn lại 70% & Xử lý kết quả cổng VNPay (`com.homeservice.payment`)
+- **Use Case:** UC09 — Thanh toán tiền cọc 30%; UC49 — Xử lý kết quả cổng thanh toán VNPay (`PAY-01` đến `PAY-06`; chi tiết riêng cho UC43 xem thêm [UC43_THANH_TOAN_PHAN_CON_LAI.md](UC43_THANH_TOAN_PHAN_CON_LAI.md))
+- **Ngày cập nhật:** 07/12/2026
 - **Người phụ trách backend:** Lâm
 
 ---
 
 ## 1. Phạm vi và trạng thái hiện tại
 
-Tài liệu này mô tả đầy đủ 5 endpoint thanh toán đã triển khai cho **tiền cọc 30% (`DEPOSIT`)** và **xác minh kết quả từ VNPay**:
+Tài liệu này mô tả đầy đủ 5 endpoint thanh toán đã triển khai dùng chung cho **tiền cọc 30% (`DEPOSIT` — UC09)**, **phần còn lại 70% (`BALANCE` — UC43)** và **xác minh kết quả từ VNPay (UC49)**:
 
 | Method | Đường dẫn | Đối tượng gọi | Mục đích |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/customer/bookings/{bookingId}/payments` | FE Khách hàng (Bearer) | Khởi tạo hoặc lấy lại lượt thanh toán cọc 30% (UC09) |
+| `POST` | `/api/v1/customer/bookings/{bookingId}/payments` | FE Khách hàng (Bearer) | Khởi tạo hoặc lấy lại lượt thanh toán `DEPOSIT` (UC09) hoặc `BALANCE` (UC43) |
 | `GET` | `/api/v1/customer/payments/{paymentId}` | FE Khách hàng (Bearer) | Đọc trạng thái giao dịch đã xác minh (chỉ đọc, không gọi VNPay) |
 | `POST` | `/api/v1/customer/payments/{paymentId}/sync` | FE Khách hàng (Bearer) | Yêu cầu backend chủ động truy vấn VNPay QueryDR để đồng bộ (UC49) |
 | `GET` | `/api/payments/vnpay/return` | Trình duyệt quay về từ VNPay | Redirect `302` về trang kết quả FE; **không đổi trạng thái tiền/đơn** (UC49) |
 | `GET` | `/api/payments/vnpay/ipn` | Máy chủ VNPay (Server-to-Server) | Nhận thông báo kết quả thanh toán có chữ ký và chốt tiền/đơn (UC49) |
 
 **Giới hạn phạm vi hiện tại:**
-- Đã mở `kind = "DEPOSIT"`. Thanh toán phần 70% còn lại (`kind = "BALANCE"`, UC43 / `PAY-06`) **chưa mở** ở giai đoạn này và sẽ trả `409 BOOKING_NOT_PAYABLE`.
-- Hoàn tiền tự động (UC50), đối soát admin (UC46/UC47) và chi trả NCC (UC48) thuộc phạm vi triển khai sau; các khoản ngoại lệ (trùng, sai tiền, muộn sau hết hạn) vẫn được backend ghi nhận đầy đủ tiền thực thu (`receivedAmountVnd`) và nghĩa vụ hoàn (`refundDueVnd`, `refundReason`).
+- Đã mở đầy đủ cả `kind = "DEPOSIT"` (UC09) và `kind = "BALANCE"` (UC43 / `PAY-06`, chi tiết quy tắc phần còn lại & gỡ chặn nợ quá hạn MD09 xem [UC43_THANH_TOAN_PHAN_CON_LAI.md](UC43_THANH_TOAN_PHAN_CON_LAI.md)).
+- Hoàn tiền tự động (UC50), đối soát admin (UC46/UC47) và chi trả NCC (UC48) thuộc phạm vi triển khai sau; các khoản ngoại lệ (trùng, sai tiền, muộn sau hết hạn, sai giai đoạn) vẫn được backend ghi nhận đầy đủ tiền thực thu (`receivedAmountVnd`) và nghĩa vụ hoàn (`refundDueVnd`, `refundReason`).
 - Base URL local: `http://localhost:8080`.
 - **Quy ước phản hồi:**
   - 3 endpoint `/api/v1/customer/**` thành công trả `StandardResponse<T>` (`success`, `message`, `data`, `timestamp`), lỗi trả `ApiError` (`code`, `message`, `fieldErrors`) hoặc `PaymentApiError` (có thêm `existingPaymentId` cho `409 PAYMENT_IN_PROGRESS`).
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 | Trường | Kiểu | Bắt buộc | Quy tắc |
 | --- | --- | --- | --- |
-| `kind` | Enum (`DEPOSIT` \| `BALANCE`) | Có | Hiện tại chỉ mở `"DEPOSIT"`. Gửi `"BALANCE"` trả `409 BOOKING_NOT_PAYABLE`. |
+| `kind` | Enum (`DEPOSIT` \| `BALANCE`) | Có | `"DEPOSIT"` cho cọc 30% (UC09, đơn `PENDING_DEPOSIT`); `"BALANCE"` cho 70% còn lại (UC43, đơn `COMPLETED` đã có cọc `APPLIED`, xem [UC43](UC43_THANH_TOAN_PHAN_CON_LAI.md)). |
 | `clientRequestKey` | UUID v4 | Có | Khóa chống tạo lặp (idempotency key) do FE sinh cho mỗi lượt thanh toán. |
 
 **Quy tắc bảo mật & dữ liệu server tự tính:**
@@ -129,7 +129,7 @@ Content-Type: application/json
 | `id` | `number` | ID giao dịch nội bộ (`paymentId`). |
 | `bookingId` | `number` | ID đơn đặt lịch. |
 | `bookingStatus` | `BookingStatus` | Trạng thái hiện tại của đơn (`PENDING_DEPOSIT`, `CONFIRMED`, `EXPIRED`...). |
-| `kind` | `PaymentKind` | Loại khoản thu (`DEPOSIT`). |
+| `kind` | `PaymentKind` | Loại khoản thu (`DEPOSIT` hoặc `BALANCE`). |
 | `processor` | `string` | Tên cổng thanh toán (`"VNPAY"`). |
 | `environment` | `string` | Môi trường cổng (`"sandbox"` hoặc `"live"`). FE hiển thị nhãn rõ khi là `sandbox`. |
 | `merchantReference` | `string` | Mã tham chiếu duy nhất gửi sang VNPay (`vnp_TxnRef`). |
@@ -390,7 +390,7 @@ Riêng **`409 PAYMENT_IN_PROGRESS`** trả `PaymentApiError` có thêm `existing
 | `401` | `UNAUTHORIZED` | `/api/v1/customer/**` | Chưa đăng nhập hoặc `accessJwt` hết hạn → chạy refresh token rồi thử lại. |
 | `403` | `FORBIDDEN` / `PAYMENT_FORBIDDEN` | `/api/v1/customer/**` | Sai vai trò (không phải `CUSTOMER`), không phải chủ đơn, hoặc tài khoản bị khóa / chưa xác thực email. |
 | `404` | `NOT_FOUND` / `PAYMENT_NOT_FOUND` | `/api/v1/customer/**` | Không tìm thấy `bookingId` hoặc `paymentId`. |
-| `409` | `BOOKING_NOT_PAYABLE` | `POST .../payments` | Đơn không ở `PENDING_DEPOSIT`, đơn đã có cọc `APPLIED`, còn dưới 1 giây giữ chỗ, hoặc gửi `kind = BALANCE` (chưa mở ở UC43). |
+| `409` | `BOOKING_NOT_PAYABLE` | `POST .../payments` | Đơn không ở đúng trạng thái (`PENDING_DEPOSIT` cho `DEPOSIT`, `COMPLETED` + đã có cọc `APPLIED` cho `BALANCE`), khoản đó đã trả `APPLIED`, hoặc cọc còn dưới 1 giây giữ chỗ. |
 | `409` | `BOOKING_EXPIRED` | `POST .../payments` | Đơn đã quá hạn giữ chỗ (`EXPIRED`, backend đã chốt hết hạn trong DB) → FE tải lại chi tiết đơn. |
 | `409` | `IDEMPOTENCY_KEY_CONFLICT` | `POST .../payments` | Dùng lại `clientRequestKey` cũ cho một `kind` khác trên cùng đơn. |
 | `409` | `PAYMENT_IN_PROGRESS` | `POST .../payments` | Đang có lượt `CREATED`/`PENDING`/`UNKNOWN` → FE dùng `existingPaymentId` để gọi `GET /api/v1/customer/payments/{existingPaymentId}` hoặc điều hướng sang trang kết quả/đồng bộ. |
