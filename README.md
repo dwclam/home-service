@@ -68,6 +68,15 @@ npm run dev
 
 Mở URL mà Vite hiển thị trong terminal, thường là `http://localhost:5173/`. Frontend hiện chưa gọi API backend, nên có thể xem giao diện mà không cần khởi động backend.
 
+## Hướng dẫn API thanh toán
+
+| Use case | Hướng dẫn tích hợp và kiểm thử |
+| --- | --- |
+| UC09 / UC49 | [Thu cọc và xác minh kết quả VNPay](tai_lieu_api/UC09_49_THANH_TOAN_COC_VNPAY.md) |
+| UC43 | [Thanh toán phần còn lại 70%](tai_lieu_api/UC43_THANH_TOAN_PHAN_CON_LAI.md) |
+| UC45 | [Danh sách lịch sử thanh toán và hoàn tiền của khách](tai_lieu_api/UC45_LICH_SU_THANH_TOAN_HOAN_TIEN.md) |
+| UC46 | [Admin theo dõi và đối soát giao dịch cổng](tai_lieu_api/UC46_ADMIN_DOI_SOAT_GIAO_DICH.md) |
+
 ## Kiểm tra
 
 ```bash

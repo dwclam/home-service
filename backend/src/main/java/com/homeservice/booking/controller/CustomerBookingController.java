@@ -33,7 +33,7 @@ public class CustomerBookingController {
     ) {
         Long customerId = resolveCustomerId(authentication);
         BookingDetailResponse response = bookingService.createBooking(customerId, request);
-        return StandardResponse.success("Đặt lịch thành công", response);
+        return StandardResponse.success("Đặt lịch thành công", maskForCustomer(response));
     }
 
     @PostMapping("/{bookingId}/cancel")
@@ -44,7 +44,19 @@ public class CustomerBookingController {
     ) {
         Long customerId = resolveCustomerId(authentication);
         BookingDetailResponse response = bookingService.cancelBookingByCustomer(customerId, bookingId, request);
-        return StandardResponse.success("Hủy đơn đặt lịch thành công", response);
+        return StandardResponse.success("Hủy đơn đặt lịch thành công", maskForCustomer(response));
+    }
+
+    // Match the customer GET response without changing DTOs used by provider/admin flows.
+    private BookingDetailResponse maskForCustomer(BookingDetailResponse response) {
+        if (response == null) {
+            return null;
+        }
+        response.setClientRequestKey(null);
+        response.setPlatformFeePercent(null);
+        response.setSettlementStatus(null);
+        response.setTerminatedByAccountId(null);
+        return response;
     }
 
     private Long resolveCustomerId(Authentication authentication) {

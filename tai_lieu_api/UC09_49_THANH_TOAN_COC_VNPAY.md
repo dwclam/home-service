@@ -2,7 +2,7 @@
 
 - **Module:** Thanh toán cọc 30%, phần còn lại 70% & Xử lý kết quả cổng VNPay (`com.homeservice.payment`)
 - **Use Case:** UC09 — Thanh toán tiền cọc 30%; UC49 — Xử lý kết quả cổng thanh toán VNPay (`PAY-01` đến `PAY-06`; chi tiết riêng cho UC43 xem thêm [UC43_THANH_TOAN_PHAN_CON_LAI.md](UC43_THANH_TOAN_PHAN_CON_LAI.md))
-- **Ngày cập nhật:** 07/12/2026
+- **Ngày cập nhật:** 11/12/2026
 - **Người phụ trách backend:** Lâm
 
 ---
@@ -21,7 +21,8 @@ Tài liệu này mô tả đầy đủ 5 endpoint thanh toán đã triển khai 
 
 **Giới hạn phạm vi hiện tại:**
 - Đã mở đầy đủ cả `kind = "DEPOSIT"` (UC09) và `kind = "BALANCE"` (UC43 / `PAY-06`, chi tiết quy tắc phần còn lại & gỡ chặn nợ quá hạn MD09 xem [UC43_THANH_TOAN_PHAN_CON_LAI.md](UC43_THANH_TOAN_PHAN_CON_LAI.md)).
-- Hoàn tiền tự động (UC50), đối soát admin (UC46/UC47) và chi trả NCC (UC48) thuộc phạm vi triển khai sau; các khoản ngoại lệ (trùng, sai tiền, muộn sau hết hạn, sai giai đoạn) vẫn được backend ghi nhận đầy đủ tiền thực thu (`receivedAmountVnd`) và nghĩa vụ hoàn (`refundDueVnd`, `refundReason`).
+- Lịch sử thu/hoàn của khách đã có cả danh sách trên mọi đơn và lịch sử riêng từng đơn: xem [UC45](UC45_LICH_SU_THANH_TOAN_HOAN_TIEN.md). Admin đã có theo dõi/đối soát giao dịch cổng, QueryDR, reprocess và đóng UNKNOWN sau đối soát: xem [UC46](UC46_ADMIN_DOI_SOAT_GIAO_DICH.md).
+- Phát lệnh hoàn tiền (UC50), chốt đối soát đơn (UC47) và chi trả NCC (UC48) thuộc phạm vi triển khai sau; các khoản ngoại lệ vẫn được ghi nhận đầy đủ tiền thực thu (`receivedAmountVnd`) và nghĩa vụ hoàn (`refundDueVnd`, `refundReason`).
 - Base URL local: `http://localhost:8080`.
 - **Quy ước phản hồi:**
   - 3 endpoint `/api/v1/customer/**` thành công trả `StandardResponse<T>` (`success`, `message`, `data`, `timestamp`), lỗi trả `ApiError` (`code`, `message`, `fieldErrors`) hoặc `PaymentApiError` (có thêm `existingPaymentId` cho `409 PAYMENT_IN_PROGRESS`).
@@ -33,7 +34,7 @@ Tài liệu này mô tả đầy đủ 5 endpoint thanh toán đã triển khai 
 ## 2. Xác thực, phân quyền & khôi phục phiên sau redirect
 
 ### 2.1. Quyền gọi từng nhóm endpoint
-- **3 endpoint `/api/v1/customer/**`:**
+- **3 endpoint `/api/v1/customer/**` được mô tả trong tài liệu này:**
   - Yêu cầu header `Authorization: Bearer <accessJwt>` của tài khoản vai trò `CUSTOMER`.
   - Theo `SecurityConfig`, request gửi kèm Bearer JWT hợp lệ trên `/api/v1/customer/**` **không** bị chặn bởi CSRF (khác với `/api/admin/**` và `/api/auth/**`). FE vẫn giữ `withCredentials: true` theo cấu hình HTTP chung.
   - Ngoài JWT, service đọc lại tài khoản trong DB và yêu cầu đồng thời: `accountType = CUSTOMER`, `status = ACTIVE`, `emailVerifiedAt != null` và đúng chủ đơn (`booking.customer_id == currentAccount.id`). Tài khoản bị khóa hoặc chưa xác thực email sẽ bị từ chối `403 PAYMENT_FORBIDDEN`.
@@ -43,7 +44,7 @@ Tài liệu này mô tả đầy đủ 5 endpoint thanh toán đã triển khai 
 
 ### 2.2. Khôi phục đăng nhập trên trang kết quả FE (`/payments/result`)
 Khi khách hàng chuyển hướng sang cổng VNPay rồi quay lại `VNPAY_FRONTEND_RESULT_URL` (ví dụ `http://localhost:5173/payments/result`), trang SPA bị tải lại nên `accessJwt` trong RAM biến mất. FE cần làm đúng trình tự:
-1. Đợi cơ chế **silent refresh** (`POST /api/auth/refresh` dùng cookie HttpOnly `refresh_token` + CSRF token) chạy xong (`isInitialized === true`).
+1. Đợi cơ chế **silent refresh** (`POST /api/auth/refresh` dùng cookie HttpOnly `NESTIFY_REFRESH` + CSRF token) chạy xong (`isInitialized === true`).
 2. Sau khi có lại `accessJwt`, gọi `GET /api/v1/customer/payments/{paymentId}` để hiển thị trạng thái đã xác minh.
 3. Nếu không có cookie phiên (hết hạn refresh token), điều hướng khách sang `/login` kèm `returnUrl` để quay lại tra cứu giao dịch.
 4. **Lưu ý chạy local:** `VNPAY_FRONTEND_RESULT_URL` phải trùng **chính xác hostname và port** nơi FE đã đăng nhập (ví dụ `localhost:5173` khác với `127.0.0.1:5173` vì trình duyệt không chia sẻ cookie giữa 2 host).
@@ -144,7 +145,7 @@ Content-Type: application/json
 | `expiresAt` | `Instant (ISO-8601 UTC)` | Hạn của lượt thanh toán trên VNPay. |
 | `gatewayPaidAt` | `Instant \| null` | Thời điểm cổng VNPay ghi nhận thu tiền (`vnp_PayDate`). |
 | `succeededAt` | `Instant \| null` | Thời điểm backend xác minh thành công và ghi sổ. |
-| `failureReason` | `string \| null` | Lý do thất bại / hết hạn / `UNKNOWN` bằng tiếng Việt dễ hiểu (kèm `(rc=..., ts=...)`). |
+| `failureReason` | `string \| null` | Thông báo công khai đã lọc cho khách khi thất bại / hết hạn / `UNKNOWN`; có thể kèm `(rc=..., ts=...)`. Không trả nguyên văn ghi chú đối soát của admin. |
 | `createdAt`, `updatedAt` | `Instant` | Thời điểm tạo và cập nhật bản ghi. |
 
 ---
@@ -387,8 +388,8 @@ Riêng **`409 PAYMENT_IN_PROGRESS`** trả `PaymentApiError` có thêm `existing
 | --- | --- | --- | --- |
 | `400` | `VALIDATION_ERROR` | `POST .../payments` | Thiếu `kind` hoặc `clientRequestKey` (chi tiết trong `fieldErrors`). |
 | `400` | `BAD_REQUEST` | Tất cả | JSON sai định dạng / `clientRequestKey` không phải UUID / `paymentId` không phải số. |
-| `401` | `UNAUTHORIZED` | `/api/v1/customer/**` | Chưa đăng nhập hoặc `accessJwt` hết hạn → chạy refresh token rồi thử lại. |
-| `403` | `FORBIDDEN` / `PAYMENT_FORBIDDEN` | `/api/v1/customer/**` | Sai vai trò (không phải `CUSTOMER`), không phải chủ đơn, hoặc tài khoản bị khóa / chưa xác thực email. |
+| `401` | `AUTHENTICATION_REQUIRED` | `/api/v1/customer/**` | Chưa đăng nhập hoặc `accessJwt` hết hạn → chạy refresh token rồi thử lại. |
+| `403` | `ACCESS_DENIED` / `PAYMENT_FORBIDDEN` | `/api/v1/customer/**` | Sai vai trò (không phải `CUSTOMER`), không phải chủ đơn, hoặc tài khoản bị khóa / chưa xác thực email. |
 | `404` | `NOT_FOUND` / `PAYMENT_NOT_FOUND` | `/api/v1/customer/**` | Không tìm thấy `bookingId` hoặc `paymentId`. |
 | `409` | `BOOKING_NOT_PAYABLE` | `POST .../payments` | Đơn không ở đúng trạng thái (`PENDING_DEPOSIT` cho `DEPOSIT`, `COMPLETED` + đã có cọc `APPLIED` cho `BALANCE`), khoản đó đã trả `APPLIED`, hoặc cọc còn dưới 1 giây giữ chỗ. |
 | `409` | `BOOKING_EXPIRED` | `POST .../payments` | Đơn đã quá hạn giữ chỗ (`EXPIRED`, backend đã chốt hết hạn trong DB) → FE tải lại chi tiết đơn. |

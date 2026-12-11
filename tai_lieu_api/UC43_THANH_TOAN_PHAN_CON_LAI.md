@@ -2,9 +2,10 @@
 
 - **Module:** Thanh toán phần còn lại 70% (`com.homeservice.payment`)
 - **Use Case:** UC43 — Khách hàng thanh toán phần còn lại 70% sau khi hoàn thành dịch vụ (`PAY-06`)
-- **Ngày cập nhật:** 07/12/2026
+- **Ngày cập nhật:** 11/12/2026
 - **Người phụ trách backend:** Lâm
 - **Tài liệu dùng chung nền tảng VNPay (IPN, Return URL, QueryDR `/sync`, cấu hình sandbox, thẻ test):** xem [UC09_49_THANH_TOAN_COC_VNPAY.md](UC09_49_THANH_TOAN_COC_VNPAY.md).
+- **Lịch sử thu/hoàn và đối soát sau thanh toán:** [UC45 — lịch sử của khách](UC45_LICH_SU_THANH_TOAN_HOAN_TIEN.md), [UC46 — đối soát giao dịch của admin](UC46_ADMIN_DOI_SOAT_GIAO_DICH.md).
 
 ---
 
@@ -27,7 +28,7 @@ UC43 **không tạo controller hay cổng thanh toán riêng** — sử dụng l
    - Khác với cọc (`DEPOSIT` quá `depositDueAt` sẽ hết hạn đơn sang `EXPIRED`), đơn `COMPLETED` quá `balanceDueAt` **không bị hết hạn** — khách **vẫn được thanh toán 70%** để trả nợ và **gỡ chặn đặt đơn mới (MD09)**.
    - Thời hạn lượt thanh toán trên VNPay là `expiresAt = createdAt + VNPAY_PAYMENT_TIMEOUT` (mặc định `15m`, cắt tròn giây chẵn), **không** bị kẹp theo `balanceDueAt`.
 4. **Hiệu ứng sau khi xác minh thành công (`SUCCEEDED + APPLIED`):**
-   - **Giữ nguyên `booking.status = COMPLETED`** và **giữ nguyên `settlementStatus = DRAFT`** (backend **không** tự chốt đối soát UC47 hay chi trả NCC UC48).
+   - **Giữ nguyên `booking.status = COMPLETED`** và trạng thái đối soát hiện có (`settlementStatus`; thường là `DRAFT`, có thể đang `ON_HOLD`). Backend **không** tự chốt đối soát UC47, mở giữ tiền hoặc chi trả NCC UC48.
    - **Gỡ chặn đặt đơn mới (MD09) ngay lập tức** nếu khách đang bị chặn do nợ quá hạn 70%.
    - Cập nhật nhất quán số liệu tra cứu đơn (`BookingViewService`) và báo cáo dashboard (`AdminDashboardRepository`).
 
@@ -156,7 +157,7 @@ Ví dụ sau khi IPN hoặc `/sync` xác minh thanh toán 70% thành công (`200
 
 | Tình huống IPN / QueryDR cho `BALANCE` | `status` | `allocationStatus` | `refundDueVnd` / `refundReason` | `bookingStatus` & MD09 |
 | --- | --- | --- | --- | --- |
-| Đúng số tiền `balanceAmountVnd`, đơn `COMPLETED`, có cọc `APPLIED`, chưa có `BALANCE APPLIED` *(kể cả sau `balanceDueAt`)* | `SUCCEEDED` | `APPLIED` | `0` / `null` | Giữ `COMPLETED` (`settlementStatus = DRAFT`); **gỡ chặn MD09 ngay** |
+| Đúng số tiền `balanceAmountVnd`, đơn `COMPLETED`, có cọc `APPLIED`, chưa có `BALANCE APPLIED` *(kể cả sau `balanceDueAt`)* | `SUCCEEDED` | `APPLIED` | `0` / `null` | Giữ `COMPLETED` và trạng thái đối soát hiện có; **gỡ chặn MD09 ngay** |
 | Sai số tiền (`received != expected`) | `SUCCEEDED` | `RETURN_REQUIRED` | Bằng `receivedAmountVnd` / `AMOUNT_MISMATCH` | Giữ `COMPLETED`; **không** gỡ chặn MD09 (`IPN` trả `RspCode: 04`) |
 | Thu trùng (đơn đã có khoản `BALANCE APPLIED` khác) | `SUCCEEDED` | `RETURN_REQUIRED` | Bằng `receivedAmountVnd` / `DUPLICATE` | Giữ `COMPLETED`; bảo toàn tiền để hoàn đủ |
 | Tiền `BALANCE` về khi đơn không ở `COMPLETED` (vd `CANCELLED`) hoặc thiếu cọc `DEPOSIT APPLIED` | `SUCCEEDED` | `RETURN_REQUIRED` | Bằng `receivedAmountVnd` / `INVALID_PHASE` | Không đổi trạng thái đơn; bảo toàn tiền để hoàn đủ |

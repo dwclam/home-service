@@ -17,6 +17,8 @@ public class PaymentException extends RuntimeException {
     public static final String CODE_PAYMENT_GATEWAY_UNAVAILABLE = "PAYMENT_GATEWAY_UNAVAILABLE";
     public static final String CODE_PAYMENT_NOT_FOUND = "PAYMENT_NOT_FOUND";
     public static final String CODE_PAYMENT_FORBIDDEN = "PAYMENT_FORBIDDEN";
+    public static final String CODE_PAYMENT_RESOLUTION_NOT_ALLOWED = "PAYMENT_RESOLUTION_NOT_ALLOWED";
+    public static final String CODE_GATEWAY_EVENT_REPROCESS_NOT_ALLOWED = "GATEWAY_EVENT_REPROCESS_NOT_ALLOWED";
 
     private final HttpStatus status;
     private final String code;
@@ -81,6 +83,14 @@ public class PaymentException extends RuntimeException {
 
     public static PaymentException forbidden(String message) {
         return new PaymentException(HttpStatus.FORBIDDEN, CODE_PAYMENT_FORBIDDEN, message);
+    }
+
+    public static PaymentException resolutionNotAllowed(String message) {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_PAYMENT_RESOLUTION_NOT_ALLOWED, message);
+    }
+
+    public static PaymentException gatewayEventReprocessNotAllowed(String message) {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_GATEWAY_EVENT_REPROCESS_NOT_ALLOWED, message);
     }
 
     public HttpStatus getStatus() {

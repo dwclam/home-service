@@ -17,6 +17,7 @@ import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.enums.RefundReason;
+import com.homeservice.payment.exception.PaymentException;
 import com.homeservice.payment.gateway.GatewayNotificationResult;
 import com.homeservice.payment.gateway.GatewayOutcome;
 import com.homeservice.payment.gateway.PaymentGateway;
@@ -32,6 +33,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -82,16 +85,11 @@ public class PaymentReconciliationService {
         }
     }
 
-    private record StoredEventSnapshot(
-            Long id,
-            String processor,
-            String eventKey,
-            String merchantReference,
-            String externalReference,
-            String verifiedPayload,
-            GatewayEventProcessingStatus processingStatus
-    ) {
-    }
+    record LockedPayment(Booking booking, List<PaymentTransaction> payments, PaymentTransaction target) { }
+
+    record PreparedEvent(Long id, GatewayNotificationResult notification) { }
+
+    record ReprocessedEvent(GatewayEvent event, GatewayEventProcessingStatus before, ReconciliationResult result) { }
 
     private final BookingRepository bookingRepository;
     private final PaymentTransactionRepository paymentRepository;
@@ -101,6 +99,7 @@ public class PaymentReconciliationService {
     private final PaymentGateway paymentGateway;
     private final PaymentProperties paymentProperties;
     private final PaymentMapper paymentMapper;
+    private final ManualPaymentResolution manualResolution;
     private final TransactionTemplate writeTx;
     private final TransactionTemplate readOnlyTx;
     private final Clock clock;
@@ -114,6 +113,7 @@ public class PaymentReconciliationService {
             PaymentGateway paymentGateway,
             PaymentProperties paymentProperties,
             PaymentMapper paymentMapper,
+            ManualPaymentResolution manualResolution,
             PlatformTransactionManager transactionManager,
             Clock clock
     ) {
@@ -125,6 +125,7 @@ public class PaymentReconciliationService {
         this.paymentGateway = paymentGateway;
         this.paymentProperties = paymentProperties;
         this.paymentMapper = paymentMapper;
+        this.manualResolution = manualResolution;
         this.writeTx = new TransactionTemplate(transactionManager);
         this.readOnlyTx = new TransactionTemplate(transactionManager);
         this.readOnlyTx.setReadOnly(true);
@@ -162,112 +163,102 @@ public class PaymentReconciliationService {
      * without mutating its immutable {@code verified_payload}.
      */
     public ReconciliationResult reprocessPendingEvent(Long gatewayEventId) {
-        if (gatewayEventId == null || gatewayEventId <= 0) {
+        PreparedEvent prepared = readOnlyTx.execute(status -> prepareReprocess(gatewayEventId));
+        return writeTx.execute(status -> reprocessInTransaction(prepared).result());
+    }
+
+    // The read phase ends before locking. Only immutable evidence crosses the transaction boundary.
+    PreparedEvent prepareReprocess(Long id) {
+        if (id == null || id <= 0) {
             throw new ResourceNotFoundException("Không tìm thấy sự kiện cổng thanh toán.");
         }
-
-        // Load event metadata in a separate read-only tx so the write tx starts with a clean 1st-level cache
-        StoredEventSnapshot snapshot = readOnlyTx.execute(status -> {
-            GatewayEvent event = gatewayEventRepository.findById(gatewayEventId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện cổng thanh toán: " + gatewayEventId));
-            return new StoredEventSnapshot(
-                    event.getId(),
-                    event.getProcessor(),
-                    event.getEventKey(),
-                    event.getMerchantReference(),
-                    event.getExternalReference(),
-                    event.getVerifiedPayload(),
-                    event.getProcessingStatus()
-            );
-        });
-
-        if (snapshot.processingStatus() == GatewayEventProcessingStatus.APPLIED) {
-            return new ReconciliationResult(
-                    ReconciliationResult.Status.ALREADY_CONFIRMED, null, null, snapshot.id(), null
-            );
+        GatewayEvent event = gatewayEventRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện cổng thanh toán: " + id));
+        if (event.getEventType() != GatewayEventType.PAYMENT) {
+            throw PaymentException.gatewayEventReprocessNotAllowed("Chỉ hỗ trợ xử lý lại sự kiện loại PAYMENT.");
         }
+        return new PreparedEvent(id, paymentGateway.parseStoredVerifiedPayload(null, event.getEventKey(),
+                event.getMerchantReference(), event.getExternalReference(), event.getVerifiedPayload()));
+    }
 
-        GatewayNotificationResult parsed = paymentGateway.parseStoredVerifiedPayload(
-                null,
-                snapshot.eventKey(),
-                snapshot.merchantReference(),
-                snapshot.externalReference(),
-                snapshot.verifiedPayload()
-        );
-        if (!parsed.valid()) {
-            return writeTx.execute(status -> {
-                GatewayEvent locked = gatewayEventRepository.findByIdForUpdate(snapshot.id())
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện cổng thanh toán: " + snapshot.id()));
-                if (locked.getProcessingStatus() == GatewayEventProcessingStatus.APPLIED) {
-                    return new ReconciliationResult(
-                            ReconciliationResult.Status.ALREADY_CONFIRMED, null, null, locked.getId(), null
-                    );
-                }
-                locked.setProcessingStatus(GatewayEventProcessingStatus.NEEDS_REVIEW);
-                locked.setProcessingError("Không thể phân tích lại verified_payload: " + parsed.failureDetail());
-                gatewayEventRepository.saveAndFlush(locked);
-                return new ReconciliationResult(
-                        ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW, null, null, locked.getId(), null
-                );
-            });
+    @Transactional(propagation = Propagation.MANDATORY)
+    ReprocessedEvent reprocessInTransaction(PreparedEvent prepared) {
+        GatewayNotificationResult notice = prepared.notification();
+        LockedPayment payment = notice.valid() ? lockPayment(notice.merchantReference()) : null;
+        GatewayEvent event = gatewayEventRepository.findByIdForUpdate(prepared.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện cổng thanh toán: " + prepared.id()));
+        GatewayEventProcessingStatus before = event.getProcessingStatus();
+        ReconciliationResult result;
+        if (before == GatewayEventProcessingStatus.APPLIED) {
+            result = new ReconciliationResult(ReconciliationResult.Status.ALREADY_CONFIRMED, null, null, event.getId(), null);
+        } else if (!notice.valid() || !event.getProcessor().equals(notice.processor())
+                || (event.getMerchantReference() != null && !event.getMerchantReference().equals(notice.merchantReference()))
+                || (event.getPaymentTransaction() != null && (payment == null
+                    || !event.getPaymentTransaction().getId().equals(payment.target().getId())))) {
+            event.setProcessingStatus(GatewayEventProcessingStatus.NEEDS_REVIEW);
+            event.setProcessingError(notice.valid() ? "Bằng chứng không khớp với sự kiện đã lưu."
+                    : "Không thể phân tích lại verified_payload: " + notice.failureDetail());
+            result = new ReconciliationResult(ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW, null, null, event.getId(), null);
+        } else {
+            result = applyLockedEvent(payment, event, notice, clock.instant());
         }
-
-        return reconcileVerifiedNotification(parsed);
+        return new ReprocessedEvent(event, before, result);
     }
 
     private ReconciliationResult reconcileInTransaction(GatewayNotificationResult notification) {
+        return reconcileLockedNotification(lockPayment(notification.merchantReference()), notification);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    LockedPayment lockPayment(String merchantReference) {
+        Optional<Long> bookingId = paymentRepository.findBookingIdByMerchantReference(merchantReference);
+        if (bookingId.isEmpty()) {
+            return null;
+        }
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId.get())
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy đơn đặt lịch khi đối soát: " + bookingId.get()));
+        List<PaymentTransaction> payments = paymentRepository.findByBookingIdForUpdate(booking.getId());
+        return payments.stream().filter(payment -> merchantReference.equals(payment.getMerchantReference()))
+                .findFirst().map(target -> new LockedPayment(booking, payments, target)).orElse(null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    ReconciliationResult reconcileLockedNotification(LockedPayment payment, GatewayNotificationResult notification) {
         Instant now = clock.instant();
+        GatewayEvent event = gatewayEventRepository.findByProcessorAndEventKeyForUpdate(
+                        notification.processor(), notification.eventKey())
+                .orElseGet(() -> createNewGatewayEvent(notification, now));
+        return applyLockedEvent(payment, event, notification, now);
+    }
 
-        // 1. Scalar lookup of bookingId BEFORE locking Booking (avoids Hibernate 1st-level cache stale reads)
-        Optional<Long> bookingIdOpt = paymentRepository.findBookingIdByMerchantReference(notification.merchantReference());
-        if (bookingIdOpt.isEmpty()) {
-            return handleOrphanNotification(notification, now);
+    private ReconciliationResult applyLockedEvent(LockedPayment payment, GatewayEvent event,
+                                                  GatewayNotificationResult notification, Instant now) {
+        if (payment == null) {
+            return handleOrphanNotification(event, notification);
         }
-
-        Long bookingId = bookingIdOpt.get();
-
-        // 2. Canonical Lock 1: Booking (FOR UPDATE)
-        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
-                .orElseThrow(() -> new IllegalStateException("Không tìm thấy đơn đặt lịch khi đối soát: " + bookingId));
-
-        // 3. Canonical Lock 2: PaymentTransaction rows of this booking (FOR UPDATE, ORDER BY id ASC)
-        List<PaymentTransaction> bookingPayments = paymentRepository.findByBookingIdForUpdate(bookingId);
-        PaymentTransaction target = null;
-        for (PaymentTransaction candidate : bookingPayments) {
-            if (notification.merchantReference().equals(candidate.getMerchantReference())) {
-                target = candidate;
-                break;
-            }
-        }
-        if (target == null) {
-            return handleOrphanNotification(notification, now);
-        }
-
-        // 4. Canonical Lock 3: GatewayEvent (FOR UPDATE)
-        Optional<GatewayEvent> existingEventOpt = gatewayEventRepository.findByProcessorAndEventKeyForUpdate(
-                notification.processor(), notification.eventKey()
-        );
-        if (existingEventOpt.isPresent()
-                && existingEventOpt.get().getProcessingStatus() == GatewayEventProcessingStatus.APPLIED) {
-            GatewayEvent alreadyApplied = existingEventOpt.get();
-            // Special time-dependent case: a prior QueryDR NOT_FOUND before expiresAt + grace kept CREATED/PENDING open;
-            // once the grace window has elapsed, a repeated verified NOT_FOUND can safely conclude it as EXPIRED (never UNKNOWN).
+        Booking booking = payment.booking();
+        List<PaymentTransaction> bookingPayments = payment.payments();
+        PaymentTransaction target = payment.target();
+        boolean checkManualClose = notification.outcome() == GatewayOutcome.UNKNOWN
+                && (target.getStatus() == PaymentStatus.FAILED || target.getStatus() == PaymentStatus.UNKNOWN)
+                && target.getProcessor().equals(notification.processor());
+        boolean coveredByAdmin = checkManualClose && manualResolution.coversUnknown(target, notification);
+        if (event.getProcessingStatus() == GatewayEventProcessingStatus.APPLIED && (!checkManualClose || coveredByAdmin)) {
             if (notification.outcome() == GatewayOutcome.NOT_FOUND && canExpireOnNotFound(target, now)) {
-                return applyNotFoundOutcome(alreadyApplied, target, booking, now);
+                return applyNotFoundOutcome(event, target, booking, now);
             }
-            return new ReconciliationResult(
-                    ReconciliationResult.Status.ALREADY_CONFIRMED,
-                    target.getId(),
-                    booking.getId(),
-                    alreadyApplied.getId(),
-                    paymentMapper.toDetailResponse(target, paymentGateway.environment())
-            );
+            return new ReconciliationResult(ReconciliationResult.Status.ALREADY_CONFIRMED, target.getId(),
+                    booking.getId(), event.getId(), paymentMapper.toDetailResponse(target, paymentGateway.environment()));
         }
 
-        GatewayEvent event = existingEventOpt.orElseGet(() -> createNewGatewayEvent(notification, now));
         event.setPaymentTransaction(target);
         if (event.getExternalReference() == null && notification.externalTransactionId() != null) {
             event.setExternalReference(notification.externalTransactionId());
+        }
+
+        if (coveredByAdmin) {
+            return markEventApplied(event, target, booking, now, "Bằng chứng UNKNOWN trùng với khoản đã được admin đối soát.",
+                    ReconciliationResult.Status.ALREADY_CONFIRMED);
         }
 
         // 5. Processor and externalTransactionId consistency checks (prevent cross-payment collision)
@@ -279,30 +270,19 @@ public class PaymentReconciliationService {
             );
         }
 
-        if (notification.externalTransactionId() != null) {
-            if (target.getExternalTransactionId() != null
-                    && !target.getExternalTransactionId().equals(notification.externalTransactionId())) {
-                return moveOpenPaymentToUnknownAndMarkReview(
-                        event, target, booking,
-                        "Mâu thuẫn mã giao dịch cổng external_transaction_id trên cùng lượt thanh toán.",
-                        ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW
-                );
+        String externalIdConflict = externalIdConflict(target, notification.externalTransactionId());
+        if (externalIdConflict != null) {
+            if (notification.outcome() == GatewayOutcome.UNKNOWN && target.getStatus() != PaymentStatus.SUCCEEDED) {
+                // Keep the original external ID. The conflicting ID remains on its own event.
+                return recordUnknownOutcome(event, payment, externalIdConflict, ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW);
             }
-            Optional<Long> existingOwnerId = paymentRepository.findIdByProcessorAndExternalTransactionId(
-                    target.getProcessor(), notification.externalTransactionId()
-            );
-            if (existingOwnerId.isPresent() && !existingOwnerId.get().equals(target.getId())) {
-                return moveOpenPaymentToUnknownAndMarkReview(
-                        event, target, booking,
-                        "Mã giao dịch cổng external_transaction_id đã thuộc về giao dịch khác: " + existingOwnerId.get(),
-                        ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW
-                );
-            }
+            return moveOpenPaymentToUnknownAndMarkReview(event, target, booking, externalIdConflict,
+                    ReconciliationResult.Status.CONFLICT_NEEDS_REVIEW);
         }
 
         // 6. Never downgrade an already verified SUCCEEDED payment
         if (target.getStatus() == PaymentStatus.SUCCEEDED) {
-            return handleNotificationOnAlreadySucceeded(event, target, booking, notification, now);
+            return handleNotificationOnAlreadySucceeded(event, payment, notification, now);
         }
 
         // 7. Apply verified gateway outcome to non-SUCCEEDED payment (CREATED / PENDING / UNKNOWN / FAILED / EXPIRED)
@@ -311,30 +291,14 @@ public class PaymentReconciliationService {
             case FAILED, EXPIRED -> applyTerminalFailureOutcome(event, target, booking, notification, now);
             case PENDING -> applyPendingOutcome(event, target, booking, now);
             case NOT_FOUND -> applyNotFoundOutcome(event, target, booking, now);
-            case UNKNOWN -> applyUnknownOutcome(event, target, booking, bookingPayments, notification);
+            case UNKNOWN -> applyUnknownOutcome(event, payment, notification);
         };
     }
 
-    private ReconciliationResult handleOrphanNotification(GatewayNotificationResult notification, Instant now) {
-        Optional<GatewayEvent> existingOpt = gatewayEventRepository.findByProcessorAndEventKeyForUpdate(
-                notification.processor(), notification.eventKey()
-        );
-        if (existingOpt.isPresent()) {
-            GatewayEvent existing = existingOpt.get();
-            if (existing.getProcessingStatus() == GatewayEventProcessingStatus.APPLIED) {
-                return new ReconciliationResult(
-                        ReconciliationResult.Status.ALREADY_CONFIRMED, null, null, existing.getId(), null
-                );
-            }
-            existing.setProcessingStatus(GatewayEventProcessingStatus.NEEDS_REVIEW);
-            existing.setProcessingError("Không tìm thấy giao dịch khớp merchantReference: " + notification.merchantReference());
-            GatewayEvent saved = gatewayEventRepository.saveAndFlush(existing);
-            return new ReconciliationResult(
-                    ReconciliationResult.Status.ORDER_NOT_FOUND, null, null, saved.getId(), null
-            );
+    private ReconciliationResult handleOrphanNotification(GatewayEvent event, GatewayNotificationResult notification) {
+        if (event.getProcessingStatus() == GatewayEventProcessingStatus.APPLIED) {
+            return new ReconciliationResult(ReconciliationResult.Status.ALREADY_CONFIRMED, null, null, event.getId(), null);
         }
-
-        GatewayEvent event = createNewGatewayEvent(notification, now);
         event.setProcessingStatus(GatewayEventProcessingStatus.NEEDS_REVIEW);
         event.setProcessingError("Không tìm thấy giao dịch khớp merchantReference: " + notification.merchantReference());
         GatewayEvent saved = gatewayEventRepository.saveAndFlush(event);
@@ -346,12 +310,10 @@ public class PaymentReconciliationService {
     }
 
     private ReconciliationResult handleNotificationOnAlreadySucceeded(
-            GatewayEvent event,
-            PaymentTransaction target,
-            Booking booking,
-            GatewayNotificationResult notification,
-            Instant now
+            GatewayEvent event, LockedPayment payment, GatewayNotificationResult notification, Instant now
     ) {
+        PaymentTransaction target = payment.target();
+        Booking booking = payment.booking();
         if (notification.outcome() == GatewayOutcome.SUCCEEDED) {
             if (notification.receivedAmountVnd() == null
                     || !notification.receivedAmountVnd().equals(target.getReceivedAmountVnd())) {
@@ -370,6 +332,22 @@ public class PaymentReconciliationService {
             if (target.getGatewayPaidAt() == null && notification.gatewayPaidAt() != null) {
                 target.setGatewayPaidAt(notification.gatewayPaidAt());
                 mutated = true;
+            }
+            if (target.getAllocationStatus() == PaymentAllocationStatus.UNRESOLVED || target.getRefundDueVnd() == null) {
+                if (target.getKind() != PaymentKind.DEPOSIT || booking.getStatus() != BookingStatus.CANCELLED
+                        || !target.getExpectedAmountVnd().equals(target.getReceivedAmountVnd())) {
+                    return markEventNeedsReview(event, target, booking, "Khoản thu chưa xác định được nghĩa vụ hoàn.",
+                            ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED);
+                }
+                if (hasAnotherAppliedPayment(payment.payments(), target)) {
+                    target.setAllocationStatus(PaymentAllocationStatus.RETURN_REQUIRED);
+                    target.setRefundDueVnd(target.getReceivedAmountVnd());
+                    target.setRefundReason(RefundReason.DUPLICATE);
+                } else if (!classifyCancelledDeposit(target, booking.getRefundPercent())) {
+                    return markEventNeedsReview(event, target, booking, "Thiếu tỷ lệ hoàn cọc hợp lệ của đơn đã hủy.",
+                            ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED);
+                }
+                return markEventApplied(event, target, booking, now, null, ReconciliationResult.Status.APPLIED);
             }
             if (mutated) {
                 paymentRepository.saveAndFlush(target);
@@ -507,20 +485,11 @@ public class PaymentReconciliationService {
             }
             case CANCELLED -> {
                 Integer refundPercent = confirmation.refundPercent();
-                if (refundPercent == null || refundPercent < 0 || refundPercent > 100) {
-                    applySucceededFields(target, received, now, notification, PaymentAllocationStatus.UNRESOLVED, null, null);
-                    paymentRepository.saveAndFlush(target);
-                    yield markEventNeedsReview(
-                            event, target, booking,
-                            "Tiền cọc về sau khi đơn đã hủy nhưng thiếu tỷ lệ hoàn cọc snapshot hợp lệ.",
-                            ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED
-                    );
+                applySucceededFields(target, received, now, notification, PaymentAllocationStatus.UNRESOLVED, null, null);
+                if (!classifyCancelledDeposit(target, refundPercent)) {
+                    yield markEventNeedsReview(event, target, booking, "Thiếu tỷ lệ hoàn cọc hợp lệ của đơn đã hủy.",
+                            ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED);
                 }
-                long refundDue = MoneyMath.percentageHalfUp(received, refundPercent);
-                applySucceededFields(
-                        target, received, now, notification,
-                        PaymentAllocationStatus.APPLIED, refundDue, refundDue > 0 ? RefundReason.CANCEL_POLICY : null
-                );
                 paymentRepository.saveAndFlush(target);
                 yield markEventApplied(
                         event, target, booking, now,
@@ -565,6 +534,17 @@ public class PaymentReconciliationService {
                 );
             }
         };
+    }
+
+    private static boolean classifyCancelledDeposit(PaymentTransaction target, Integer refundPercent) {
+        if (refundPercent == null || refundPercent < 0 || refundPercent > 100) {
+            return false;
+        }
+        long due = MoneyMath.percentageHalfUp(target.getReceivedAmountVnd(), refundPercent);
+        target.setAllocationStatus(PaymentAllocationStatus.APPLIED);
+        target.setRefundDueVnd(due);
+        target.setRefundReason(due > 0 ? RefundReason.CANCEL_POLICY : null);
+        return true;
     }
 
     private static void applySucceededFields(
@@ -670,40 +650,39 @@ public class PaymentReconciliationService {
         return markEventApplied(event, target, booking, now, null, ReconciliationResult.Status.APPLIED);
     }
 
-    private ReconciliationResult applyUnknownOutcome(
-            GatewayEvent event,
-            PaymentTransaction target,
-            Booking booking,
-            List<PaymentTransaction> bookingPayments,
-            GatewayNotificationResult notification
-    ) {
-        String reason = buildUnknownReason(notification);
-        boolean mutated = false;
+    private String externalIdConflict(PaymentTransaction target, String externalId) {
+        if (externalId == null) {
+            return null;
+        }
+        if (target.getExternalTransactionId() != null && !externalId.equals(target.getExternalTransactionId())) {
+            return "Mâu thuẫn mã giao dịch cổng external_transaction_id trên cùng lượt thanh toán.";
+        }
+        return paymentRepository.findIdByProcessorAndExternalTransactionId(target.getProcessor(), externalId)
+                .filter(owner -> !owner.equals(target.getId()))
+                .map(owner -> "Mã giao dịch cổng external_transaction_id đã thuộc về giao dịch khác: " + owner)
+                .orElse(null);
+    }
 
+    private ReconciliationResult applyUnknownOutcome(GatewayEvent event, LockedPayment payment,
+                                                     GatewayNotificationResult notification) {
+        PaymentTransaction target = payment.target();
         if (target.getExternalTransactionId() == null && notification.externalTransactionId() != null) {
             target.setExternalTransactionId(notification.externalTransactionId());
-            mutated = true;
         }
+        return recordUnknownOutcome(event, payment, buildUnknownReason(notification),
+                ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED);
+    }
 
-        if (target.getStatus() == PaymentStatus.CREATED || target.getStatus() == PaymentStatus.PENDING) {
-            target.setStatus(PaymentStatus.UNKNOWN);
-            target.setFailureReason(reason);
-            mutated = true;
-        } else if (target.getStatus() == PaymentStatus.FAILED || target.getStatus() == PaymentStatus.EXPIRED) {
-            if (!hasAnotherOpenPayment(bookingPayments, target)) {
+    private ReconciliationResult recordUnknownOutcome(GatewayEvent event, LockedPayment payment, String reason,
+                                                      ReconciliationResult.Status resultStatus) {
+        PaymentTransaction target = payment.target();
+        if (target.getStatus() != PaymentStatus.UNKNOWN) {
+            if (!hasAnotherOpenPayment(payment.payments(), target)) {
                 target.setStatus(PaymentStatus.UNKNOWN);
             }
             target.setFailureReason(reason);
-            mutated = true;
         }
-
-        if (mutated) {
-            paymentRepository.saveAndFlush(target);
-        }
-
-        return markEventNeedsReview(
-                event, target, booking, reason, ReconciliationResult.Status.UNKNOWN_OUTCOME_RECORDED
-        );
+        return markEventNeedsReview(event, target, payment.booking(), reason, resultStatus);
     }
 
     private boolean canExpireOnNotFound(PaymentTransaction target, Instant now) {

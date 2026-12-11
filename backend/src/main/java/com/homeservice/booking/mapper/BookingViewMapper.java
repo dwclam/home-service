@@ -7,9 +7,7 @@ import com.homeservice.booking.dto.response.ProviderBookingListItemResponse;
 import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.entity.BookingStatusHistory;
 import com.homeservice.payment.entity.PaymentTransaction;
-import com.homeservice.payment.enums.PaymentAllocationStatus;
-import com.homeservice.payment.enums.PaymentKind;
-import com.homeservice.payment.enums.PaymentStatus;
+import com.homeservice.payment.util.PaymentTotals;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Component;
@@ -55,55 +53,12 @@ public class BookingViewMapper {
 
     // Danh sách giao dịch của đơn -> tóm tắt tiền cho khách
     public BookingPaymentSummaryResponse toPaymentSummary(List<PaymentTransaction> payments) {
-        long paid = 0L;
-        long refundDue = 0L;
-        boolean depositPaid = false;
-        boolean balancePaid = false;
-        boolean unresolved = false;
-
-        if (payments == null) {
-            unresolved = true;
-        } else {
-            for (PaymentTransaction p : payments) {
-                if (p == null || p.getStatus() == null) {
-                    unresolved = true;
-                    continue;
-                }
-                if (p.getStatus() == PaymentStatus.SUCCEEDED) {
-                    if (p.getReceivedAmountVnd() != null) {
-                        paid += p.getReceivedAmountVnd();
-                    } else {
-                        unresolved = true;
-                    }
-                    if (p.getAllocationStatus() == PaymentAllocationStatus.UNRESOLVED
-                            || p.getRefundDueVnd() == null) {
-                        // Giao dịch đã thu thành công nhưng chưa phân loại/chốt nghĩa vụ hoàn -> chưa xác định
-                        unresolved = true;
-                    } else {
-                        refundDue += p.getRefundDueVnd();
-                    }
-                    // Khoản thu hợp lệ đã áp vào nghĩa vụ cọc hoặc phần còn lại
-                    if (p.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
-                        if (p.getKind() == PaymentKind.DEPOSIT) {
-                            depositPaid = true;
-                        } else if (p.getKind() == PaymentKind.BALANCE) {
-                            balancePaid = true;
-                        }
-                    }
-                } else if (p.getStatus() == PaymentStatus.CREATED
-                        || p.getStatus() == PaymentStatus.PENDING
-                        || p.getStatus() == PaymentStatus.UNKNOWN) {
-                    // Còn giao dịch chưa rõ kết quả nên chưa xác định được số cần hoàn
-                    unresolved = true;
-                }
-            }
-        }
-
+        PaymentTotals totals = PaymentTotals.from(payments);
         BookingPaymentSummaryResponse r = new BookingPaymentSummaryResponse();
-        r.setPaidAmountVnd(paid);
-        r.setRefundDueVnd(unresolved ? null : refundDue);
-        r.setDepositPaid(depositPaid);
-        r.setBalancePaid(balancePaid);
+        r.setPaidAmountVnd(totals.paidVnd());
+        r.setRefundDueVnd(totals.refundDueVnd());
+        r.setDepositPaid(totals.depositPaid());
+        r.setBalancePaid(totals.balancePaid());
         return r;
     }
 

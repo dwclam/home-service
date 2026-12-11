@@ -5,7 +5,12 @@ import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,7 +23,11 @@ import java.util.Set;
 import java.util.UUID;
 
 @Repository
-public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
+public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long>, JpaSpecificationExecutor<PaymentTransaction> {
+
+    @Override
+    @EntityGraph(attributePaths = {"booking", "booking.customer"})
+    Page<PaymentTransaction> findAll(Specification<PaymentTransaction> specification, Pageable pageable);
 
     /**
      * In-flight/unresolved payment statuses that block creating a new payment attempt for the same (booking, kind).

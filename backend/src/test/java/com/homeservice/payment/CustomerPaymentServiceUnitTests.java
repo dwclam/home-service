@@ -20,6 +20,7 @@ import com.homeservice.payment.gateway.GatewayPaymentUrlResult;
 import com.homeservice.payment.gateway.PaymentGateway;
 import com.homeservice.payment.mapper.PaymentMapper;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
+import com.homeservice.payment.repository.RefundRepository;
 import com.homeservice.payment.service.CustomerPaymentAccessGuard;
 import com.homeservice.payment.service.CustomerPaymentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +61,7 @@ class CustomerPaymentServiceUnitTests {
 
     @Mock BookingRepository bookingRepository;
     @Mock PaymentTransactionRepository paymentRepository;
+    @Mock RefundRepository refundRepository;
     @Mock AccountRepository accountRepository;
     @Mock BookingExpirationService bookingExpirationService;
     @Mock PaymentGateway paymentGateway;
@@ -75,11 +77,12 @@ class CustomerPaymentServiceUnitTests {
         service = new CustomerPaymentService(
                 bookingRepository,
                 paymentRepository,
+                refundRepository,
                 new CustomerPaymentAccessGuard(accountRepository),
                 bookingExpirationService,
                 paymentGateway,
                 props,
-                new PaymentMapper(),
+                new PaymentMapper(paymentGateway),
                 fixedClock
         );
     }

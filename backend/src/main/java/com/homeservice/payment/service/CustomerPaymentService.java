@@ -6,14 +6,22 @@ import com.homeservice.booking.enums.TerminationReason;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.booking.service.BookingExpirationService;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.common.dto.PageResponse;
 import com.homeservice.payment.config.PaymentProperties;
 import com.homeservice.payment.dto.request.CreatePaymentRequest;
+import com.homeservice.payment.dto.request.CustomerPaymentSearchFilter;
+import com.homeservice.payment.dto.response.CustomerBookingPaymentsResponse;
+import com.homeservice.payment.dto.response.CustomerPaymentHistoryItemResponse;
+import com.homeservice.payment.dto.response.CustomerPaymentListItemResponse;
+import com.homeservice.payment.dto.response.CustomerRefundItemResponse;
 import com.homeservice.payment.dto.response.PaymentDetailResponse;
 import com.homeservice.payment.dto.response.PaymentResponse;
 import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.entity.Refund;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
+import com.homeservice.payment.enums.RefundStatus;
 import com.homeservice.payment.exception.BookingExpiredPaymentException;
 import com.homeservice.payment.exception.PaymentException;
 import com.homeservice.payment.gateway.GatewayPaymentUrlRequest;
@@ -22,17 +30,26 @@ import com.homeservice.payment.gateway.PaymentGateway;
 import com.homeservice.payment.gateway.vnpay.VnpayTimeUtil;
 import com.homeservice.payment.mapper.PaymentMapper;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
+import com.homeservice.payment.repository.RefundRepository;
+import com.homeservice.payment.repository.specification.CustomerPaymentSpecification;
+import com.homeservice.payment.util.PaymentTotals;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Customer payment creation and verified status lookup (UC09 DEPOSIT / UC43 BALANCE).
+ * Customer payment creation, verified status lookup and history (UC09 / UC43 / UC45).
  * <p>
  * Canonical lock order: {@code Booking (FOR UPDATE) -> PaymentTransaction (FOR UPDATE)}.
  * Ownership is verified via scalar projection BEFORE locking {@code Booking} so unauthorized
@@ -54,6 +71,7 @@ public class CustomerPaymentService {
 
     private final BookingRepository bookingRepository;
     private final PaymentTransactionRepository paymentRepository;
+    private final RefundRepository refundRepository;
     private final CustomerPaymentAccessGuard customerAccessGuard;
     private final BookingExpirationService bookingExpirationService;
     private final PaymentGateway paymentGateway;
@@ -64,6 +82,7 @@ public class CustomerPaymentService {
     public CustomerPaymentService(
             BookingRepository bookingRepository,
             PaymentTransactionRepository paymentRepository,
+            RefundRepository refundRepository,
             CustomerPaymentAccessGuard customerAccessGuard,
             BookingExpirationService bookingExpirationService,
             PaymentGateway paymentGateway,
@@ -73,6 +92,7 @@ public class CustomerPaymentService {
     ) {
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
+        this.refundRepository = refundRepository;
         this.customerAccessGuard = customerAccessGuard;
         this.bookingExpirationService = bookingExpirationService;
         this.paymentGateway = paymentGateway;
@@ -216,6 +236,143 @@ public class CustomerPaymentService {
         }
 
         return paymentMapper.toDetailResponse(tx, paymentGateway.environment());
+    }
+
+    /** Lists only the authenticated customer's payments; the count query uses the same ownership constraint. */
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerPaymentListItemResponse> getPaymentsForCustomer(Long customerId, CustomerPaymentSearchFilter filter) {
+        customerAccessGuard.requireActiveCustomer(customerId);
+        CustomerPaymentSearchFilter search = filter != null ? filter : new CustomerPaymentSearchFilter();
+        Page<PaymentTransaction> page = paymentRepository.findAll(CustomerPaymentSpecification.from(customerId, search),
+                PageRequest.of(search.getPage(), search.getSize(), Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+        List<PaymentTransaction> payments = page.getContent();
+        Map<Long, List<Refund>> refunds = payments.isEmpty() ? Map.of()
+                : refundRepository.findByPaymentTransactionIdInOrderByCreatedAtAsc(payments.stream().map(PaymentTransaction::getId).toList())
+                        .stream().collect(Collectors.groupingBy(refund -> refund.getPaymentTransaction().getId()));
+        String environment = paymentGateway.environment();
+        List<CustomerPaymentListItemResponse> items = payments.stream().map(payment -> {
+            List<Refund> paymentRefunds = refunds.getOrDefault(payment.getId(), List.of());
+            CustomerPaymentListItemResponse response = new CustomerPaymentListItemResponse();
+            populateHistoryItem(response, payment, environment, paymentRefunds);
+            response.setBookingId(payment.getBooking().getId());
+            response.setBookingCode(payment.getBooking().getBookingCode());
+            response.setBookingStatus(payment.getBooking().getStatus());
+            response.setHasPendingRefund(paymentRefunds.stream().anyMatch(refund ->
+                    refund.getStatus() == RefundStatus.PENDING || refund.getStatus() == RefundStatus.UNKNOWN));
+            return response;
+        }).toList();
+        return new PageResponse<>(items, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** Reads history without gateway requests, row locks, or changes to booking/payment state. */
+    @Transactional(readOnly = true)
+    public CustomerBookingPaymentsResponse getBookingPaymentsForCustomer(Long customerId, Long bookingId) {
+        if (bookingId == null || bookingId <= 0) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn đặt lịch.");
+        }
+        customerAccessGuard.requireActiveCustomer(customerId);
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch: " + bookingId));
+        if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(customerId)) {
+            throw PaymentException.forbidden("Bạn không có quyền xem lịch sử thanh toán của đơn đặt lịch này.");
+        }
+
+        List<PaymentTransaction> payments = paymentRepository.findByBookingIdOrderByCreatedAtAsc(bookingId);
+        List<Refund> refunds = payments.isEmpty() ? List.of()
+                : refundRepository.findByPaymentTransactionIdInOrderByCreatedAtAsc(
+                        payments.stream().map(PaymentTransaction::getId).toList());
+        Map<Long, List<Refund>> refundsByPayment = refunds.stream()
+                .collect(Collectors.groupingBy(refund -> refund.getPaymentTransaction().getId()));
+
+        CustomerBookingPaymentsResponse response = new CustomerBookingPaymentsResponse();
+        response.setBookingId(booking.getId());
+        response.setBookingCode(booking.getBookingCode());
+        response.setBookingStatus(booking.getStatus());
+        response.setTotalAmountVnd(booking.getTotalAmountVnd());
+        response.setDepositAmountVnd(booking.getDepositAmountVnd());
+        response.setBalanceAmountVnd(booking.getBalanceAmountVnd());
+
+        PaymentTotals totals = PaymentTotals.from(payments);
+        long totalRefunded = 0L;
+        String environment = paymentGateway.environment();
+        List<CustomerPaymentHistoryItemResponse> history = new ArrayList<>(payments.size());
+        for (PaymentTransaction payment : payments) {
+            List<Refund> paymentRefunds = refundsByPayment.getOrDefault(payment.getId(), List.of());
+            CustomerPaymentHistoryItemResponse item = toHistoryItem(payment, environment, paymentRefunds);
+            history.add(item);
+            totalRefunded += item.getRefundedAmountVnd();
+            if (paymentRefunds.stream().anyMatch(refund -> refund.getStatus() == RefundStatus.PENDING
+                    || refund.getStatus() == RefundStatus.UNKNOWN)) {
+                response.setHasPendingRefund(true);
+            }
+        }
+        response.setHasOpenPayment(totals.hasOpenPayment());
+        response.setDepositPaid(totals.depositPaid());
+        response.setBalancePaid(totals.balancePaid());
+        response.setTotalPaidVnd(totals.paidVnd());
+        response.setTotalRefundDueVnd(totals.refundDueVnd());
+        response.setTotalRefundedVnd(totalRefunded);
+        response.setRemainingRefundVnd(totals.refundDueVnd() == null ? null : totals.refundDueVnd() - totalRefunded);
+        response.setPayments(history);
+        return response;
+    }
+
+    private CustomerPaymentHistoryItemResponse toHistoryItem(
+            PaymentTransaction payment, String environment, List<Refund> refunds
+    ) {
+        CustomerPaymentHistoryItemResponse response = new CustomerPaymentHistoryItemResponse();
+        populateHistoryItem(response, payment, environment, refunds);
+        return response;
+    }
+
+    private void populateHistoryItem(CustomerPaymentHistoryItemResponse response,
+                                     PaymentTransaction payment, String environment, List<Refund> refunds) {
+        long refundedAmount = refunds.stream()
+                .filter(refund -> refund.getStatus() == RefundStatus.SUCCEEDED)
+                .map(Refund::getSettledAmountVnd)
+                .filter(java.util.Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .sum();
+        response.setId(payment.getId());
+        response.setKind(payment.getKind());
+        response.setProcessor(payment.getProcessor());
+        response.setEnvironment(environment);
+        response.setMerchantReference(payment.getMerchantReference());
+        response.setExpectedAmountVnd(payment.getExpectedAmountVnd());
+        response.setReceivedAmountVnd(payment.getReceivedAmountVnd());
+        response.setStatus(payment.getStatus());
+        response.setAllocationStatus(payment.getAllocationStatus());
+        response.setRefundDueVnd(payment.getRefundDueVnd());
+        response.setRefundedAmountVnd(refundedAmount);
+        response.setRemainingRefundVnd(payment.getRefundDueVnd() == null
+                ? null : payment.getRefundDueVnd() - refundedAmount);
+        response.setRefundReason(payment.getRefundReason());
+        response.setExpiresAt(payment.getExpiresAt());
+        response.setGatewayPaidAt(payment.getGatewayPaidAt());
+        response.setSucceededAt(payment.getSucceededAt());
+        response.setFailureReason(paymentGateway.toCustomerFailureMessage(payment.getStatus(), payment.getFailureReason()));
+        response.setCreatedAt(payment.getCreatedAt());
+        response.setUpdatedAt(payment.getUpdatedAt());
+        response.setRefunds(refunds.stream().map(CustomerPaymentService::toCustomerRefund).toList());
+    }
+
+    private static CustomerRefundItemResponse toCustomerRefund(Refund refund) {
+        CustomerRefundItemResponse response = new CustomerRefundItemResponse();
+        response.setId(refund.getId());
+        response.setProcessor(refund.getProcessor());
+        response.setMerchantRefundReference(refund.getMerchantRefundReference());
+        response.setAmountVnd(refund.getAmountVnd());
+        response.setSettledAmountVnd(refund.getSettledAmountVnd());
+        response.setStatus(refund.getStatus());
+        response.setRequestedAt(refund.getRequestedAt());
+        response.setSettledAt(refund.getSettledAt());
+        response.setFailureReason(switch (refund.getStatus()) {
+            case FAILED -> "Giao dịch hoàn tiền không thành công.";
+            case UNKNOWN -> "Giao dịch hoàn tiền đang chờ đối soát.";
+            default -> null;
+        });
+        response.setCreatedAt(refund.getCreatedAt());
+        return response;
     }
 
     private CreatePaymentOutcome handleIdempotentReplay(
