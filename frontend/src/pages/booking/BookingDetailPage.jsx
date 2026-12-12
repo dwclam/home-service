@@ -1003,11 +1003,35 @@ export const BookingDetailPage = () => {
                     </div>
                   ) : (
                     booking.paymentSummary.refundDueVnd > 0 && (
-                      <div className="flex items-center justify-between text-neutral-600">
-                        <span>Khoản cần hoàn:</span>
-                        <span className="font-semibold text-emerald-700 tabular-nums">
-                          {formatVnd(booking.paymentSummary.refundDueVnd)}
-                        </span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-neutral-600">
+                          <span>Khoản cần hoàn:</span>
+                          <span className="font-semibold text-emerald-700 tabular-nums">
+                            {formatVnd(booking.paymentSummary.refundDueVnd)}
+                          </span>
+                        </div>
+                        {bookingPayments &&
+                          Number(bookingPayments.bookingId) ===
+                            Number(bookingId) &&
+                          bookingPayments.canSubmitRefundBankAccount &&
+                          !bookingPayments.refundBankAccount && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  document
+                                    .getElementById('refund-bank-account')
+                                    ?.scrollIntoView({
+                                      behavior: 'smooth',
+                                      block: 'center',
+                                    })
+                                }}
+                                className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline underline-offset-4 cursor-pointer"
+                              >
+                                Cung cấp tài khoản ngân hàng nhận hoàn →
+                              </button>
+                            </div>
+                          )}
                       </div>
                     )
                   )}

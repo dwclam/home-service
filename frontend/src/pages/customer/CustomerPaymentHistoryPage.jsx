@@ -671,6 +671,21 @@ export const CustomerPaymentHistoryPage = () => {
                           >
                             Chi tiết
                           </Link>
+                          {!isFilteredByThisBooking &&
+                            item.bookingId &&
+                            item.remainingRefundVnd > 0 &&
+                            !item.hasPendingRefund && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleFilterByBooking(item.bookingId)
+                                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                                }}
+                                className="font-semibold text-amber-700 hover:text-amber-800 hover:underline underline-offset-4 cursor-pointer"
+                              >
+                                Tài khoản nhận hoàn
+                              </button>
+                            )}
                           {!isFilteredByThisBooking && item.bookingId && (
                             <button
                               type="button"
@@ -831,6 +846,37 @@ export const CustomerPaymentHistoryPage = () => {
                                     : '—'}
                                 </span>
                               </div>
+                              {(refund.bankNameSnapshot ||
+                                refund.maskedAccountNumberSnapshot ||
+                                refund.accountHolderNameSnapshot ||
+                                refund.externalRefundId) && (
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
+                                  {(refund.bankNameSnapshot ||
+                                    refund.maskedAccountNumberSnapshot ||
+                                    refund.accountHolderNameSnapshot) && (
+                                    <span>
+                                      Tài khoản nhận:{' '}
+                                      <strong className="text-ink font-medium">
+                                        {[
+                                          refund.bankNameSnapshot,
+                                          refund.maskedAccountNumberSnapshot,
+                                          refund.accountHolderNameSnapshot,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                                      </strong>
+                                    </span>
+                                  )}
+                                  {refund.externalRefundId && (
+                                    <span>
+                                      Mã chuyển khoản:{' '}
+                                      <span className="font-mono font-medium text-ink tabular-nums">
+                                        {refund.externalRefundId}
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                               {refund.failureReason && (
                                 <p
                                   className={

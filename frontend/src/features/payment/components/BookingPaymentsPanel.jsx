@@ -18,6 +18,7 @@ import { REFUND_REASON_LABELS } from '../customerPaymentApi'
 import { formatDateTimeVi } from '../../../lib/date'
 import { Button } from '../../../components/ui/Button'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { RefundBankAccountSection } from './RefundBankAccountSection'
 
 const formatVndExact = (amount) => {
   if (amount === null || amount === undefined) return 'Chưa xác định'
@@ -206,6 +207,18 @@ export const BookingPaymentsPanel = ({
             </div>
           )}
 
+          {/* Tài khoản ngân hàng nhận hoàn tiền (UC50) */}
+          <RefundBankAccountSection
+            key={data.bookingId}
+            bookingId={data.bookingId}
+            refundBankAccount={data.refundBankAccount || null}
+            canSubmitRefundBankAccount={Boolean(data.canSubmitRefundBankAccount)}
+            hasPendingRefund={Boolean(data.hasPendingRefund)}
+            remainingRefundVnd={data.remainingRefundVnd}
+            onSaved={onRefresh}
+            onConflictRefresh={onRefresh}
+          />
+
           {/* Danh sách các lượt thanh toán (giữ nguyên thứ tự createdAt ASC từ backend) */}
           {payments.length === 0 ? (
             <p className="text-sm text-neutral-500 py-2">
@@ -387,6 +400,37 @@ export const BookingPaymentsPanel = ({
                                   : '—'}
                               </span>
                             </div>
+                            {(refund.bankNameSnapshot ||
+                              refund.maskedAccountNumberSnapshot ||
+                              refund.accountHolderNameSnapshot ||
+                              refund.externalRefundId) && (
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
+                                {(refund.bankNameSnapshot ||
+                                  refund.maskedAccountNumberSnapshot ||
+                                  refund.accountHolderNameSnapshot) && (
+                                  <span>
+                                    Tài khoản nhận:{' '}
+                                    <strong className="text-ink font-medium">
+                                      {[
+                                        refund.bankNameSnapshot,
+                                        refund.maskedAccountNumberSnapshot,
+                                        refund.accountHolderNameSnapshot,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </strong>
+                                  </span>
+                                )}
+                                {refund.externalRefundId && (
+                                  <span>
+                                    Mã chuyển khoản:{' '}
+                                    <span className="font-mono font-medium text-ink tabular-nums">
+                                      {refund.externalRefundId}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             {refund.failureReason && (
                               <p
                                 className={
