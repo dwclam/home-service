@@ -52,6 +52,11 @@ public class RefreshTokenService {
         return issueNewFamily(account);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revokeAllForAccount(Long accountId) {
+        refreshTokens.revokeByAccountId(accountId, clock.instant());
+    }
+
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public TokenPair refresh(String rawToken) {
         Jwt decoded = decodeOrNull(rawToken);
