@@ -34,6 +34,8 @@ import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.enums.RefundReason;
+import com.homeservice.payment.mapper.AdminRefundMapper;
+import com.homeservice.payment.repository.BookingRefundAccountRepository;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
 import com.homeservice.payment.util.MoneyMath;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +77,8 @@ public class AdminBookingService {
     private final AdminBookingMapper adminBookingMapper;
     private final AccountRepository accountRepository;
     private final AdminAuditLogService adminAuditLogService;
+    private final BookingRefundAccountRepository bookingRefundAccountRepository;
+    private final AdminRefundMapper adminRefundMapper;
     private final Clock clock;
 
     @Autowired
@@ -86,6 +90,8 @@ public class AdminBookingService {
             AdminBookingMapper adminBookingMapper,
             AccountRepository accountRepository,
             AdminAuditLogService adminAuditLogService,
+            BookingRefundAccountRepository bookingRefundAccountRepository,
+            AdminRefundMapper adminRefundMapper,
             Clock clock
     ) {
         this.bookingRepository = bookingRepository;
@@ -95,7 +101,24 @@ public class AdminBookingService {
         this.adminBookingMapper = adminBookingMapper;
         this.accountRepository = accountRepository;
         this.adminAuditLogService = adminAuditLogService;
+        this.bookingRefundAccountRepository = bookingRefundAccountRepository;
+        this.adminRefundMapper = adminRefundMapper;
         this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
+    public AdminBookingService(
+            BookingRepository bookingRepository,
+            BookingStatusHistoryRepository bookingStatusHistoryRepository,
+            PaymentTransactionRepository paymentTransactionRepository,
+            AdminAuditLogRepository adminAuditLogRepository,
+            AdminBookingMapper adminBookingMapper,
+            AccountRepository accountRepository,
+            AdminAuditLogService adminAuditLogService,
+            Clock clock
+    ) {
+        this(bookingRepository, bookingStatusHistoryRepository, paymentTransactionRepository,
+                adminAuditLogRepository, adminBookingMapper, accountRepository, adminAuditLogService,
+                null, null, clock);
     }
 
     public AdminBookingService(
@@ -109,7 +132,7 @@ public class AdminBookingService {
     ) {
         this(bookingRepository, bookingStatusHistoryRepository, paymentTransactionRepository,
                 adminAuditLogRepository, adminBookingMapper, accountRepository, adminAuditLogService,
-                Clock.systemUTC());
+                null, null, Clock.systemUTC());
     }
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
@@ -181,6 +204,12 @@ public class AdminBookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt lịch với ID: " + bookingId));
 
         return buildBookingDetailResponse(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminBookingDetailResponse getBookingDetail(Long adminId, Long bookingId) {
+        loadActiveAdmin(adminId);
+        return getBookingDetail(bookingId);
     }
 
     /**
@@ -653,6 +682,14 @@ public class AdminBookingService {
         List<AdminAuditLog> auditLogs = adminAuditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(
                 ENTITY_TYPE_BOOKING, String.valueOf(bookingId)
         );
-        return adminBookingMapper.toDetailResponse(booking, statusHistories, transactions, auditLogs);
+        AdminBookingDetailResponse response = adminBookingMapper.toDetailResponse(
+                booking, statusHistories, transactions, auditLogs
+        );
+        if (bookingRefundAccountRepository != null && adminRefundMapper != null) {
+            bookingRefundAccountRepository.findById(bookingId)
+                    .map(adminRefundMapper::account)
+                    .ifPresent(response::setCustomerRefundBankAccount);
+        }
+        return response;
     }
 }

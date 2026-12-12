@@ -483,6 +483,96 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         </div>
       )}
 
+      {/* Tài khoản nhận hoàn của khách hàng (hiển thị nổi bật ngay đầu trang chi tiết) */}
+      {(payment.customerRefundBankAccount ||
+        (payment.refundDueVnd != null && payment.refundDueVnd > 0)) && (
+        <section
+          className={`bg-white border rounded-md p-5 space-y-4 ${
+            payment.customerRefundBankAccount && payment.remainingRefundVnd > 0
+              ? 'border-primary-200'
+              : 'border-neutral-200'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-primary-600" />
+              <h2 className="text-base font-semibold text-ink">
+                Tài khoản nhận hoàn của khách hàng
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {payment.customerRefundBankAccount?.updatedAt && (
+                <span className="text-xs text-neutral-500 tabular-nums">
+                  Cập nhật:{' '}
+                  {formatDateTimeVi(payment.customerRefundBankAccount.updatedAt)}
+                </span>
+              )}
+              {canCreateRefund && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() => setIsCreateRefundModalOpen(true)}
+                >
+                  Tạo lệnh hoàn tiền
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {payment.customerRefundBankAccount ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+              <div>
+                <p className="text-xs text-neutral-500">Ngân hàng</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {payment.customerRefundBankAccount.bankName}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Số tài khoản</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="font-mono font-semibold text-ink tabular-nums break-all">
+                    {payment.customerRefundBankAccount.accountNumber ||
+                      payment.customerRefundBankAccount.maskedAccountNumber}
+                  </span>
+                  {payment.customerRefundBankAccount.accountNumber && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyAccountNumber(
+                          payment.customerRefundBankAccount.accountNumber
+                        )
+                      }
+                      aria-label="Sao chép số tài khoản"
+                      className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0"
+                    >
+                      {copiedAccount ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Chủ tài khoản</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {payment.customerRefundBankAccount.accountHolderName}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-amber-800">
+              Khách hàng chưa cung cấp thông tin tài khoản nhận hoàn cho đơn hàng
+              này. Khi khách gửi số tài khoản ở màn lịch sử thanh toán, thông tin
+              sẽ hiện tại đây để bạn tạo lệnh hoàn tiền.
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Hai cột thông tin tổng quan */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Thông tin giao dịch & đơn hàng */}
@@ -704,74 +794,6 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
           </dl>
         </section>
       </div>
-
-      {/* Tài khoản nhận hoàn của khách hàng */}
-      {(payment.customerRefundBankAccount ||
-        (payment.refundDueVnd != null && payment.refundDueVnd > 0)) && (
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
-            <div className="flex items-center gap-2">
-              <Landmark className="w-4 h-4 text-primary-600" />
-              <h2 className="text-base font-semibold text-ink">
-                Tài khoản nhận hoàn của khách hàng
-              </h2>
-            </div>
-            {payment.customerRefundBankAccount?.updatedAt && (
-              <span className="text-xs text-neutral-500 tabular-nums">
-                Cập nhật: {formatDateTimeVi(payment.customerRefundBankAccount.updatedAt)}
-              </span>
-            )}
-          </div>
-
-          {payment.customerRefundBankAccount ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-              <div>
-                <p className="text-xs text-neutral-500">Ngân hàng</p>
-                <p className="font-semibold text-ink mt-0.5">
-                  {payment.customerRefundBankAccount.bankName}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">Số tài khoản</p>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="font-mono font-semibold text-ink tabular-nums">
-                    {payment.customerRefundBankAccount.accountNumber ||
-                      payment.customerRefundBankAccount.maskedAccountNumber}
-                  </span>
-                  {payment.customerRefundBankAccount.accountNumber && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyAccountNumber(
-                          payment.customerRefundBankAccount.accountNumber
-                        )
-                      }
-                      aria-label="Sao chép số tài khoản"
-                      className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0"
-                    >
-                      {copiedAccount ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">Chủ tài khoản</p>
-                <p className="font-semibold text-ink mt-0.5">
-                  {payment.customerRefundBankAccount.accountHolderName}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-neutral-500">
-              Khách hàng chưa cung cấp thông tin tài khoản nhận hoàn cho đơn hàng này.
-            </p>
-          )}
-        </section>
-      )}
 
       {/* Các lần hoàn tiền đã ghi nhận */}
       <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">

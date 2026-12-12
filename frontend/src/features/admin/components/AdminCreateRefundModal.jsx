@@ -97,7 +97,7 @@ export const AdminCreateRefundModal = ({
               <p className="tabular-nums">
                 Số tài khoản:{' '}
                 <strong className="font-mono text-ink">
-                  {bank.maskedAccountNumber}
+                  {bank.accountNumber || bank.maskedAccountNumber}
                 </strong>
               </p>
               <p>

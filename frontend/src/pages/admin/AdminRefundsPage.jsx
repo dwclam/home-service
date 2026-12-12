@@ -5,10 +5,12 @@ import {
   RefreshCw,
   Calendar,
   ArrowRight,
+  Landmark,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { getAdminRefunds } from '../../features/admin/refundApi'
+import { getAdminPayments } from '../../features/admin/paymentReconciliationApi'
 import {
   REFUND_STATUS_CONFIG,
   REFUND_FAILURE_CODE_LABELS,
@@ -58,14 +60,43 @@ export const AdminRefundsPage = () => {
   })
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+  const [pendingObligations, setPendingObligations] = useState([])
 
   const abortRef = useRef(null)
+  const pendingAbortRef = useRef(null)
 
   const triggerReload = () => {
     setIsLoading(true)
     setErrorMessage('')
     setReloadTick((prev) => prev + 1)
   }
+
+  useEffect(() => {
+    pendingAbortRef.current?.abort()
+    const controller = new AbortController()
+    pendingAbortRef.current = controller
+
+    let isMounted = true
+    getAdminPayments(
+      { pendingRefundObligation: true, page: 0, size: 50 },
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!isMounted || controller.signal.aborted) return
+        const awaitingCreation = (res.items || []).filter(
+          (item) => !item.hasPendingRefund
+        )
+        setPendingObligations(awaitingCreation)
+      })
+      .catch(() => {
+        // Không làm ảnh hưởng danh sách lệnh hoàn chính nếu request phụ lỗi
+      })
+
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [reloadTick])
 
   useEffect(() => {
     abortRef.current?.abort()
@@ -318,6 +349,84 @@ export const AdminRefundsPage = () => {
           </Button>
         </div>
       </div>
+
+      {/* Giao dịch đang chờ lập lệnh hoàn tiền (để Admin thấy ngay đơn khách vừa gửi STK) */}
+      {pendingObligations.length > 0 && (
+        <section className="bg-white border border-amber-200 rounded-md overflow-hidden">
+          <div className="px-5 py-3.5 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-amber-700 shrink-0" />
+              <h2 className="text-sm font-semibold text-ink">
+                Giao dịch chờ lập lệnh hoàn tiền ({pendingObligations.length})
+              </h2>
+            </div>
+            <Link
+              to="/admin/payments?pendingRefundObligation=true"
+              className="text-xs font-medium text-primary-600 hover:underline"
+            >
+              Xem tất cả giao dịch còn nợ hoàn →
+            </Link>
+          </div>
+          <div className="divide-y divide-neutral-100">
+            {pendingObligations.map((item) => {
+              const remainingVnd =
+                (item.refundDueVnd ?? 0) - (item.refundedAmountVnd ?? 0)
+              return (
+                <div
+                  key={item.id}
+                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <Link
+                        to={`/admin/bookings/${item.bookingId}`}
+                        className="font-mono text-xs font-semibold text-primary-600 hover:underline tabular-nums"
+                      >
+                        {item.bookingCode}
+                      </Link>
+                      <span className="text-xs font-medium text-ink">
+                        {item.customerDisplayName || item.customerEmail || 'Khách hàng'}
+                      </span>
+                      <span className="text-xs font-semibold text-red-600 tabular-nums">
+                        Còn phải hoàn: {formatVnd(remainingVnd)}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-xs font-medium ${
+                        item.refundBankAccountSubmitted
+                          ? 'text-emerald-700'
+                          : 'text-neutral-500'
+                      }`}
+                    >
+                      {item.refundBankAccountSubmitted
+                        ? 'Khách đã gửi tài khoản nhận hoàn — sẵn sàng xem STK và lập lệnh'
+                        : 'Chờ khách hàng nhập số tài khoản nhận hoàn'}
+                    </p>
+                  </div>
+
+                  <Link
+                    to={`/admin/payments/${item.id}`}
+                    className="shrink-0"
+                  >
+                    <Button
+                      type="button"
+                      variant={
+                        item.refundBankAccountSubmitted ? 'primary' : 'secondary'
+                      }
+                      size="sm"
+                      rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                    >
+                      {item.refundBankAccountSubmitted
+                        ? 'Xem STK & Tạo lệnh hoàn'
+                        : 'Xem giao dịch'}
+                    </Button>
+                  </Link>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Filter Tabs trạng thái */}
       <div className="flex flex-wrap items-center gap-2">

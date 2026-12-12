@@ -6,6 +6,7 @@ import com.homeservice.booking.enums.SettlementStatus;
 import com.homeservice.booking.enums.TerminationKind;
 import com.homeservice.booking.enums.TerminationReason;
 import com.homeservice.common.enums.ActorType;
+import com.homeservice.payment.dto.response.AdminRefundBankAccountResponse;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
@@ -89,6 +90,9 @@ public class AdminBookingDetailResponse {
 
     // 10. Nhật ký Giao dịch thanh toán
     private List<PaymentTransactionSummaryResponse> paymentTransactions;
+
+    // 10b. Tài khoản ngân hàng nhận hoàn tiền của khách hàng (UC50)
+    private AdminRefundBankAccountResponse customerRefundBankAccount;
 
     // 11. Nhật ký Can thiệp Quản trị viên
     private List<AdminAuditLogResponse> adminAuditLogs;
