@@ -81,6 +81,7 @@ export const getAdminPayments = async (filter = {}, config = {}) => {
     allocationStatus: filter.allocationStatus,
     refundReason: filter.refundReason,
     needsAttention: filter.needsAttention ? true : undefined,
+    pendingRefundObligation: filter.pendingRefundObligation ? true : undefined,
     keyword: filter.keyword?.trim(),
     createdFrom: filter.createdFrom
       ? localDateKeyToInstantIso(filter.createdFrom, false)

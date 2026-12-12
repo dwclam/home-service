@@ -374,6 +374,13 @@ export const REFUND_STATUS_CONFIG = {
   },
 }
 
+export const REFUND_FAILURE_CODE_LABELS = {
+  INVALID_BANK_ACCOUNT: 'Sai số tài khoản hoặc ngân hàng',
+  HOLDER_NAME_MISMATCH: 'Tên chủ tài khoản không khớp',
+  BANK_REJECTED: 'Ngân hàng từ chối giao dịch',
+  CANCELLED_BY_ADMIN: 'Tạm hủy để đối soát',
+}
+
 export const GATEWAY_EVENT_TYPE_LABELS = {
   PAYMENT: 'Thu tiền',
   REFUND: 'Hoàn tiền',

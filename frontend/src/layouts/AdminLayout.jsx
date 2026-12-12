@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   ClipboardList,
   CreditCard,
+  RotateCcw,
   LifeBuoy,
   FileBarChart2,
   Layers,
@@ -56,6 +57,11 @@ export const AdminLayout = () => {
       to: '/admin/payments',
       label: 'Đối soát giao dịch',
       icon: CreditCard,
+    },
+    {
+      to: '/admin/refunds',
+      label: 'Hoàn tiền khách hàng',
+      icon: RotateCcw,
     },
     {
       to: '/admin/complaints',

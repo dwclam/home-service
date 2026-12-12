@@ -96,6 +96,7 @@ const DEFAULT_PAYMENT_FILTERS = {
   allocationStatus: 'ALL',
   refundReason: 'ALL',
   needsAttention: false,
+  pendingRefundObligation: false,
   createdFrom: '',
   createdTo: '',
 }
@@ -114,6 +115,8 @@ export const AdminPaymentsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTab = searchParams.get('tab') === 'events' ? 'events' : 'payments'
   const initialNeedsAttention = searchParams.get('needsAttention') === 'true'
+  const initialPendingRefund =
+    searchParams.get('pendingRefundObligation') === 'true'
 
   const [activeTab, setActiveTab] = useState(initialTab)
 
@@ -121,10 +124,12 @@ export const AdminPaymentsPage = () => {
   const [paymentDraft, setPaymentDraft] = useState(() => ({
     ...DEFAULT_PAYMENT_FILTERS,
     needsAttention: initialNeedsAttention,
+    pendingRefundObligation: initialPendingRefund,
   }))
   const [paymentApplied, setPaymentApplied] = useState(() => ({
     ...DEFAULT_PAYMENT_FILTERS,
     needsAttention: initialNeedsAttention,
+    pendingRefundObligation: initialPendingRefund,
   }))
   const [paymentPage, setPaymentPage] = useState(0)
   const [paymentsData, setPaymentsData] = useState({
@@ -264,6 +269,7 @@ export const AdminPaymentsPage = () => {
     if (tabKey === 'events') {
       nextParams.set('tab', 'events')
       nextParams.delete('needsAttention')
+      nextParams.delete('pendingRefundObligation')
     } else {
       nextParams.delete('tab')
     }
@@ -290,6 +296,7 @@ export const AdminPaymentsPage = () => {
     setPaymentPage(0)
     const nextParams = new URLSearchParams(searchParams)
     nextParams.delete('needsAttention')
+    nextParams.delete('pendingRefundObligation')
     setSearchParams(nextParams, { replace: true })
   }
 
@@ -303,6 +310,20 @@ export const AdminPaymentsPage = () => {
       nextParams.set('needsAttention', 'true')
     } else {
       nextParams.delete('needsAttention')
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const handleTogglePendingRefund = () => {
+    const nextValue = !paymentApplied.pendingRefundObligation
+    setPaymentDraft((prev) => ({ ...prev, pendingRefundObligation: nextValue }))
+    setPaymentApplied((prev) => ({ ...prev, pendingRefundObligation: nextValue }))
+    setPaymentPage(0)
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextValue) {
+      nextParams.set('pendingRefundObligation', 'true')
+    } else {
+      nextParams.delete('pendingRefundObligation')
     }
     setSearchParams(nextParams, { replace: true })
   }
@@ -379,6 +400,7 @@ export const AdminPaymentsPage = () => {
     paymentApplied.allocationStatus !== 'ALL' ||
     paymentApplied.refundReason !== 'ALL' ||
     paymentApplied.needsAttention ||
+    paymentApplied.pendingRefundObligation ||
     Boolean(paymentApplied.createdFrom) ||
     Boolean(paymentApplied.createdTo)
 
@@ -518,6 +540,21 @@ export const AdminPaymentsPage = () => {
               Có lệnh hoàn đang chờ
             </p>
           )}
+          {!row.hasPendingRefund &&
+            row.refundDueVnd != null &&
+            row.refundDueVnd > (row.refundedAmountVnd ?? 0) && (
+              <p
+                className={`text-[11px] font-medium ${
+                  row.refundBankAccountSubmitted
+                    ? 'text-emerald-700'
+                    : 'text-neutral-500'
+                }`}
+              >
+                {row.refundBankAccountSubmitted
+                  ? 'Đã có tài khoản nhận hoàn'
+                  : 'Chờ khách gửi tài khoản'}
+              </p>
+            )}
           {row.refundReason && (
             <p className="text-[11px] text-neutral-500">
               {REFUND_REASON_LABELS[row.refundReason] || row.refundReason}
@@ -699,18 +736,32 @@ export const AdminPaymentsPage = () => {
         })}
 
         {activeTab === 'payments' && (
-          <button
-            type="button"
-            onClick={handleToggleNeedsAttention}
-            className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-              paymentApplied.needsAttention
-                ? 'bg-amber-600 text-white'
-                : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
-            }`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Cần đối soát & kiểm tra</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={handleToggleNeedsAttention}
+              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                paymentApplied.needsAttention
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Cần đối soát & kiểm tra</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleTogglePendingRefund}
+              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                paymentApplied.pendingRefundObligation
+                  ? 'bg-primary-600 text-white'
+                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+              }`}
+            >
+              <span>Còn nợ hoàn tiền</span>
+            </button>
+          </>
         )}
       </div>
 

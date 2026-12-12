@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  ArrowRight,
   RefreshCw,
   AlertCircle,
   AlertTriangle,
@@ -12,6 +13,10 @@ import {
   RotateCcw,
   XCircle,
   Radio,
+  Landmark,
+  Copy,
+  Check,
+  Plus,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -22,6 +27,7 @@ import {
   resolveAdminUnknownPaymentFailed,
   extractRetryAfterSeconds,
 } from '../../features/admin/paymentReconciliationApi'
+import { createAdminRefund } from '../../features/admin/refundApi'
 import {
   BOOKING_STATUS_CONFIG,
   PAYMENT_STATUS_CONFIG,
@@ -29,6 +35,7 @@ import {
   PAYMENT_ALLOCATION_CONFIG,
   REFUND_REASON_LABELS,
   REFUND_STATUS_CONFIG,
+  REFUND_FAILURE_CODE_LABELS,
   GATEWAY_EVENT_TYPE_LABELS,
   GATEWAY_EVENT_STATUS_CONFIG,
 } from '../../constants/status'
@@ -36,6 +43,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { GatewayEventPayloadModal } from '../../features/admin/components/GatewayEventPayloadModal'
 import { AdminResolveUnknownPaymentModal } from '../../features/admin/components/AdminResolveUnknownPaymentModal'
+import { AdminCreateRefundModal } from '../../features/admin/components/AdminCreateRefundModal'
 import { formatDateTimeVi } from '../../lib/date'
 
 const AUDIT_ACTION_LABELS = {
@@ -81,6 +89,7 @@ export const AdminPaymentDetailPage = () => {
 }
 
 const AdminPaymentDetailContent = ({ paymentId }) => {
+  const navigate = useNavigate()
   const [payment, setPayment] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -90,7 +99,9 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
   const [syncCooldown, setSyncCooldown] = useState(0)
   const [reprocessingEventId, setReprocessingEventId] = useState(null)
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false)
+  const [isCreateRefundModalOpen, setIsCreateRefundModalOpen] = useState(false)
   const [selectedPayloadEvent, setSelectedPayloadEvent] = useState(null)
+  const [copiedAccount, setCopiedAccount] = useState(false)
 
   const detailAbortRef = useRef(null)
   const activePaymentIdRef = useRef(paymentId)
@@ -258,6 +269,44 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
     }
   }
 
+  const handleConfirmCreateRefund = async ({ note }) => {
+    if (!payment?.id) return
+    const targetId = String(payment.id)
+    try {
+      const res = await createAdminRefund(payment.id, { note })
+      if (activePaymentIdRef.current !== targetId) return
+      detailAbortRef.current?.abort()
+      setIsCreateRefundModalOpen(false)
+      toast.success(res.message)
+      if (res.data?.id) {
+        navigate(`/admin/refunds/${res.data.id}`)
+      } else {
+        triggerReload()
+      }
+    } catch (error) {
+      if (activePaymentIdRef.current !== targetId) return
+      const status = error?.response?.status
+      const apiErr = error?.response?.data
+      toast.error(apiErr?.message || 'Không thể tạo lệnh hoàn tiền lúc này.')
+      if (status === 409) {
+        setIsCreateRefundModalOpen(false)
+        triggerReload()
+      }
+    }
+  }
+
+  const handleCopyAccountNumber = async (accountNumber) => {
+    if (!accountNumber) return
+    try {
+      await navigator.clipboard.writeText(accountNumber)
+      setCopiedAccount(true)
+      toast.success('Đã sao chép số tài khoản nhận hoàn.')
+      setTimeout(() => setCopiedAccount(false), 1800)
+    } catch {
+      toast.error('Không thể sao chép số tài khoản.')
+    }
+  }
+
   if (isLoading && !payment) {
     return (
       <div className="space-y-4 font-sans">
@@ -293,6 +342,16 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
 
   const canSync = payment.status !== 'SUCCEEDED'
   const canResolveFailed = payment.status === 'UNKNOWN'
+  const openRefund = (payment.refunds || []).find(
+    (r) => r.status === 'PENDING' || r.status === 'UNKNOWN'
+  )
+  const canCreateRefund =
+    payment.status === 'SUCCEEDED' &&
+    payment.allocationStatus !== 'UNRESOLVED' &&
+    payment.remainingRefundVnd > 0 &&
+    !payment.hasPendingRefund &&
+    !openRefund &&
+    Boolean(payment.customerRefundBankAccount)
   const isOverRefunded =
     payment.remainingRefundVnd !== null &&
     payment.remainingRefundVnd !== undefined &&
@@ -333,6 +392,31 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {canCreateRefund && (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leftIcon={<Plus className="w-4 h-4" />}
+              onClick={() => setIsCreateRefundModalOpen(true)}
+            >
+              Tạo lệnh hoàn tiền
+            </Button>
+          )}
+
+          {openRefund && (
+            <Link to={`/admin/refunds/${openRefund.id}`}>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Xử lý lệnh hoàn đang chờ
+              </Button>
+            </Link>
+          )}
+
           {canSync && (
             <Button
               type="button"
@@ -621,6 +705,74 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         </section>
       </div>
 
+      {/* Tài khoản nhận hoàn của khách hàng */}
+      {(payment.customerRefundBankAccount ||
+        (payment.refundDueVnd != null && payment.refundDueVnd > 0)) && (
+        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-primary-600" />
+              <h2 className="text-base font-semibold text-ink">
+                Tài khoản nhận hoàn của khách hàng
+              </h2>
+            </div>
+            {payment.customerRefundBankAccount?.updatedAt && (
+              <span className="text-xs text-neutral-500 tabular-nums">
+                Cập nhật: {formatDateTimeVi(payment.customerRefundBankAccount.updatedAt)}
+              </span>
+            )}
+          </div>
+
+          {payment.customerRefundBankAccount ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+              <div>
+                <p className="text-xs text-neutral-500">Ngân hàng</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {payment.customerRefundBankAccount.bankName}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Số tài khoản</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="font-mono font-semibold text-ink tabular-nums">
+                    {payment.customerRefundBankAccount.accountNumber ||
+                      payment.customerRefundBankAccount.maskedAccountNumber}
+                  </span>
+                  {payment.customerRefundBankAccount.accountNumber && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyAccountNumber(
+                          payment.customerRefundBankAccount.accountNumber
+                        )
+                      }
+                      aria-label="Sao chép số tài khoản"
+                      className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0"
+                    >
+                      {copiedAccount ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Chủ tài khoản</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {payment.customerRefundBankAccount.accountHolderName}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-neutral-500">
+              Khách hàng chưa cung cấp thông tin tài khoản nhận hoàn cho đơn hàng này.
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Các lần hoàn tiền đã ghi nhận */}
       <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
@@ -642,6 +794,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs text-neutral-500 uppercase">
                   <th className="py-2.5 px-3 font-semibold">Mã hoàn tiền</th>
+                  <th className="py-2.5 px-3 font-semibold">Tài khoản nhận</th>
                   <th className="py-2.5 px-3 font-semibold text-right">
                     Yêu cầu hoàn
                   </th>
@@ -651,19 +804,42 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                   <th className="py-2.5 px-3 font-semibold">Trạng thái</th>
                   <th className="py-2.5 px-3 font-semibold">Thời gian</th>
                   <th className="py-2.5 px-3 font-semibold">Người xử lý / Ghi chú</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 {payment.refunds.map((refund) => (
                   <tr key={refund.id}>
                     <td className="py-3 px-3 align-top">
-                      <p className="font-mono text-xs font-medium text-ink break-all">
+                      <Link
+                        to={`/admin/refunds/${refund.id}`}
+                        className="font-mono text-xs font-semibold text-primary-600 hover:underline break-all"
+                      >
                         {refund.merchantRefundReference}
-                      </p>
+                      </Link>
                       {refund.externalRefundId && (
                         <p className="font-mono text-[11px] text-neutral-500 mt-0.5 break-all">
-                          Mã cổng: {refund.externalRefundId}
+                          Mã chuyển: {refund.externalRefundId}
                         </p>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-xs text-neutral-700 align-top">
+                      {refund.bankNameSnapshot ? (
+                        <div>
+                          <p className="font-medium text-ink">
+                            {refund.bankNameSnapshot}
+                          </p>
+                          <p className="font-mono text-[11px] text-neutral-500">
+                            {refund.maskedAccountNumberSnapshot || '—'}
+                          </p>
+                          {refund.accountHolderNameSnapshot && (
+                            <p className="text-[11px] text-neutral-500">
+                              {refund.accountHolderNameSnapshot}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-neutral-400">—</span>
                       )}
                     </td>
                     <td className="py-3 px-3 text-right font-medium text-ink tabular-nums whitespace-nowrap align-top">
@@ -680,11 +856,17 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                           </p>
                         )}
                     </td>
-                    <td className="py-3 px-3 align-top whitespace-nowrap">
+                    <td className="py-3 px-3 align-top whitespace-nowrap space-y-1">
                       <StatusBadge
                         status={refund.status}
                         configMap={REFUND_STATUS_CONFIG}
                       />
+                      {refund.failureCode && (
+                        <p className="text-[11px] text-red-600">
+                          {REFUND_FAILURE_CODE_LABELS[refund.failureCode] ||
+                            refund.failureCode}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-xs text-neutral-600 tabular-nums whitespace-nowrap align-top">
                       <p>Tạo: {formatDateTimeVi(refund.requestedAt)}</p>
@@ -701,6 +883,13 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                           {refund.failureReason}
                         </p>
                       )}
+                    </td>
+                    <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                      <Link to={`/admin/refunds/${refund.id}`}>
+                        <Button variant="ghost" size="sm">
+                          Chi tiết
+                        </Button>
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -938,6 +1127,13 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         payment={payment}
         onClose={() => setIsResolveModalOpen(false)}
         onConfirm={handleConfirmResolveFailed}
+      />
+
+      <AdminCreateRefundModal
+        isOpen={isCreateRefundModalOpen}
+        payment={payment}
+        onClose={() => setIsCreateRefundModalOpen(false)}
+        onConfirm={handleConfirmCreateRefund}
       />
     </div>
   )
