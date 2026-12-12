@@ -21,6 +21,8 @@ public class CustomerBookingPaymentsResponse {
     private boolean balancePaid;
     private boolean hasOpenPayment;
     private boolean hasPendingRefund;
+    private boolean canSubmitRefundBankAccount;
+    private CustomerRefundBankAccountResponse refundBankAccount;
     private long totalPaidVnd;
     private Long totalRefundDueVnd;
     private long totalRefundedVnd;

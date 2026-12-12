@@ -18,7 +18,7 @@ Base URL local: `http://localhost:8080`; môi trường triển khai dùng URL b
 - Khi FE chạy khác origin, thêm đúng origin vào `FRONTEND_ORIGINS` của backend; xem [cấu hình backend](../docs/backend-config.md). Không suy rằng mọi origin đều được phép gọi API.
 - Thành công trả JSON UTF-8, `Cache-Control: no-store`. Tiền là số nguyên đồng VND; thời gian là chuỗi ISO-8601 có múi giờ, ví dụ `2026-12-11T07:59:00Z`. FE đổi sang giờ hiển thị phù hợp.
 - Hai API chỉ đọc dữ liệu backend; không tạo lượt thu, không gọi VNPay QueryDR, không đổi trạng thái đơn hoặc tiền. Đọc lịch sử không phụ thuộc việc bật cổng thu tiền.
-- UC45 đọc các bản ghi hoàn đã có; API phát lệnh hoàn tiền UC50/PAY-09 không thuộc tài liệu này. Nghĩa vụ hoàn khác với tiền đã thực hoàn.
+- UC45 đọc các bản ghi hoàn của đơn. Luồng nhập tài khoản nhận hoàn, tạo lệnh và xác nhận chuyển khoản được mô tả trong [UC50](UC50_HOAN_TIEN_KHACH_HANG.md).
 
 Tham chiếu ngoài UC45: `GET /api/v1/customer/payments/{paymentId}` để xem chi tiết một giao dịch và `POST /api/v1/customer/payments/{paymentId}/sync` để chủ động đồng bộ QueryDR đã có trong [UC09/UC49](UC09_49_THANH_TOAN_COC_VNPAY.md). Luồng tạo cọc và trả 70% xem thêm [UC43](UC43_THANH_TOAN_PHAN_CON_LAI.md). Không dùng POST `/sync` thay cho nút làm mới lịch sử GET.
 
@@ -152,6 +152,8 @@ Wrapper giữ `success`, `message`, `timestamp`, `data` như mục 2; `message` 
 | `balancePaid` | boolean | Không | Có `BALANCE + SUCCEEDED + APPLIED`. |
 | `hasOpenPayment` | boolean | Không | Có lượt thu `CREATED`, `PENDING` hoặc `UNKNOWN`. |
 | `hasPendingRefund` | boolean | Không | Có lần hoàn `PENDING` hoặc `UNKNOWN`. |
+| `canSubmitRefundBankAccount` | boolean | Không | Hiện form tài khoản nhận hoàn khi cờ bằng `true`. |
+| `refundBankAccount` | object | Có | Tài khoản hiện tại của đơn, gồm `bookingId`, `bankName`, `maskedAccountNumber`, `accountHolderName`, `updatedAt`. |
 | `totalPaidVnd` | integer / long | Không | Tổng `receivedAmountVnd` của mọi lượt `SUCCEEDED`, kể cả `RETURN_REQUIRED`. |
 | `totalRefundDueVnd` | integer / Long | Có | Tổng nghĩa vụ hoàn; `null` khi chưa kết luận được. |
 | `totalRefundedVnd` | integer / long | Không | Tổng `settledAmountVnd` đã biết của các refund `SUCCEEDED`; không cộng refund chờ/thất bại. |
@@ -262,12 +264,14 @@ Schema dùng cho `data.payments[]` của API theo đơn và là phần chung c�
 | `id` | integer / Long | Không | Refund ID. |
 | `processor` | string | Không | Cổng xử lý hoàn. |
 | `merchantRefundReference` | string | Không | Mã tham chiếu yêu cầu hoàn. |
+| `externalRefundId` | string | Có | Mã chuyển khoản để khách tra cứu sau khi hoàn thành công. |
+| `bankNameSnapshot`, `maskedAccountNumberSnapshot`, `accountHolderNameSnapshot` | string | Có | Ngân hàng, STK đã che và tên người nhận tại lúc tạo lệnh. |
 | `amountVnd` | integer / Long | Không | Số tiền yêu cầu hoàn, chưa đồng nghĩa đã hoàn. |
 | `settledAmountVnd` | integer / Long | Có | Thực hoàn đã ghi nhận; không suy từ `amountVnd`. |
 | `status` | `RefundStatus` | Không | Trạng thái từng lần hoàn. |
 | `requestedAt` | ISO-8601 string | Không | Thời điểm yêu cầu hoàn. |
 | `settledAt` | ISO-8601 string | Có | Thời điểm hoàn thành. |
-| `failureReason` | string | Có | `FAILED`: `Giao dịch hoàn tiền không thành công.`; `UNKNOWN`: `Giao dịch hoàn tiền đang chờ đối soát.`; trạng thái khác: `null`. |
+| `failureReason` | string | Có | Lệnh `FAILED` trả thông báo theo mã lỗi hoặc `Giao dịch hoàn tiền không thành công.` khi thiếu mã. Lệnh `UNKNOWN` trả `Giao dịch hoàn tiền đang chờ đối soát.` Các trạng thái còn lại trả `null`. |
 | `createdAt` | ISO-8601 string | Không | Thời điểm tạo bản ghi. |
 
 Ví dụ phần tử `refunds[]` lọc đúng allowlist Customer từ fixture QA (`id=51`, hoàn 250.000 đồng):
@@ -333,7 +337,7 @@ Lỗi dùng `ApiError`, không bọc `StandardResponse`: `code` string, `message
 4. Chọn Booking ID: gọi GET theo đơn để hiển thị tổng và toàn bộ refund; danh sách phân trang có thể vẫn được lọc cùng Booking ID. Trong playground, dùng `/customer/payment-history?bookingId=...`; khối theo đơn bao gồm cả các lượt ngoài filter/trang danh sách.
 5. Nút làm mới lịch sử chỉ gọi GET. Giữ `null` là chưa xác định; giữ 0 là đã xác định bằng 0; giữ số âm khi hoàn vượt nghĩa vụ. Không tự xác nhận đã thu/hoàn theo URL quay về, thời gian trình duyệt, `amountVnd` hay `refundDueVnd`.
 
-Response Customer chỉ có các field trong mục 2–4. Không có `paymentUrl`, `clientRequestKey`, `verifiedPayload`, `processingError`, `vnp_SecureHash`, `externalTransactionId`, `externalRefundId`, phí nội bộ, thông tin admin xử lý hoặc audit. `failureReason` được backend chuyển thành thông báo cho khách; ghi chú đối soát nguyên văn không được chuyển sang FE Customer. Không nối DTO admin vào màn khách để bổ sung dữ liệu.
+Response Customer chỉ có các field trong mục 2–4. Không có `paymentUrl`, `clientRequestKey`, `verifiedPayload`, `processingError`, `vnp_SecureHash`, `externalTransactionId`, phí nội bộ, thông tin admin xử lý hoặc audit. `failureReason` được backend chuyển thành thông báo cho khách; ghi chú đối soát nguyên văn không được chuyển sang FE Customer. Không nối DTO admin vào màn khách để bổ sung dữ liệu.
 
 ## 8. Kiểm chứng và giới hạn
 

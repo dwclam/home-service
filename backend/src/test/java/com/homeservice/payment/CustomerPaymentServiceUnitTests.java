@@ -23,6 +23,8 @@ import com.homeservice.payment.repository.PaymentTransactionRepository;
 import com.homeservice.payment.repository.RefundRepository;
 import com.homeservice.payment.service.CustomerPaymentAccessGuard;
 import com.homeservice.payment.service.CustomerPaymentService;
+import com.homeservice.payment.service.CustomerRefundAccountService;
+import com.homeservice.payment.util.BankAccountCryptoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,6 +63,8 @@ class CustomerPaymentServiceUnitTests {
 
     @Mock BookingRepository bookingRepository;
     @Mock PaymentTransactionRepository paymentRepository;
+    @Mock CustomerRefundAccountService refundAccounts;
+    @Mock BankAccountCryptoService crypto;
     @Mock RefundRepository refundRepository;
     @Mock AccountRepository accountRepository;
     @Mock BookingExpirationService bookingExpirationService;
@@ -83,6 +87,8 @@ class CustomerPaymentServiceUnitTests {
                 paymentGateway,
                 props,
                 new PaymentMapper(paymentGateway),
+                refundAccounts,
+                crypto,
                 fixedClock
         );
     }

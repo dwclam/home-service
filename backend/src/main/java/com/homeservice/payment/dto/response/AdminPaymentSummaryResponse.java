@@ -35,6 +35,7 @@ public class AdminPaymentSummaryResponse {
     private Long refundDueVnd;
     private long refundedAmountVnd;
     private boolean hasPendingRefund;
+    private boolean refundBankAccountSubmitted;
     private RefundReason refundReason;
     private Instant expiresAt;
     private Instant gatewayPaidAt;
