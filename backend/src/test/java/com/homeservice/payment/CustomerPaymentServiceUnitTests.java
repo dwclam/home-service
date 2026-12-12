@@ -20,6 +20,7 @@ import com.homeservice.payment.gateway.GatewayPaymentUrlResult;
 import com.homeservice.payment.gateway.PaymentGateway;
 import com.homeservice.payment.mapper.PaymentMapper;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
+import com.homeservice.payment.repository.RefundRepository;
 import com.homeservice.payment.service.CustomerPaymentAccessGuard;
 import com.homeservice.payment.service.CustomerPaymentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +61,7 @@ class CustomerPaymentServiceUnitTests {
 
     @Mock BookingRepository bookingRepository;
     @Mock PaymentTransactionRepository paymentRepository;
+    @Mock RefundRepository refundRepository;
     @Mock AccountRepository accountRepository;
     @Mock BookingExpirationService bookingExpirationService;
     @Mock PaymentGateway paymentGateway;
@@ -75,11 +77,12 @@ class CustomerPaymentServiceUnitTests {
         service = new CustomerPaymentService(
                 bookingRepository,
                 paymentRepository,
+                refundRepository,
                 new CustomerPaymentAccessGuard(accountRepository),
                 bookingExpirationService,
                 paymentGateway,
                 props,
-                new PaymentMapper(),
+                new PaymentMapper(paymentGateway),
                 fixedClock
         );
     }
@@ -148,6 +151,25 @@ class CustomerPaymentServiceUnitTests {
         verify(bookingRepository, times(1)).findCustomerIdById(100L);
         verify(bookingRepository, never()).findByIdForUpdate(any());
         verify(bookingRepository, never()).findById(any());
+        verifyNoInteractions(paymentRepository);
+    }
+
+    @Test
+    void foreignCustomerIsRejectedOnBalanceRequestWithoutAcquiringBookingLock() {
+        Account stranger = activeVerifiedCustomer(20L);
+        when(paymentGateway.isEnabled()).thenReturn(true);
+        when(accountRepository.findById(20L)).thenReturn(Optional.of(stranger));
+        when(bookingRepository.findCustomerIdById(100L)).thenReturn(Optional.of(10L));
+
+        assertThatThrownBy(() -> service.createPaymentAttempt(
+                20L, 100L, new CreatePaymentRequest(PaymentKind.BALANCE, UUID.randomUUID()), "127.0.0.1"
+        ))
+                .isInstanceOf(PaymentException.class)
+                .extracting(ex -> ((PaymentException) ex).getCode())
+                .isEqualTo(PaymentException.CODE_PAYMENT_FORBIDDEN);
+
+        verify(bookingRepository, times(1)).findCustomerIdById(100L);
+        verify(bookingRepository, never()).findByIdForUpdate(any());
         verifyNoInteractions(paymentRepository);
     }
 

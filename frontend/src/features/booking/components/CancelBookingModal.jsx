@@ -41,6 +41,17 @@ export const CancelBookingModal = ({
     }
   }, [isOpen, booking, reset])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose?.()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isSubmitting, onClose])
+
   if (!isOpen || !booking) return null
 
   const evaluation = evaluateCancellationPolicy(booking, new Date())
@@ -104,7 +115,7 @@ export const CancelBookingModal = ({
           {evaluation.canCancel ? (
             <div
               className={`p-4 rounded-md border flex items-start gap-3 ${
-                evaluation.policyType === 'LATE_CANCEL'
+                evaluation.tier === 'LATE_CANCEL'
                   ? 'bg-red-50 border-red-200 text-red-700'
                   : 'bg-amber-50 border-amber-200 text-amber-800'
               }`}
@@ -112,9 +123,9 @@ export const CancelBookingModal = ({
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed">
                 <p className="font-semibold text-sm mb-1">
-                  {evaluation.summaryTitle}
+                  {evaluation.headline}
                 </p>
-                <p>{evaluation.summaryDetail}</p>
+                <p>{evaluation.description}</p>
               </div>
             </div>
           ) : (

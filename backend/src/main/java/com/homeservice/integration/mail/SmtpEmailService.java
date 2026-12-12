@@ -69,6 +69,12 @@ public class SmtpEmailService implements EmailService {
                 "Chưa gửi được email cấp lại mật khẩu tạm. Vui lòng thử lại sau.");
     }
 
+    @Override
+    public void sendPasswordResetEmail(String toEmail, String otp) {
+        sendOtp(toEmail, "Đặt lại mật khẩu", otp,
+                "Nhập mã dưới đây trên trang đặt lại mật khẩu để tạo mật khẩu mới cho tài khoản Nestify của bạn.");
+    }
+
     private void sendOtp(String to, String title, String otp, String instructions) {
         String encoding = StandardCharsets.UTF_8.name();
         String html = verificationTemplate

@@ -26,10 +26,17 @@ Write-Host "  Deploy Nestify -> https://$Domain" -ForegroundColor Magenta
 Write-Host "========================================" -ForegroundColor Magenta
 
 if (-not $SkipBuild) {
-    # 1. Build Frontend
+    # 1. Build Frontend (tu dong npm ci neu package-lock.json co thu vien moi)
     Write-Step "Building Frontend (npm run build)..."
     Push-Location $FrontendDir
     try {
+        $lockFile = Join-Path $FrontendDir "package-lock.json"
+        $installedLock = Join-Path $FrontendDir "node_modules\.package-lock.json"
+        if (-not (Test-Path $installedLock) -or ((Get-Item $lockFile).LastWriteTimeUtc -gt (Get-Item $installedLock).LastWriteTimeUtc)) {
+            Write-Step "Detected new frontend dependencies -> running npm ci..."
+            npm ci
+            if ($LASTEXITCODE -ne 0) { Write-Err "Frontend npm ci failed"; exit 1 }
+        }
         $env:VITE_API_URL = "/api"
         npm run build
         if ($LASTEXITCODE -ne 0) { Write-Err "Frontend build failed"; exit 1 }
@@ -38,7 +45,45 @@ if (-not $SkipBuild) {
     }
     Write-OK "Frontend build thanh cong"
 
-    # 2. Build Backend JAR
+    # 2. Tu dong chon JDK 21+ neu JAVA_HOME mac dinh < 21
+    $currentJavaVer = 0
+    if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
+        $verOut = & (Join-Path $env:JAVA_HOME "bin\javac.exe") -version 2>&1 | Out-String
+        if ($verOut -match 'javac\s+(\d+)') { $currentJavaVer = [int]$matches[1] }
+    }
+    if ($currentJavaVer -lt 21) {
+        $searchRoots = @(
+            (Join-Path $env:USERPROFILE ".jdks"),
+            "C:\Program Files\Java",
+            "C:\Program Files\Eclipse Adoptium",
+            "C:\Program Files\Microsoft"
+        ) | Where-Object { Test-Path $_ }
+
+        $jdkCandidates = Get-ChildItem -Path $searchRoots -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName "bin\javac.exe") } |
+            ForEach-Object {
+                $v = 0
+                $vo = & (Join-Path $_.FullName "bin\javac.exe") -version 2>&1 | Out-String
+                if ($vo -match 'javac\s+(\d+)') { $v = [int]$matches[1] }
+                [PSCustomObject]@{ Path = $_.FullName; Version = $v }
+            } |
+            Where-Object { $_.Version -ge 21 }
+
+        $chosenJdk = ($jdkCandidates | Where-Object { $_.Version -eq 21 } | Select-Object -First 1)
+        if (-not $chosenJdk) {
+            $chosenJdk = ($jdkCandidates | Sort-Object Version | Select-Object -First 1)
+        }
+        if ($chosenJdk) {
+            $env:JAVA_HOME = $chosenJdk.Path
+            $env:PATH = (Join-Path $chosenJdk.Path "bin") + ";" + $env:PATH
+            Write-OK "Tu dong chon JDK $($chosenJdk.Version): $($chosenJdk.Path)"
+        } else {
+            Write-Err "Can JDK 21+ de build Backend (hien tai JAVA_HOME la JDK $currentJavaVer)."
+            exit 1
+        }
+    }
+
+    # 3. Build Backend JAR
     Write-Step "Building Backend JAR (mvnw package -DskipTests)..."
     Push-Location $BackendDir
     try {

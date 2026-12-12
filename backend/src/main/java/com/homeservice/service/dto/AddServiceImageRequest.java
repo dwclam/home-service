@@ -11,10 +11,11 @@ import lombok.Setter;
 @Setter
 public class AddServiceImageRequest {
 
-    // Đường dẫn ảnh (không upload tệp), phải là http hoặc https
+    // Đường dẫn ảnh đã tải lên Cloudinary (không upload tệp), phải là https
     @NotBlank(message = "Đường dẫn ảnh không được để trống")
     @Size(max = 2000, message = "Đường dẫn ảnh tối đa 2000 ký tự")
-    @Pattern(regexp = "^https?://\\S+$", message = "Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://")
+    @Pattern(regexp = "^https://res\\.cloudinary\\.com/\\S+$",
+            message = "Ảnh phải được tải lên từ hệ thống lưu trữ Cloudinary (https://res.cloudinary.com/...)")
     private String imageUrl;
 
     // Mô tả ảnh, không bắt buộc

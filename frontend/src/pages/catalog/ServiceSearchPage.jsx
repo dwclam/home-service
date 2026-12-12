@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
+import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Search,
   X,
@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -16,6 +17,8 @@ import {
   searchCustomerServices,
   getPublicCategoryTree,
 } from '../../features/catalog/customerCatalogApi'
+import { useAuthStore } from '../../features/auth/authStore'
+import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 
@@ -38,6 +41,9 @@ const formatVnd = (amount) => {
 
 export const ServiceSearchPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { isInitialized, isAuthenticated, account } = useAuthStore()
 
   // Đọc params từ URL
   const keywordParam = searchParams.get('keyword') || ''
@@ -70,6 +76,19 @@ export const ServiceSearchPage = () => {
   const [authRequired, setAuthRequired] = useState(false)
   const [showFilterDrawer, setShowFilterDrawer] = useState(false)
 
+  const canQueryCustomerCatalog =
+    isInitialized &&
+    isAuthenticated &&
+    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
+
+  const needsCustomerLogin =
+    isInitialized &&
+    (!isAuthenticated ||
+      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
+      authRequired)
+
+  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
+
   // Tải cây danh mục
   useEffect(() => {
     let isMounted = true
@@ -100,12 +119,17 @@ export const ServiceSearchPage = () => {
     })
   }, [setSearchParams])
 
-  // Tải danh sách dịch vụ
+  // Tải danh sách dịch vụ (chỉ gọi khi bootstrap xong và đúng phiên Khách hàng)
   useEffect(() => {
+    if (!canQueryCustomerCatalog) return
+
     let isMounted = true
 
     Promise.resolve().then(() => {
-      if (isMounted) setIsLoading(true)
+      if (isMounted) {
+        setAuthRequired(false)
+        setIsLoading(true)
+      }
     })
 
     const params = {
@@ -151,7 +175,16 @@ export const ServiceSearchPage = () => {
     return () => {
       isMounted = false
     }
-  }, [keywordParam, categoryIdParam, cityParam, minPriceParam, maxPriceParam, sortParam, pageParam])
+  }, [
+    canQueryCustomerCatalog,
+    keywordParam,
+    categoryIdParam,
+    cityParam,
+    minPriceParam,
+    maxPriceParam,
+    sortParam,
+    pageParam,
+  ])
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
@@ -399,17 +432,19 @@ export const ServiceSearchPage = () => {
         </div>
 
         {/* Results Info */}
-        <div className="flex items-center justify-between text-xs text-neutral-500 px-1 tabular-nums">
-          <span>
-            Tìm thấy <strong className="text-ink font-semibold">{servicesData.totalElements}</strong> dịch vụ phù hợp
-          </span>
-          <span>
-            Trang {servicesData.page + 1} / {servicesData.totalPages || 1}
-          </span>
-        </div>
+        {!needsCustomerLogin && !showLoading && (
+          <div className="flex items-center justify-between text-xs text-neutral-500 px-1 tabular-nums">
+            <span>
+              Tìm thấy <strong className="text-ink font-semibold">{servicesData.totalElements}</strong> dịch vụ phù hợp
+            </span>
+            <span>
+              Trang {servicesData.page + 1} / {servicesData.totalPages || 1}
+            </span>
+          </div>
+        )}
 
-        {/* Grid Dịch vụ / Skeletons / Empty */}
-        {isLoading ? (
+        {/* Grid Dịch vụ / Skeletons / Login Prompt / Empty */}
+        {showLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
@@ -424,6 +459,24 @@ export const ServiceSearchPage = () => {
               </div>
             ))}
           </div>
+        ) : needsCustomerLogin ? (
+          <div className="bg-white p-12 rounded-md border border-neutral-200 text-center space-y-4">
+            <LogIn className="w-8 h-8 text-primary-500 mx-auto" aria-hidden="true" />
+            <h2 className="text-lg font-bold font-display text-ink">
+              Đăng nhập để xem danh sách dịch vụ
+            </h2>
+            <p className="text-sm text-neutral-500 max-w-md mx-auto">
+              Vui lòng đăng nhập bằng tài khoản Khách hàng để tìm kiếm và đặt các gói dịch vụ trên hệ thống.
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => navigate('/login', { state: { from: location } })}
+            >
+              Đăng nhập Khách hàng
+            </Button>
+          </div>
         ) : servicesData.items.length === 0 ? (
           <div className="bg-white p-12 rounded-md border border-neutral-200 text-center space-y-4">
             <Search className="w-8 h-8 text-neutral-300 mx-auto" aria-hidden="true" />
@@ -431,26 +484,16 @@ export const ServiceSearchPage = () => {
               Không tìm thấy dịch vụ phù hợp
             </h2>
             <p className="text-sm text-neutral-500 max-w-md mx-auto">
-              {authRequired
-                ? 'Vui lòng đăng nhập bằng tài khoản Khách hàng để tìm kiếm và đặt các gói dịch vụ trên hệ thống.'
-                : 'Không có dịch vụ nào khớp với bộ lọc hiện tại của bạn. Vui lòng thử tìm với từ khóa khác hoặc xóa bớt tiêu chí lọc.'}
+              Không có dịch vụ nào khớp với bộ lọc hiện tại của bạn. Vui lòng thử tìm với từ khóa khác hoặc xóa bớt tiêu chí lọc.
             </p>
-            {authRequired ? (
-              <Link to="/login">
-                <Button type="button" variant="primary" size="md">
-                  Đăng nhập Khách hàng
-                </Button>
-              </Link>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={handleResetFilters}
-              >
-                Xóa toàn bộ bộ lọc
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={handleResetFilters}
+            >
+              Xóa toàn bộ bộ lọc
+            </Button>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -518,15 +561,17 @@ export const ServiceSearchPage = () => {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <Link to={`/services/${serviceId}`}>
-                          <Button variant="secondary" size="sm">
-                            Chi tiết
-                          </Button>
+                        <Link
+                          to={`/services/${serviceId}`}
+                          className="inline-flex h-9 items-center justify-center rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-ink shadow-xs hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+                        >
+                          Chi tiết
                         </Link>
-                        <Link to={`/booking/new?serviceId=${serviceId}`}>
-                          <Button variant="primary" size="sm">
-                            Đặt lịch
-                          </Button>
+                        <Link
+                          to={`/booking/new?serviceId=${serviceId}`}
+                          className="inline-flex h-9 items-center justify-center rounded-md bg-primary-500 px-3 text-xs font-medium text-white shadow-sm hover:bg-primary-600 active:bg-primary-700 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                        >
+                          Đặt lịch
                         </Link>
                       </div>
                     </div>
@@ -538,7 +583,7 @@ export const ServiceSearchPage = () => {
         )}
 
         {/* Pagination */}
-        {servicesData.totalPages > 1 && (
+        {!needsCustomerLogin && !showLoading && servicesData.totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 pt-6">
             <Button
               type="button"

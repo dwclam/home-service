@@ -3,6 +3,7 @@ package com.homeservice.payment.gateway.vnpay;
 import com.homeservice.payment.config.PaymentProperties;
 import com.homeservice.payment.exception.PaymentException;
 import com.homeservice.payment.gateway.GatewayNotificationResult;
+import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.gateway.GatewayOutcome;
 import com.homeservice.payment.gateway.GatewayPaymentUrlRequest;
 import com.homeservice.payment.gateway.GatewayPaymentUrlResult;
@@ -53,7 +54,6 @@ public class VnpayGatewayAdapter implements PaymentGateway {
     private static final String CURRENCY_VND = "VND";
     private static final Pattern SAFE_MERCHANT_REF_REDIRECT = Pattern.compile("^[A-Za-z0-9._-]{1,100}$");
     private static final Pattern SAFE_RETURN_STATUS_HINT = Pattern.compile("^[A-Za-z0-9_.-]{1,40}$");
-    private static final Pattern SAFE_GATEWAY_CODE = Pattern.compile("^[A-Za-z0-9]{1,8}$");
 
     /**
      * VNPay IPN response codes that confirm a terminal non-paid failure (customer was NOT charged).
@@ -93,6 +93,22 @@ public class VnpayGatewayAdapter implements PaymentGateway {
     @Override
     public String processor() {
         return PROCESSOR;
+    }
+
+    @Override
+    public String toCustomerFailureMessage(PaymentStatus status, String storedReason) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case FAILED -> VnpayResponseCatalog.publicReason(storedReason, GatewayOutcome.FAILED,
+                    "Giao dịch thanh toán không thành công.");
+            case EXPIRED -> VnpayResponseCatalog.publicReason(storedReason, GatewayOutcome.EXPIRED,
+                    "Giao dịch thanh toán đã hết hạn.");
+            case UNKNOWN -> VnpayResponseCatalog.publicReason(storedReason, GatewayOutcome.UNKNOWN,
+                    "Giao dịch đang chờ đối soát.");
+            default -> null;
+        };
     }
 
     @Override
@@ -343,7 +359,7 @@ public class VnpayGatewayAdapter implements PaymentGateway {
                         PaymentLogSanitizer.safeRef(requestedTxnRef),
                         PaymentLogSanitizer.safeRef(rawRc),
                         PaymentLogSanitizer.safeRef(rawTs));
-                String detail = rawRc != null && SAFE_GATEWAY_CODE.matcher(rawRc).matches()
+                String detail = rawRc != null && VnpayResponseCatalog.SAFE_GATEWAY_CODE.matcher(rawRc).matches()
                         ? "Cổng VNPay trả phản hồi QueryDR không có chữ ký xác thực (mã " + rawRc + "), chưa thể đồng bộ trạng thái."
                         : "Phản hồi QueryDR từ VNPay thiếu chữ ký xác thực vnp_SecureHash.";
                 return GatewayNotificationResult.invalid(
@@ -371,9 +387,12 @@ public class VnpayGatewayAdapter implements PaymentGateway {
 
         String responseCode = trimToNull(responseFields.get("vnp_ResponseCode"));
         String transactionStatus = trimToNull(responseFields.get("vnp_TransactionStatus"));
-        String merchantReference = trimToNull(responseFields.get("vnp_TxnRef"));
-        if (merchantReference == null) {
-            merchantReference = requestedTxnRef;
+        String merchantReference = responseFields.get("vnp_TxnRef");
+        if (merchantReference == null || !merchantReference.equals(requestedTxnRef)) {
+            return GatewayNotificationResult.invalid(
+                    PROCESSOR, SOURCE_QUERYDR, GatewayVerificationFailure.INVALID_PAYLOAD,
+                    "Mã giao dịch trong phản hồi QueryDR không khớp yêu cầu."
+            );
         }
         String externalTxId = GatewayEventKeyBuilder.normalizeExternalTransactionId(responseFields.get("vnp_TransactionNo"));
         String bankCode = trimToNull(responseFields.get("vnp_BankCode"));
@@ -466,6 +485,11 @@ public class VnpayGatewayAdapter implements PaymentGateway {
         String resolvedSource = resolveStoredSource(source, eventKey, fields);
         String responseCode = trimToNull(fields.get("vnp_ResponseCode"));
         String transactionStatus = trimToNull(fields.get("vnp_TransactionStatus"));
+        if (SOURCE_QUERYDR.equals(resolvedSource)
+                && (merchantReference == null || !merchantReference.equals(fields.get("vnp_TxnRef")))) {
+            return GatewayNotificationResult.invalid(PROCESSOR, resolvedSource, GatewayVerificationFailure.INVALID_PAYLOAD,
+                    "Mã giao dịch trong bằng chứng QueryDR không khớp sự kiện đã lưu.");
+        }
         String resolvedRef = trimToNull(fields.get("vnp_TxnRef"));
         if (resolvedRef == null) {
             resolvedRef = trimToNull(merchantReference);

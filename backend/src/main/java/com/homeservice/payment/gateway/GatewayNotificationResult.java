@@ -26,6 +26,10 @@ public record GatewayNotificationResult(
         String eventKey,
         String sanitizedPayloadJson
 ) {
+    public boolean verifiedFor(String expectedReference) {
+        return valid && merchantReference != null && merchantReference.equals(expectedReference);
+    }
+
     public static GatewayNotificationResult invalid(
             String processor,
             String source,

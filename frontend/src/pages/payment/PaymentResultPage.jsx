@@ -1,0 +1,697 @@
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  CreditCard,
+  LifeBuoy,
+  Loader2,
+  RefreshCw,
+  XCircle,
+} from 'lucide-react'
+
+import {
+  REFUND_REASON_LABELS,
+  clearDepositRequestKey,
+  createDepositPayment,
+  getCustomerPaymentDetail,
+  resetDepositRequestKey,
+  syncCustomerPayment,
+} from '../../features/payment/customerPaymentApi'
+import { BOOKING_STATUS, BOOKING_STATUS_CONFIG } from '../../constants/status'
+import { Button } from '../../components/ui/Button'
+import { StatusText } from '../../components/ui/StatusText'
+
+const POLL_INTERVAL_MS = 3000
+const MAX_POLL_ATTEMPTS = 10
+
+const SYNCABLE_STATUSES = new Set([
+  'CREATED',
+  'PENDING',
+  'UNKNOWN',
+  'FAILED',
+  'EXPIRED',
+])
+
+const formatVnd = (amount) =>
+  `${new Intl.NumberFormat('vi-VN').format(Number(amount || 0))} đ`
+
+const formatDateTimeVi24h = (isoStr) => {
+  if (!isoStr) return '—'
+  const date = new Date(isoStr)
+  if (Number.isNaN(date.getTime())) return '—'
+  const dd = String(date.getDate()).padStart(2, '0')
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const yyyy = date.getFullYear()
+  const hh = String(date.getHours()).padStart(2, '0')
+  const min = String(date.getMinutes()).padStart(2, '0')
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`
+}
+
+const parsePositivePaymentId = (rawValue) => {
+  if (!rawValue || typeof rawValue !== 'string') return null
+  const trimmed = rawValue.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const numeric = Number(trimmed)
+  return Number.isSafeInteger(numeric) && numeric > 0 ? numeric : null
+}
+
+const getBookingStatusLabel = (bookingStatus) =>
+  BOOKING_STATUS_CONFIG[bookingStatus]?.label || 'Đang cập nhật'
+
+const InfoRow = ({ label, value, valueClassName = 'text-ink font-medium' }) => (
+  <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm">
+    <span className="text-neutral-500">{label}</span>
+    <span className={`sm:text-right break-words ${valueClassName}`}>
+      {value}
+    </span>
+  </div>
+)
+
+export const PaymentResultPage = () => {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  // Tuyệt đối không dùng returnStatus trên URL để kết luận đã thanh toán thành công
+  const paymentId = parsePositivePaymentId(searchParams.get('paymentId'))
+
+  const [payment, setPayment] = useState(null)
+  const [loadedPaymentId, setLoadedPaymentId] = useState(null)
+  const [reloadTick, setReloadTick] = useState(0)
+  const [loadError, setLoadError] = useState('')
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [isRetrying, setIsRetrying] = useState(false)
+  const [syncCooldownSeconds, setSyncCooldownSeconds] = useState(0)
+
+  const pollAttemptsRef = useRef(0)
+
+  const isLoading = Boolean(paymentId) && loadedPaymentId !== paymentId
+
+  const triggerReload = () => {
+    setLoadedPaymentId(null)
+    setReloadTick((prev) => prev + 1)
+  }
+
+  // Tải trạng thái giao dịch đã xác minh từ Backend khi có paymentId hợp lệ
+  useEffect(() => {
+    if (!paymentId) return
+    pollAttemptsRef.current = 0
+    let isActive = true
+
+    getCustomerPaymentDetail(paymentId)
+      .then((detail) => {
+        if (!isActive) return
+        setPayment(detail)
+        setLoadError('')
+        setLoadedPaymentId(paymentId)
+      })
+      .catch((error) => {
+        if (!isActive) return
+        setPayment(null)
+        setLoadError(
+          error?.response?.data?.message ||
+            'Không thể tải thông tin giao dịch thanh toán.'
+        )
+        setLoadedPaymentId(paymentId)
+      })
+
+    return () => {
+      isActive = false
+    }
+  }, [paymentId, reloadTick])
+
+  // Xóa khóa idempotency của đơn sau khi cọc đã được áp dụng thành công
+  useEffect(() => {
+    if (
+      payment?.status === 'SUCCEEDED' &&
+      payment?.allocationStatus === 'APPLIED' &&
+      payment?.bookingId
+    ) {
+      clearDepositRequestKey(payment.bookingId)
+    }
+  }, [payment?.status, payment?.allocationStatus, payment?.bookingId])
+
+  // Auto-polling an toàn (3s/lần, tối đa 10 lần = 30 giây) khi giao dịch đang chờ xác minh
+  useEffect(() => {
+    if (!paymentId || !payment || loadedPaymentId !== paymentId) return
+    if (payment.status !== 'CREATED' && payment.status !== 'PENDING') return
+    if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) return
+
+    let isActive = true
+    const timer = setTimeout(async () => {
+      pollAttemptsRef.current += 1
+      try {
+        const latest = await getCustomerPaymentDetail(paymentId)
+        if (!isActive) return
+        setPayment(latest)
+      } catch {
+        // Bỏ qua lỗi tạm thời khi polling nền; khách vẫn có thể bấm Đồng bộ trạng thái
+      }
+    }, POLL_INTERVAL_MS)
+
+    return () => {
+      isActive = false
+      clearTimeout(timer)
+    }
+  }, [paymentId, payment, loadedPaymentId])
+
+  // Đếm ngược khóa nút đồng bộ khi gặp 429 PAYMENT_SYNC_TOO_SOON
+  useEffect(() => {
+    if (syncCooldownSeconds <= 0) return
+
+    const timer = setInterval(() => {
+      setSyncCooldownSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [syncCooldownSeconds])
+
+  const handleSyncPayment = async () => {
+    if (!paymentId || isSyncing || syncCooldownSeconds > 0) return
+    setIsSyncing(true)
+    try {
+      const updated = await syncCustomerPayment(paymentId)
+      setPayment(updated)
+      setLoadedPaymentId(paymentId)
+      toast.success('Đã cập nhật trạng thái giao dịch.')
+    } catch (error) {
+      const status = error?.response?.status
+      const errorData = error?.response?.data
+      const code = errorData?.code
+
+      if (status === 429 || code === 'PAYMENT_SYNC_TOO_SOON') {
+        const retryHeader =
+          error?.response?.headers?.['retry-after'] ||
+          error?.response?.headers?.['Retry-After']
+        const seconds = Math.max(1, parseInt(retryHeader, 10) || 10)
+        setSyncCooldownSeconds(seconds)
+        toast.error(
+          errorData?.message ||
+            `Bạn thao tác quá nhanh. Vui lòng đồng bộ lại sau ${seconds} giây.`
+        )
+        return
+      }
+
+      if (
+        status === 503 ||
+        code === 'PAYMENT_GATEWAY_UNAVAILABLE' ||
+        code === 'PAYMENT_GATEWAY_DISABLED'
+      ) {
+        toast.error(
+          errorData?.message ||
+            'Cổng thanh toán VNPay tạm thời không phản hồi. Vui lòng thử lại sau.'
+        )
+        return
+      }
+
+      toast.error(
+        errorData?.message || 'Không thể đồng bộ trạng thái giao dịch lúc này.'
+      )
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
+  const handleRetryPayment = async () => {
+    if (!payment?.bookingId || isRetrying) return
+    setIsRetrying(true)
+    try {
+      const freshKey = resetDepositRequestKey(payment.bookingId)
+      const data = await createDepositPayment(payment.bookingId, freshKey)
+
+      if (data?.paymentUrl) {
+        window.location.assign(data.paymentUrl)
+        return
+      }
+
+      resetDepositRequestKey(payment.bookingId)
+      if (data?.id) {
+        if (Number(data.id) === paymentId) {
+          triggerReload()
+        } else {
+          navigate(`/payments/result?paymentId=${data.id}`, { replace: true })
+        }
+        return
+      }
+
+      toast.error('Không thể khởi tạo đường dẫn thanh toán mới.')
+    } catch (error) {
+      const status = error?.response?.status
+      const errorData = error?.response?.data
+      const code = errorData?.code
+      const message = errorData?.message
+
+      if (
+        status === 409 &&
+        code === 'PAYMENT_IN_PROGRESS' &&
+        errorData?.existingPaymentId
+      ) {
+        toast('Đơn đang có giao dịch chờ xác minh.')
+        if (Number(errorData.existingPaymentId) === paymentId) {
+          triggerReload()
+        } else {
+          navigate(`/payments/result?paymentId=${errorData.existingPaymentId}`, {
+            replace: true,
+          })
+        }
+        return
+      }
+
+      if (
+        status === 409 &&
+        (code === 'BOOKING_EXPIRED' || code === 'BOOKING_NOT_PAYABLE')
+      ) {
+        clearDepositRequestKey(payment.bookingId)
+        toast.error(
+          message || 'Đơn đặt lịch không còn trong thời hạn thanh toán cọc.'
+        )
+        if (paymentId) {
+          triggerReload()
+        }
+        return
+      }
+
+      if (status === 409 && code === 'IDEMPOTENCY_KEY_CONFLICT') {
+        resetDepositRequestKey(payment.bookingId)
+        toast.error(
+          message || 'Khóa yêu cầu thanh toán bị trùng. Vui lòng thử lại.'
+        )
+        return
+      }
+
+      if (status === 503 && code === 'PAYMENT_GATEWAY_DISABLED') {
+        toast.error(
+          'Cổng thanh toán VNPay hiện đang tạm bảo trì. Vui lòng thử lại sau.'
+        )
+        return
+      }
+
+      toast.error(message || 'Không thể khởi tạo lượt thanh toán mới lúc này.')
+    } finally {
+      setIsRetrying(false)
+    }
+  }
+
+  // Thiếu hoặc sai định dạng paymentId (ví dụ returnStatus=unverified khi chữ ký không hợp lệ)
+  if (!paymentId) {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-5">
+          <StatusText
+            tone="danger"
+            icon={XCircle}
+            label="Chưa thể xác minh giao dịch"
+          />
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold text-ink">
+              Không thể xác minh thông tin giao dịch
+            </h1>
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              Đường dẫn trả về không chứa mã giao dịch hợp lệ hoặc chưa được xác thực. Vui lòng kiểm tra trạng thái thanh toán trực tiếp trong danh sách đơn đặt của bạn.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leftIcon={<ArrowLeft className="w-4 h-4" aria-hidden="true" />}
+              onClick={() => navigate('/customer/bookings')}
+            >
+              Về danh sách đơn đặt
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 flex flex-col items-center justify-center px-4 font-sans">
+        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+        <p className="text-sm font-medium text-neutral-500">
+          Đang kiểm tra trạng thái giao dịch...
+        </p>
+      </div>
+    )
+  }
+
+  if (loadError || !payment) {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-5">
+          <StatusText
+            tone="danger"
+            icon={XCircle}
+            label="Không tải được giao dịch"
+          />
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold text-ink">
+              Không thể lấy thông tin giao dịch
+            </h1>
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              {loadError || 'Giao dịch không tồn tại hoặc không thuộc tài khoản hiện tại.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
+              onClick={triggerReload}
+            >
+              Tải lại
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => navigate('/customer/bookings')}
+            >
+              Về danh sách đơn đặt
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const {
+    status,
+    allocationStatus,
+    bookingId,
+    bookingStatus,
+    merchantReference,
+    expectedAmountVnd,
+    receivedAmountVnd,
+    refundDueVnd,
+    refundReason,
+    environment,
+    expiresAt,
+    gatewayPaidAt,
+    succeededAt,
+    failureReason,
+  } = payment
+
+  const isPendingVerification = status === 'CREATED' || status === 'PENDING'
+  const isAppliedSuccess =
+    status === 'SUCCEEDED' && allocationStatus === 'APPLIED'
+  const isReturnRequired =
+    status === 'SUCCEEDED' && allocationStatus === 'RETURN_REQUIRED'
+  const isUnresolvedSuccess =
+    status === 'SUCCEEDED' && !isAppliedSuccess && !isReturnRequired
+  const isUnknown = status === 'UNKNOWN'
+  const isFailedOrExpired = status === 'FAILED' || status === 'EXPIRED'
+
+  const canSync = SYNCABLE_STATUSES.has(status)
+  const canRetryPayment =
+    isFailedOrExpired && bookingStatus === BOOKING_STATUS.PENDING_DEPOSIT
+
+  let statusIndicator = {
+    tone: 'warning',
+    icon: Loader2,
+    spin: true,
+    label: 'Đang chờ xác minh từ VNPay',
+  }
+  let heading = 'Giao dịch đang chờ xác nhận'
+  let summaryText = ''
+
+  if (isPendingVerification) {
+    statusIndicator = {
+      tone: 'warning',
+      icon: Loader2,
+      spin: true,
+      label: 'Đang chờ xác minh từ VNPay',
+    }
+    heading = 'Giao dịch đang chờ xác nhận'
+    summaryText =
+      'Hệ thống đang chờ kết quả chính thức từ cổng thanh toán VNPay. Bạn có thể đợi cập nhật tự động hoặc bấm đồng bộ.'
+  } else if (isAppliedSuccess) {
+    statusIndicator = {
+      tone: 'success',
+      icon: CheckCircle2,
+      spin: false,
+      label: 'Thanh toán cọc thành công',
+    }
+    heading = 'Đã ghi nhận tiền đặt cọc'
+  } else if (isReturnRequired) {
+    statusIndicator = {
+      tone: 'warning',
+      icon: AlertTriangle,
+      spin: false,
+      label: 'Đã ghi nhận tiền, phát sinh nghĩa vụ hoàn',
+    }
+    heading = 'Khoản thanh toán cần hoàn lại'
+    summaryText =
+      'Hệ thống đã ghi nhận số tiền thực thu nhưng không áp dụng xác nhận cho đơn hàng này. Khoản hoàn tiền sẽ được xử lý theo ghi nhận bên dưới.'
+  } else if (isUnresolvedSuccess) {
+    statusIndicator = {
+      tone: 'warning',
+      icon: AlertTriangle,
+      spin: false,
+      label: 'Đã ghi nhận tiền, đang chờ đối soát hoàn tiền',
+    }
+    heading = 'Đang đối soát khoản hoàn tiền'
+    summaryText =
+      'Hệ thống đã ghi nhận tiền thực thu và đang kiểm tra phương án hoàn lại phù hợp cho giao dịch này.'
+  } else if (isUnknown) {
+    statusIndicator = {
+      tone: 'warning',
+      icon: AlertTriangle,
+      spin: false,
+      label: 'Giao dịch đang chờ đối soát',
+    }
+    heading = 'Cần xác minh thêm với cổng thanh toán'
+    summaryText =
+      'Hệ thống tạm giữ không tạo lượt thanh toán mới để tránh trừ tiền hai lần. Vui lòng đồng bộ lại trạng thái sau ít phút.'
+  } else if (isFailedOrExpired) {
+    statusIndicator = {
+      tone: 'danger',
+      icon: XCircle,
+      spin: false,
+      label:
+        status === 'EXPIRED'
+          ? 'Phiên thanh toán đã hết hạn'
+          : 'Thanh toán chưa thành công',
+    }
+    heading = 'Chưa hoàn tất đặt cọc'
+    summaryText = failureReason || ''
+  }
+
+  const bookingDetailUrl = bookingId
+    ? `/customer/bookings/${bookingId}`
+    : '/customer/bookings'
+
+  const syncButtonLabel =
+    syncCooldownSeconds > 0
+      ? `Đồng bộ lại sau ${syncCooldownSeconds}s`
+      : 'Đồng bộ trạng thái'
+
+  return (
+    <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-6">
+          {/* Header trạng thái đã xác minh */}
+          <div className="space-y-2 border-b border-neutral-100 pb-5">
+            <StatusText
+              tone={statusIndicator.tone}
+              icon={statusIndicator.icon}
+              spin={statusIndicator.spin}
+              label={statusIndicator.label}
+            />
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
+              {heading}
+            </h1>
+            {summaryText && (
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                {summaryText}
+              </p>
+            )}
+            {isFailedOrExpired &&
+              bookingStatus !== BOOKING_STATUS.PENDING_DEPOSIT && (
+                <p className="text-sm text-neutral-500">
+                  Đơn đặt lịch không còn trong thời hạn đặt cọc.
+                </p>
+              )}
+          </div>
+
+          {/* Danh sách thông tin giao dịch phân tách bằng hairline */}
+          <div className="divide-y divide-neutral-100">
+            {isAppliedSuccess && (
+              <InfoRow
+                label="Số tiền đã thanh toán"
+                value={formatVnd(receivedAmountVnd ?? expectedAmountVnd)}
+                valueClassName="text-emerald-700 font-bold text-base tabular-nums"
+              />
+            )}
+
+            {(isReturnRequired || isUnresolvedSuccess) && (
+              <InfoRow
+                label="Số tiền đã ghi nhận"
+                value={formatVnd(receivedAmountVnd ?? expectedAmountVnd)}
+                valueClassName="text-ink font-semibold tabular-nums"
+              />
+            )}
+
+            {(isPendingVerification || isUnknown || isFailedOrExpired) && (
+              <InfoRow
+                label="Số tiền cọc yêu cầu"
+                value={formatVnd(expectedAmountVnd)}
+                valueClassName="text-ink font-semibold tabular-nums"
+              />
+            )}
+
+            {isReturnRequired && refundDueVnd != null && (
+              <InfoRow
+                label="Số tiền cần hoàn lại"
+                value={formatVnd(refundDueVnd)}
+                valueClassName="text-amber-700 font-bold text-base tabular-nums"
+              />
+            )}
+
+            {isAppliedSuccess && refundDueVnd > 0 && (
+              <InfoRow
+                label="Khoản hoàn theo chính sách"
+                value={formatVnd(refundDueVnd)}
+                valueClassName="text-emerald-700 font-semibold tabular-nums"
+              />
+            )}
+
+            {(isReturnRequired || (isAppliedSuccess && refundDueVnd > 0)) &&
+              refundReason && (
+                <InfoRow
+                  label="Lý do hoàn tiền"
+                  value={
+                    REFUND_REASON_LABELS[refundReason] ||
+                    'Cần đối soát hoàn tiền'
+                  }
+                  valueClassName="text-ink font-medium"
+                />
+              )}
+
+            <InfoRow
+              label="Mã giao dịch"
+              value={merchantReference || '—'}
+              valueClassName="text-ink font-mono text-xs sm:text-sm font-semibold tabular-nums"
+            />
+
+            {(isAppliedSuccess || isReturnRequired || isUnresolvedSuccess) && (
+              <InfoRow
+                label="Thời gian thanh toán"
+                value={formatDateTimeVi24h(gatewayPaidAt || succeededAt)}
+                valueClassName="text-ink font-medium tabular-nums"
+              />
+            )}
+
+            {isPendingVerification && expiresAt && (
+              <InfoRow
+                label="Hạn xác nhận giao dịch"
+                value={formatDateTimeVi24h(expiresAt)}
+                valueClassName="text-ink font-medium tabular-nums"
+              />
+            )}
+
+            {isUnknown && failureReason && (
+              <InfoRow
+                label="Ghi nhận từ cổng thanh toán"
+                value={failureReason}
+                valueClassName="text-neutral-700"
+              />
+            )}
+
+            <InfoRow
+              label="Trạng thái đơn hàng"
+              value={getBookingStatusLabel(bookingStatus)}
+              valueClassName="text-ink font-semibold"
+            />
+
+            {environment === 'sandbox' && (
+              <InfoRow
+                label="Môi trường cổng thanh toán"
+                value="Môi trường thử nghiệm VNPay Sandbox"
+                valueClassName="text-neutral-500 text-xs sm:text-sm"
+              />
+            )}
+          </div>
+
+          {/* Cụm nút hành động */}
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-neutral-100">
+            {canRetryPayment && (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                isLoading={isRetrying}
+                disabled={isSyncing}
+                leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
+                onClick={handleRetryPayment}
+              >
+                Thử thanh toán lại
+              </Button>
+            )}
+
+            {canSync && (
+              <Button
+                type="button"
+                variant={canRetryPayment ? 'secondary' : 'primary'}
+                size="md"
+                isLoading={isSyncing}
+                disabled={syncCooldownSeconds > 0 || isRetrying}
+                leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
+                onClick={handleSyncPayment}
+              >
+                {syncButtonLabel}
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant={canSync || canRetryPayment ? 'secondary' : 'primary'}
+              size="md"
+              onClick={() => navigate(bookingDetailUrl)}
+            >
+              Xem chi tiết đơn hàng
+            </Button>
+
+            {(isReturnRequired || isUnresolvedSuccess) && bookingId && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
+                onClick={() =>
+                  navigate(`/customer/complaints?bookingId=${bookingId}`)
+                }
+              >
+                Gửi yêu cầu hỗ trợ
+              </Button>
+            )}
+
+            {isAppliedSuccess && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => navigate('/customer/bookings')}
+              >
+                Danh sách đơn đặt
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default PaymentResultPage

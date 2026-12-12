@@ -1,10 +1,28 @@
-import { useLocation, Link } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useAuthStore } from '../../features/auth/authStore'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { ProviderVerifyOtpForm } from '../../features/provider/components/ProviderVerifyOtpForm'
 import { Button } from '../../components/ui/Button'
 
 export const ProviderVerifyOtpPage = () => {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { isAuthenticated, isInitialized, account } = useAuthStore()
+
+  if (
+    isInitialized &&
+    isAuthenticated &&
+    account?.accountType &&
+    account.accountType !== ROLES.CUSTOMER
+  ) {
+    return (
+      <Navigate
+        to={ROLE_DEFAULT_ROUTES[account.accountType] || '/provider'}
+        replace
+      />
+    )
+  }
 
   // Ưu tiên đọc state từ router navigation, nếu không có thì đọc fallback từ sessionStorage
   let initialData = location.state
@@ -45,11 +63,15 @@ export const ProviderVerifyOtpPage = () => {
               <p className="text-sm text-neutral-600">
                 Không tìm thấy phiên nộp hồ sơ hợp lệ hoặc phiên đã hết hạn. Vui lòng nộp lại hồ sơ để nhận mã xác thực mới.
               </p>
-              <Link to="/provider/apply">
-                <Button variant="primary" size="md" fullWidth>
-                  Đi đến trang Nộp hồ sơ đối tác
-                </Button>
-              </Link>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                fullWidth
+                onClick={() => navigate('/provider/apply')}
+              >
+                Đi đến trang Nộp hồ sơ đối tác
+              </Button>
             </div>
           )}
         </div>

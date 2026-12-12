@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Clock,
   MapPin,
@@ -9,6 +9,8 @@ import {
   CalendarCheck,
   ChevronRight,
   ExternalLink,
+  MessageCircle,
+  LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -16,6 +18,9 @@ import {
   getCustomerServiceDetail,
   getCustomerServiceAvailableSlots,
 } from '../../features/catalog/customerCatalogApi'
+import { openCustomerConversation } from '../../features/chat/customerChatApi'
+import { useAuthStore } from '../../features/auth/authStore'
+import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
 import { formatWeekdayAndDayMonthVi } from '../../lib/date'
@@ -27,11 +32,15 @@ const formatVnd = (amount) => {
 export const ServiceDetailPage = () => {
   const { serviceId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const { isInitialized, isAuthenticated, account } = useAuthStore()
 
   const [service, setService] = useState(null)
   const [availabilityData, setAvailabilityData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [authRequired, setAuthRequired] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const [isOpeningChat, setIsOpeningChat] = useState(false)
 
   // Mốc thời gian hiện tại
   const [currentTimestamp] = useState(() => Date.now())
@@ -40,12 +49,30 @@ export const ServiceDetailPage = () => {
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedTime, setSelectedTime] = useState('')
 
+  const canFetchCustomerService =
+    isInitialized &&
+    isAuthenticated &&
+    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
+
+  const needsCustomerLogin =
+    isInitialized &&
+    (!isAuthenticated ||
+      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
+      authRequired)
+
+  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
+
   // Tải thông tin chi tiết dịch vụ và lịch rảnh
   useEffect(() => {
+    if (!canFetchCustomerService) return
+
     let isMounted = true
 
     Promise.resolve().then(() => {
-      if (isMounted) setIsLoading(true)
+      if (isMounted) {
+        setAuthRequired(false)
+        setIsLoading(true)
+      }
     })
 
     Promise.all([
@@ -54,12 +81,21 @@ export const ServiceDetailPage = () => {
     ])
       .then(([svc, avail]) => {
         if (!isMounted) return
+        setAuthRequired(false)
         setService(svc)
         setAvailabilityData(avail)
       })
       .catch((err) => {
+        if (!isMounted) return
+        const status = err?.response?.status
+        if (status === 401 || status === 403) {
+          setAuthRequired(true)
+          setService(null)
+          setAvailabilityData(null)
+          return
+        }
         console.warn('Lỗi lấy dữ liệu dịch vụ:', err)
-        if (isMounted) toast.error('Không thể tải chi tiết dịch vụ.')
+        toast.error('Không thể tải chi tiết dịch vụ.')
       })
       .finally(() => {
         if (isMounted) setIsLoading(false)
@@ -68,7 +104,7 @@ export const ServiceDetailPage = () => {
     return () => {
       isMounted = false
     }
-  }, [serviceId])
+  }, [serviceId, canFetchCustomerService])
 
   // Nhóm các khoảng rảnh availableSlots theo ngày (YYYY-MM-DD theo giờ địa phương)
   const slotsByDate = useMemo(() => {
@@ -155,10 +191,73 @@ export const ServiceDetailPage = () => {
     )
   }
 
-  if (isLoading) {
+  const handleOpenChatWithProvider = async () => {
+    const targetProviderId = service?.providerId
+    if (!targetProviderId) return
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    if (account?.accountType !== ROLES.CUSTOMER) {
+      toast.error('Chỉ tài khoản Khách hàng mới có thể nhắn tin trực tiếp với nhà cung cấp.')
+      return
+    }
+    setIsOpeningChat(true)
+    try {
+      const conversation = await openCustomerConversation({
+        providerId: targetProviderId,
+      })
+      navigate(`/customer/messages/${conversation.id}`)
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể mở cuộc trò chuyện lúc này.'
+      )
+    } finally {
+      setIsOpeningChat(false)
+    }
+  }
+
+  if (showLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 font-sans">
         <p className="text-sm text-neutral-500">Đang tải thông tin dịch vụ...</p>
+      </div>
+    )
+  }
+
+  if (needsCustomerLogin) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center">
+        <div className="max-w-md w-full bg-white p-8 rounded-md border border-neutral-200 shadow-xs space-y-4">
+          <LogIn className="w-8 h-8 text-primary-500 mx-auto" aria-hidden="true" />
+          <h2 className="text-xl font-bold font-display text-ink">
+            Đăng nhập để xem chi tiết dịch vụ
+          </h2>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Vui lòng đăng nhập bằng tài khoản Khách hàng để xem thông tin chi tiết, lịch rảnh và đặt dịch vụ này.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="w-full sm:w-auto"
+              onClick={() => navigate('/login', { state: { from: location } })}
+            >
+              Đăng nhập Khách hàng
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-full sm:w-auto"
+              onClick={() => navigate('/services')}
+            >
+              Quay lại danh sách
+            </Button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -172,9 +271,13 @@ export const ServiceDetailPage = () => {
         <p className="text-sm text-neutral-500 max-w-sm">
           Dịch vụ không tồn tại hoặc đã tạm dừng phục vụ. Vui lòng quay lại danh sách dịch vụ.
         </p>
-        <Link to="/services">
-          <Button variant="primary">Khám phá dịch vụ khác</Button>
-        </Link>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => navigate('/services')}
+        >
+          Khám phá dịch vụ khác
+        </Button>
       </div>
     )
   }
@@ -276,7 +379,7 @@ export const ServiceDetailPage = () => {
               </div>
             </div>
 
-            {/* Thẻ Hồ sơ Nhà cung cấp công khai (UC07 link) */}
+            {/* Thẻ Hồ sơ Nhà cung cấp công khai (UC07 + UC13 link) */}
             <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
                 <h3 className="font-display font-bold text-base text-ink flex items-center gap-2">
@@ -287,7 +390,7 @@ export const ServiceDetailPage = () => {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <h4 className="font-semibold text-ink text-base">
                     {service.providerName}
                   </h4>
@@ -301,11 +404,29 @@ export const ServiceDetailPage = () => {
                   )}
                 </div>
 
-                <Link to={`/providers/${service.providerId}`} className="shrink-0">
-                  <Button variant="secondary" size="sm" rightIcon={<ExternalLink className="w-3.5 h-3.5" />}>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {(!isAuthenticated || account?.accountType === 'CUSTOMER') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      isLoading={isOpeningChat}
+                      leftIcon={<MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />}
+                      onClick={handleOpenChatWithProvider}
+                    >
+                      Nhắn tin
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    rightIcon={<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />}
+                    onClick={() => navigate(`/providers/${service.providerId}`)}
+                  >
                     Xem hồ sơ NCC
                   </Button>
-                </Link>
+                </div>
               </div>
             </div>
           </div>

@@ -3,14 +3,14 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '../features/auth/authStore'
-import { ROLE_DEFAULT_ROUTES } from '../constants/roles'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../constants/roles'
 
 export const ProviderRoute = ({ children }) => {
   const location = useLocation()
   const { isAuthenticated, isInitialized, account } = useAuthStore()
   const warnedRef = useRef(false)
 
-  const isNotProvider = isAuthenticated && account && account.accountType !== 'PROVIDER'
+  const isNotProvider = isAuthenticated && account && account.accountType !== ROLES.PROVIDER
 
   useEffect(() => {
     if (isNotProvider && !warnedRef.current) {
@@ -38,8 +38,7 @@ export const ProviderRoute = ({ children }) => {
 
   // Đã đăng nhập nhưng không phải tài khoản PROVIDER -> về đúng trang mặc định của vai trò đó
   if (isNotProvider) {
-    const fallbackRoute = ROLE_DEFAULT_ROUTES[account?.accountType] || '/'
-    return <Navigate to={fallbackRoute} replace />
+    return <Navigate to={ROLE_DEFAULT_ROUTES[account.accountType] || '/'} replace />
   }
 
   return children || <Outlet />

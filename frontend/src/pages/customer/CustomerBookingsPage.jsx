@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Plus,
   Calendar,
@@ -9,6 +9,8 @@ import {
   LifeBuoy,
   RefreshCw,
   AlertCircle,
+  Star,
+  CreditCard,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -53,6 +55,7 @@ const formatCountdown = (targetIso, nowMs) => {
 
 export const CustomerBookingsPage = () => {
   const location = useLocation()
+  const navigate = useNavigate()
   const highlightBookingId = location.state?.highlightBookingId || null
 
   const [pageData, setPageData] = useState({
@@ -149,21 +152,21 @@ export const CustomerBookingsPage = () => {
               type="button"
               variant="secondary"
               size="md"
-              leftIcon={<RefreshCw className="w-4 h-4" />}
+              leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
               onClick={loadBookings}
               disabled={isLoading}
             >
               Làm mới
             </Button>
-            <Link to="/booking/new">
-              <Button
-                variant="primary"
-                size="md"
-                leftIcon={<Plus className="w-4 h-4" />}
-              >
-                Đặt lịch mới
-              </Button>
-            </Link>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+              onClick={() => navigate('/booking/new')}
+            >
+              Đặt lịch mới
+            </Button>
           </div>
         </div>
 
@@ -218,11 +221,14 @@ export const CustomerBookingsPage = () => {
               title="Chưa có đơn đặt lịch nào"
               description="Các đơn dịch vụ bạn đã đặt sẽ được hiển thị tại đây."
               action={
-                <Link to="/services">
-                  <Button variant="primary" size="sm">
-                    Khám phá dịch vụ
-                  </Button>
-                </Link>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate('/services')}
+                >
+                  Khám phá dịch vụ
+                </Button>
               }
             />
           </div>
@@ -303,34 +309,64 @@ export const CustomerBookingsPage = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <Link to={`/customer/complaints?bookingId=${booking.id}`}>
+                      {booking.status === BOOKING_STATUS.PENDING_DEPOSIT && (
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="primary"
                           size="sm"
-                          leftIcon={<LifeBuoy className="w-4 h-4" />}
+                          leftIcon={
+                            <CreditCard className="w-4 h-4" aria-hidden="true" />
+                          }
+                          onClick={() =>
+                            navigate(`/customer/bookings/${booking.id}#deposit`)
+                          }
                         >
-                          Hỗ trợ
+                          Thanh toán cọc
                         </Button>
-                      </Link>
+                      )}
 
-                      <Link to={`/customer/bookings/${booking.id}`}>
+                      {booking.status === BOOKING_STATUS.COMPLETED && (
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="primary"
                           size="sm"
-                          leftIcon={<Eye className="w-4 h-4" />}
+                          leftIcon={<Star className="w-4 h-4" aria-hidden="true" />}
+                          onClick={() =>
+                            navigate(`/customer/bookings/${booking.id}#review`)
+                          }
                         >
-                          Chi tiết
+                          Đánh giá
                         </Button>
-                      </Link>
+                      )}
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
+                        onClick={() =>
+                          navigate(`/customer/complaints?bookingId=${booking.id}`)
+                        }
+                      >
+                        Hỗ trợ
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Eye className="w-4 h-4" aria-hidden="true" />}
+                        onClick={() => navigate(`/customer/bookings/${booking.id}`)}
+                      >
+                        Chi tiết
+                      </Button>
 
                       {policy.canCancel && (
                         <Button
                           type="button"
                           variant="danger"
                           size="sm"
-                          leftIcon={<Ban className="w-4 h-4" />}
+                          leftIcon={<Ban className="w-4 h-4" aria-hidden="true" />}
                           onClick={() => setCancellingBooking(booking)}
                         >
                           Hủy đơn

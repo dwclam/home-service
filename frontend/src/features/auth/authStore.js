@@ -35,6 +35,15 @@ export const useAuthStore = create((set) => ({
     }),
 
   /**
+   * Cập nhật một phần thông tin tài khoản hiện tại trong RAM (ví dụ sau khi cập nhật hồ sơ cá nhân).
+   * @param {object} partialAccount
+   */
+  updateAccount: (partialAccount) =>
+    set((state) => ({
+      account: state.account ? { ...state.account, ...partialAccount } : state.account,
+    })),
+
+  /**
    * Đánh dấu ứng dụng đã hoàn tất bước khởi tạo kiểm tra refresh token ban đầu.
    * @param {boolean} initialized
    */

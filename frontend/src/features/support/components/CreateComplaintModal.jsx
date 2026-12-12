@@ -27,12 +27,13 @@ export const CreateComplaintModal = ({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(createComplaintSchema),
     defaultValues: {
       category: COMPLAINT_CATEGORY.SERVICE,
-      bookingId: defaultBookingId || '',
+      bookingId: defaultBookingId ? String(defaultBookingId) : '',
       subject: '',
       description: '',
     },
@@ -44,7 +45,7 @@ export const CreateComplaintModal = ({
     if (!isOpen) return
     reset({
       category: COMPLAINT_CATEGORY.SERVICE,
-      bookingId: defaultBookingId || '',
+      bookingId: defaultBookingId ? String(defaultBookingId) : '',
       subject: '',
       description: '',
     })
@@ -64,6 +65,15 @@ export const CreateComplaintModal = ({
       isMounted = false
     }
   }, [isOpen, defaultBookingId, reset])
+
+  // Chọn lại đơn mặc định sau khi danh sách <option> đơn hàng đã mount xong vào DOM
+  useEffect(() => {
+    if (!isOpen || !defaultBookingId || recentBookings.length === 0) return
+    const targetId = String(defaultBookingId)
+    if (recentBookings.some((b) => String(b.id) === targetId)) {
+      setValue('bookingId', targetId)
+    }
+  }, [isOpen, defaultBookingId, recentBookings, setValue])
 
   if (!isOpen) return null
 

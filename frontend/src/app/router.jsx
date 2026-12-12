@@ -26,11 +26,16 @@ import { AdminBookingDetailPage } from '../pages/admin/AdminBookingDetailPage'
 import { AdminComplaintsPage } from '../pages/admin/AdminComplaintsPage'
 import { AdminComplaintDetailPage } from '../pages/admin/AdminComplaintDetailPage'
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage'
+import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
 import { CreateBookingPage } from '../pages/booking/CreateBookingPage'
 import { BookingDetailPage } from '../pages/booking/BookingDetailPage'
+import { PaymentResultPage } from '../pages/payment/PaymentResultPage'
 import { CustomerBookingsPage } from '../pages/customer/CustomerBookingsPage'
 import { CustomerComplaintsPage } from '../pages/customer/CustomerComplaintsPage'
 import { CustomerComplaintDetailPage } from '../pages/customer/CustomerComplaintDetailPage'
+import { CustomerProfilePage } from '../pages/customer/CustomerProfilePage'
+import { CustomerAddressesPage } from '../pages/customer/CustomerAddressesPage'
+import { CustomerMessagesPage } from '../pages/customer/CustomerMessagesPage'
 import { ServiceSearchPage } from '../pages/catalog/ServiceSearchPage'
 import { ServiceDetailPage } from '../pages/catalog/ServiceDetailPage'
 import { ProviderPublicProfilePage } from '../pages/catalog/ProviderPublicProfilePage'
@@ -71,6 +76,30 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'payments/result',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <PaymentResultPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'customer/profile',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerProfilePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'customer/addresses',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerAddressesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: 'customer/bookings',
         element: (
           <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
@@ -91,6 +120,22 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
             <BookingDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'customer/messages',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerMessagesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'customer/messages/:conversationId',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerMessagesPage />
           </ProtectedRoute>
         ),
       },
@@ -233,6 +278,10 @@ export const router = createBrowserRouter([
       {
         path: 'provider-applications',
         element: <AdminProviderApplicationsPage />,
+      },
+      {
+        path: 'users',
+        element: <AdminUsersPage />,
       },
     ],
   },

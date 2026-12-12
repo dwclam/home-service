@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  Calendar,
   Clock,
   MapPin,
   User,
@@ -14,6 +13,8 @@ import {
   Loader2,
   AlertCircle,
   Wrench,
+  Plus,
+  Star,
 } from 'lucide-react'
 
 import {
@@ -21,6 +22,7 @@ import {
   getCustomerServiceDetail,
   getCustomerServiceAvailableSlots,
 } from '../../features/catalog/customerCatalogApi'
+import { getCustomerAddresses } from '../../features/customer/addressApi'
 import { createBookingSchema } from '../../features/booking/schemas'
 import { createBooking, generateClientRequestKey } from '../../features/booking/api'
 import { useAuthStore } from '../../features/auth/authStore'
@@ -28,20 +30,93 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
 import { EmptyState } from '../../components/ui/EmptyState'
-import {
-  formatDateVi,
-  formatTimeVi,
-  formatWeekdayAndDayMonthVi,
-  toLocalDateInputValue,
-} from '../../lib/date'
+import { StatusText } from '../../components/ui/StatusText'
+import { DateInputVi } from '../../components/ui/DateInputVi'
+import { TimeSelect24h } from '../../components/ui/TimeSelect24h'
+
+const ADDRESS_FORM_FIELDS = [
+  'recipientName',
+  'recipientPhone',
+  'city',
+  'ward',
+  'addressLine',
+  'addressInstructions',
+]
+
+const WEEKDAY_SHORT_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+
+const FALLBACK_TIME_SLOTS_24H = Array.from({ length: 33 }, (_, idx) => {
+  const totalMinutes = 6 * 60 + idx * 30
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
+  const mm = String(totalMinutes % 60).padStart(2, '0')
+  return `${hh}:${mm}`
+})
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
+const toLocalDateKey = (dateObj) => {
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const formatDateVi = (dateKey) => {
+  if (!dateKey) return ''
+  const parts = dateKey.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateKey
+  const [y, m, d] = parts
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`
+}
+
 const formatDateShortVi = (dateKey) => {
   if (!dateKey) return ''
-  const { weekday, dayMonth } = formatWeekdayAndDayMonthVi(dateKey)
-  return weekday && dayMonth ? `${weekday}, ${dayMonth}` : dateKey
+  const parts = dateKey.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateKey
+  const [y, m, d] = parts
+  const date = new Date(y, m - 1, d)
+  if (Number.isNaN(date.getTime())) return dateKey
+  const weekday = WEEKDAY_SHORT_VI[date.getDay()]
+  return `${weekday}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+}
+
+const formatTime24h = (dateOrIso) => {
+  const date = dateOrIso instanceof Date ? dateOrIso : new Date(dateOrIso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+const groupAvailableSlotsByDate = (availableSlots = []) => {
+  const grouped = {}
+  availableSlots.forEach((slot) => {
+    const start = new Date(slot.startsAt)
+    if (Number.isNaN(start.getTime())) return
+    const key = toLocalDateKey(start)
+    if (!grouped[key]) grouped[key] = []
+    grouped[key].push(slot)
+  })
+  return grouped
+}
+
+const computeStartTimesForRanges = (ranges = [], durationMinutes = 60, nowMs) => {
+  const minAllowedTime = nowMs + 60 * 60 * 1000
+  const times = new Set()
+
+  ranges.forEach((range) => {
+    const rangeStart = new Date(range.startsAt).getTime()
+    const rangeEnd = new Date(range.endsAt).getTime()
+    const maxStart = rangeEnd - durationMinutes * 60 * 1000
+    if (maxStart >= rangeStart) {
+      for (let t = rangeStart; t <= maxStart; t += 30 * 60 * 1000) {
+        if (t >= minAllowedTime) {
+          times.add(formatTime24h(new Date(t)))
+        }
+      }
+    }
+  })
+
+  return Array.from(times).sort()
 }
 
 export const CreateBookingPage = () => {
@@ -62,14 +137,14 @@ export const CreateBookingPage = () => {
     if (queryStartsAt && (!date || !time)) {
       const d = new Date(queryStartsAt)
       if (!Number.isNaN(d.getTime())) {
-        date = date || toLocalDateInputValue(d)
-        time = time || formatTimeVi(d, '')
+        date = date || toLocalDateKey(d)
+        time = time || formatTime24h(d)
       }
     }
     return { queryDate: date, queryTime: time }
   }, [rawQueryDate, rawQueryTime, queryStartsAt])
 
-  const todayStr = useMemo(() => toLocalDateInputValue(new Date()), [])
+  const todayStr = useMemo(() => toLocalDateKey(new Date()), [])
 
   const [services, setServices] = useState([])
   const [selectedServiceId, setSelectedServiceId] = useState(queryServiceId)
@@ -89,6 +164,7 @@ export const CreateBookingPage = () => {
     handleSubmit,
     setValue,
     getValues,
+    getFieldState,
     setError,
     clearErrors,
     trigger,
@@ -114,6 +190,73 @@ export const CreateBookingPage = () => {
 
   const watchDate = useWatch({ control, name: 'bookingDate' })
   const watchTime = useWatch({ control, name: 'bookingTime' })
+
+  const [savedAddresses, setSavedAddresses] = useState([])
+  const [isLoadingAddresses, setIsLoadingAddresses] = useState(true)
+  const [selectedAddressId, setSelectedAddressId] = useState(null)
+
+  // Tải sổ địa chỉ đã lưu và tự động điền địa chỉ mặc định nếu khách chưa nhập tay
+  useEffect(() => {
+    let isMounted = true
+
+    getCustomerAddresses()
+      .then((list) => {
+        if (!isMounted) return
+        setSavedAddresses(list)
+
+        const hasManualEdit = ADDRESS_FORM_FIELDS.some(
+          (field) => getFieldState(field).isDirty
+        )
+
+        if (list.length > 0 && !hasManualEdit) {
+          const defaultAddr = list.find((item) => item.isDefault) || list[0]
+          setSelectedAddressId(defaultAddr.id)
+          setValue('recipientName', defaultAddr.recipientName || '')
+          setValue('recipientPhone', defaultAddr.recipientPhone || '')
+          setValue('city', defaultAddr.city || '')
+          setValue('ward', defaultAddr.ward || '')
+          setValue('addressLine', defaultAddr.addressLine || '')
+          setValue('addressInstructions', defaultAddr.instructions || '')
+          clearErrors(ADDRESS_FORM_FIELDS)
+        }
+      })
+      .catch(() => {
+        // Nếu không tải được sổ địa chỉ, vẫn cho phép nhập địa chỉ thủ công
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingAddresses(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [setValue, clearErrors, getFieldState])
+
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr.id)
+    setValue('recipientName', addr.recipientName || '')
+    setValue('recipientPhone', addr.recipientPhone || '')
+    setValue('city', addr.city || '')
+    setValue('ward', addr.ward || '')
+    setValue('addressLine', addr.addressLine || '')
+    setValue('addressInstructions', addr.instructions || '')
+    clearErrors(ADDRESS_FORM_FIELDS)
+  }
+
+  const handleSwitchToManualAddress = () => {
+    setSelectedAddressId(null)
+    setValue('recipientName', account?.displayName || '')
+    setValue('recipientPhone', account?.phone || '')
+    setValue('city', '')
+    setValue('ward', '')
+    setValue('addressLine', '')
+    setValue('addressInstructions', '')
+    clearErrors(ADDRESS_FORM_FIELDS)
+  }
+
+  const handleAddressFieldManualChange = () => {
+    setSelectedAddressId((prev) => (prev !== null ? null : prev))
+  }
 
   // Tải danh sách dịch vụ thật từ Backend (UC05 + UC06 nếu có serviceId trên URL)
   useEffect(() => {
@@ -173,6 +316,7 @@ export const CreateBookingPage = () => {
   }, [services, selectedServiceId])
 
   const activeServiceId = selectedService?.id ?? null
+  const selectedServiceDuration = selectedService?.durationMinutes || 60
 
   // Đồng bộ serviceId và providerId vào form khi chọn dịch vụ
   useEffect(() => {
@@ -181,19 +325,44 @@ export const CreateBookingPage = () => {
     setValue('providerId', selectedService.providerId)
   }, [selectedService, setValue])
 
-  // Tải lịch rảnh thật của NCC cho dịch vụ đang chọn (UC38)
+  // Tải lịch rảnh thật của NCC cho dịch vụ đang chọn (UC38) và tự chọn ngày rảnh gần nhất
   useEffect(() => {
     if (!activeServiceId) return
     let isMounted = true
 
     getCustomerServiceAvailableSlots(activeServiceId)
       .then((data) => {
-        if (isMounted) {
-          setSlotsState({
-            serviceId: activeServiceId,
-            data: data || null,
-            error: '',
-          })
+        if (!isMounted) return
+        setSlotsState({
+          serviceId: activeServiceId,
+          data: data || null,
+          error: '',
+        })
+
+        if (!queryDate) {
+          const grouped = groupAvailableSlotsByDate(data?.availableSlots || [])
+          const allDateKeys = Object.keys(grouped).sort()
+          const duration =
+            data?.durationMinutes || selectedServiceDuration || 60
+          const bookableDateKeys = allDateKeys.filter(
+            (key) =>
+              computeStartTimesForRanges(grouped[key], duration, nowTimestamp)
+                .length > 0
+          )
+          const candidateKeys =
+            bookableDateKeys.length > 0 ? bookableDateKeys : allDateKeys
+          const currentFormDate = getValues('bookingDate')
+
+          if (
+            candidateKeys.length > 0 &&
+            !candidateKeys.includes(currentFormDate)
+          ) {
+            setValue('bookingDate', candidateKeys[0], {
+              shouldValidate: false,
+            })
+            setValue('bookingTime', '', { shouldValidate: false })
+            clearErrors(['bookingDate', 'bookingTime'])
+          }
         }
       })
       .catch((error) => {
@@ -211,7 +380,15 @@ export const CreateBookingPage = () => {
     return () => {
       isMounted = false
     }
-  }, [activeServiceId])
+  }, [
+    activeServiceId,
+    queryDate,
+    selectedServiceDuration,
+    nowTimestamp,
+    getValues,
+    setValue,
+    clearErrors,
+  ])
 
   const isLoadingSlots =
     Boolean(activeServiceId) && slotsState.serviceId !== activeServiceId
@@ -221,53 +398,86 @@ export const CreateBookingPage = () => {
     slotsState.serviceId === activeServiceId ? slotsState.error : ''
 
   // Nhóm các khoảng lịch rảnh theo ngày (YYYY-MM-DD theo giờ địa phương)
-  const slotsByDate = useMemo(() => {
-    const list = slotsData?.availableSlots || []
-    const grouped = {}
-    list.forEach((slot) => {
-      const start = new Date(slot.startsAt)
-      if (Number.isNaN(start.getTime())) return
-      const y = start.getFullYear()
-      const m = String(start.getMonth() + 1).padStart(2, '0')
-      const d = String(start.getDate()).padStart(2, '0')
-      const key = `${y}-${m}-${d}`
-      if (!grouped[key]) grouped[key] = []
-      grouped[key].push(slot)
-    })
-    return grouped
-  }, [slotsData])
-
-  const availableDateKeys = useMemo(
-    () => Object.keys(slotsByDate).sort(),
-    [slotsByDate]
+  const slotsByDate = useMemo(
+    () => groupAvailableSlotsByDate(slotsData?.availableSlots || []),
+    [slotsData]
   )
+
+  const effectiveDuration =
+    slotsData?.durationMinutes || selectedServiceDuration || 60
+
+  const availableDateKeys = useMemo(() => {
+    return Object.keys(slotsByDate)
+      .sort()
+      .filter(
+        (key) =>
+          computeStartTimesForRanges(
+            slotsByDate[key],
+            effectiveDuration,
+            nowTimestamp
+          ).length > 0
+      )
+  }, [slotsByDate, effectiveDuration, nowTimestamp])
 
   // Sinh các mốc giờ bắt đầu hợp lệ cho ngày đang chọn từ khoảng rảnh thật của NCC
   const availableTimesForSelectedDate = useMemo(() => {
     if (!watchDate || !slotsByDate[watchDate] || !selectedService) return []
-    const duration =
-      slotsData?.durationMinutes || selectedService.durationMinutes || 60
-    const minAllowedTime = nowTimestamp + 60 * 60 * 1000
-    const times = new Set()
+    return computeStartTimesForRanges(
+      slotsByDate[watchDate],
+      effectiveDuration,
+      nowTimestamp
+    )
+  }, [watchDate, slotsByDate, selectedService, effectiveDuration, nowTimestamp])
 
-    slotsByDate[watchDate].forEach((range) => {
-      const rangeStart = new Date(range.startsAt).getTime()
-      const rangeEnd = new Date(range.endsAt).getTime()
-      const maxStart = rangeEnd - duration * 60 * 1000
-      if (maxStart >= rangeStart) {
-        for (let t = rangeStart; t <= maxStart; t += 30 * 60 * 1000) {
-          if (t >= minAllowedTime) {
-            const dateObj = new Date(t)
-            const hh = String(dateObj.getHours()).padStart(2, '0')
-            const mm = String(dateObj.getMinutes()).padStart(2, '0')
-            times.add(`${hh}:${mm}`)
-          }
-        }
-      }
+  // Chuỗi tóm tắt khoảng giờ rảnh gốc của NCC trong ngày đang chọn
+  const selectedDateRangesText = useMemo(() => {
+    if (!watchDate || !slotsByDate[watchDate]?.length) return ''
+    return [...slotsByDate[watchDate]]
+      .sort(
+        (a, b) =>
+          new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+      )
+      .map((range) => {
+        const startStr = formatTime24h(range.startsAt)
+        const endStr = formatTime24h(range.endsAt)
+        return startStr && endStr ? `${startStr} – ${endStr}` : ''
+      })
+      .filter(Boolean)
+      .join(', ')
+  }, [watchDate, slotsByDate])
+
+  const timeSelectOptions = slotsError
+    ? FALLBACK_TIME_SLOTS_24H
+    : availableTimesForSelectedDate
+  const isTimeSelectDisabled =
+    isLoadingSlots || (!slotsError && timeSelectOptions.length === 0)
+
+  const handleBookingDateChange = (nextDate) => {
+    const prevDate = getValues('bookingDate')
+    clearErrors('bookingDate')
+    setValue('bookingDate', nextDate, {
+      shouldValidate: true,
+      shouldTouch: true,
     })
+    if (nextDate !== prevDate) {
+      if (slotsError) {
+        if (getValues('bookingTime')) {
+          trigger('bookingTime')
+        }
+      } else {
+        setValue('bookingTime', '', { shouldValidate: false })
+        clearErrors('bookingTime')
+      }
+    }
+  }
 
-    return Array.from(times).sort()
-  }, [watchDate, slotsByDate, selectedService, slotsData, nowTimestamp])
+  const handleBookingTimeChange = (nextTime) => {
+    clearErrors('bookingTime')
+    setValue('bookingTime', nextTime, {
+      shouldValidate: true,
+      shouldTouch: true,
+    })
+  }
 
   useEffect(() => {
     if (queryDate) setValue('bookingDate', queryDate)
@@ -279,17 +489,15 @@ export const CreateBookingPage = () => {
     try {
       const start = new Date(`${watchDate}T${watchTime}:00`)
       if (Number.isNaN(start.getTime())) return null
-      const duration =
-        slotsData?.durationMinutes || selectedService.durationMinutes || 60
-      const end = new Date(start.getTime() + duration * 60 * 1000)
+      const end = new Date(start.getTime() + effectiveDuration * 60 * 1000)
       return {
-        startStr: `${formatTimeVi(start)} ngày ${formatDateVi(start)}`,
-        endStr: formatTimeVi(end),
+        startStr: `${formatTime24h(start)} ngày ${formatDateVi(toLocalDateKey(start))}`,
+        endStr: formatTime24h(end),
       }
     } catch {
       return null
     }
-  }, [watchDate, watchTime, selectedService, slotsData])
+  }, [watchDate, watchTime, selectedService, effectiveDuration])
 
   const pricing = useMemo(() => {
     const total = Number(
@@ -309,6 +517,9 @@ export const CreateBookingPage = () => {
       providerId: Number(values.providerId),
       serviceId: Number(values.serviceId),
       startsAt: startsAtIso,
+      ...(selectedAddressId != null
+        ? { addressId: Number(selectedAddressId) }
+        : {}),
       recipientName: values.recipientName.trim(),
       recipientPhone: values.recipientPhone.trim(),
       addressLine: values.addressLine.trim(),
@@ -387,13 +598,15 @@ export const CreateBookingPage = () => {
         <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md">
           <EmptyState
             title="Chưa có dịch vụ nào khả dụng để đặt lịch"
-            description="Hiện chưa có gói dịch vụ công khai trên hệ thống. Vui lòng quay lại sau."
             action={
-              <Link to="/services">
-                <Button variant="primary" size="sm">
-                  Khám phá dịch vụ
-                </Button>
-              </Link>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/services')}
+              >
+                Khám phá dịch vụ
+              </Button>
             }
           />
         </div>
@@ -483,13 +696,14 @@ export const CreateBookingPage = () => {
 
                 {isLoadingSlots ? (
                   <div className="flex items-center gap-2 text-xs text-neutral-500 py-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+                    <Loader2
+                      className="w-4 h-4 animate-spin text-primary-500"
+                      aria-hidden="true"
+                    />
                     <span>Đang kiểm tra lịch rảnh của nhà cung cấp...</span>
                   </div>
                 ) : slotsError ? (
-                  <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                    {slotsError}
-                  </div>
+                  <p className="text-xs text-amber-700">{slotsError}</p>
                 ) : availableDateKeys.length > 0 ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
@@ -503,15 +717,9 @@ export const CreateBookingPage = () => {
                             <button
                               key={dateKey}
                               type="button"
-                              onClick={() => {
-                                clearErrors('bookingDate')
-                                clearErrors('bookingTime')
-                                setValue('bookingDate', dateKey, {
-                                  shouldValidate: true,
-                                })
-                                setValue('bookingTime', '')
-                              }}
-                              className={`h-9 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                              onClick={() => handleBookingDateChange(dateKey)}
+                              aria-pressed={isSelected}
+                              className={`h-9 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                                 isSelected
                                   ? 'bg-primary-500 border-primary-500 text-white font-semibold'
                                   : 'bg-white border-neutral-200 text-ink hover:border-primary-300 hover:bg-neutral-50'
@@ -524,7 +732,17 @@ export const CreateBookingPage = () => {
                       </div>
                     </div>
 
-                    {availableTimesForSelectedDate.length > 0 && (
+                    {selectedDateRangesText && (
+                      <p className="text-xs text-neutral-600 tabular-nums">
+                        Lịch rảnh ngày{' '}
+                        <strong className="font-semibold text-ink">
+                          {formatDateVi(watchDate)}
+                        </strong>
+                        : {selectedDateRangesText}
+                      </p>
+                    )}
+
+                    {availableTimesForSelectedDate.length > 0 ? (
                       <div className="space-y-1.5">
                         <span className="block text-xs font-medium text-neutral-600">
                           Khung giờ rảnh khả dụng
@@ -536,13 +754,9 @@ export const CreateBookingPage = () => {
                               <button
                                 key={slot}
                                 type="button"
-                                onClick={() => {
-                                  setValue('bookingTime', slot, {
-                                    shouldValidate: true,
-                                    shouldTouch: true,
-                                  })
-                                }}
-                                className={`h-9 px-3 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
+                                onClick={() => handleBookingTimeChange(slot)}
+                                aria-pressed={isSelected}
+                                className={`h-9 px-3 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                                   isSelected
                                     ? 'bg-primary-500 border-primary-500 text-white font-semibold shadow-xs'
                                     : 'bg-white border-neutral-200 text-ink hover:border-primary-300 hover:bg-neutral-50'
@@ -554,34 +768,39 @@ export const CreateBookingPage = () => {
                           })}
                         </div>
                       </div>
+                    ) : (
+                      watchDate && (
+                        <p className="text-xs text-neutral-500">
+                          Không có khung giờ rảnh khả dụng trong ngày{' '}
+                          <span className="font-medium text-neutral-700 tabular-nums">
+                            {formatDateVi(watchDate)}
+                          </span>
+                          . Vui lòng chọn ngày có lịch rảnh khác.
+                        </p>
+                      )
                     )}
                   </div>
                 ) : (
-                  <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 text-xs text-neutral-600">
+                  <p className="text-xs text-neutral-500">
                     Nhà cung cấp hiện chưa mở khung giờ rảnh phù hợp trong thời gian tới.
-                  </div>
+                  </p>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-neutral-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-neutral-100">
                   <FormField
                     label="Ngày thực hiện"
                     htmlFor="bookingDate"
                     required
                     error={errors.bookingDate?.message}
                   >
-                    <Input
-                      {...register('bookingDate', {
-                        onChange: () => {
-                          if (getValues('bookingTime')) {
-                            trigger('bookingTime')
-                          }
-                        },
-                      })}
+                    <DateInputVi
                       id="bookingDate"
-                      type="date"
+                      value={watchDate || ''}
                       min={todayStr}
+                      highlightedDates={availableDateKeys}
                       hasError={Boolean(errors.bookingDate)}
-                      leftIcon={<Calendar className="w-4 h-4" />}
+                      onChange={handleBookingDateChange}
+                      onBlur={() => trigger('bookingDate')}
                     />
                   </FormField>
 
@@ -591,16 +810,14 @@ export const CreateBookingPage = () => {
                     required
                     error={errors.bookingTime?.message}
                   >
-                    <Input
-                      {...register('bookingTime', {
-                        onChange: () => {
-                          trigger('bookingTime')
-                        },
-                      })}
+                    <TimeSelect24h
                       id="bookingTime"
-                      type="time"
+                      value={watchTime || ''}
+                      options={timeSelectOptions}
                       hasError={Boolean(errors.bookingTime)}
-                      leftIcon={<Clock className="w-4 h-4" />}
+                      disabled={isTimeSelectDisabled}
+                      onChange={handleBookingTimeChange}
+                      onBlur={() => trigger('bookingTime')}
                     />
                   </FormField>
                 </div>
@@ -608,9 +825,99 @@ export const CreateBookingPage = () => {
 
               {/* Bước 3: Địa chỉ & Người nhận */}
               <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-                <h2 className="font-display font-bold text-lg text-ink border-b border-neutral-100 pb-3">
-                  Địa chỉ & Thông tin liên hệ
-                </h2>
+                <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+                  <h2 className="font-display font-bold text-lg text-ink">
+                    Địa chỉ & Thông tin liên hệ
+                  </h2>
+                  {!isLoadingAddresses && savedAddresses.length === 0 && (
+                    <Link
+                      to="/customer/addresses"
+                      className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
+                    >
+                      Lưu địa chỉ trong sổ địa chỉ
+                    </Link>
+                  )}
+                </div>
+
+                {savedAddresses.length > 0 && (
+                  <div className="space-y-2.5 pb-4 border-b border-neutral-100">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-neutral-600">
+                        Chọn từ sổ địa chỉ
+                      </span>
+                      <Link
+                        to="/customer/addresses"
+                        className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
+                      >
+                        Quản lý sổ địa chỉ
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {savedAddresses.map((addr) => {
+                        const isSelected =
+                          Number(selectedAddressId) === Number(addr.id)
+                        const fullAddress = [
+                          addr.addressLine,
+                          addr.ward,
+                          addr.city,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')
+
+                        return (
+                          <button
+                            key={addr.id}
+                            type="button"
+                            onClick={() => handleSelectSavedAddress(addr)}
+                            aria-pressed={isSelected}
+                            className={`p-3 text-left rounded-md border transition-colors cursor-pointer space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                              isSelected
+                                ? 'border-primary-500 bg-primary-50/40 ring-1 ring-primary-500'
+                                : 'border-neutral-200 bg-white hover:border-neutral-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <span className="text-xs font-semibold text-ink truncate">
+                                {addr.label}
+                              </span>
+                              {addr.isDefault && (
+                                <StatusText
+                                  icon={Star}
+                                  label="Mặc định"
+                                  tone="primary"
+                                />
+                              )}
+                            </div>
+                            <p className="text-xs text-neutral-700 truncate">
+                              {addr.recipientName} ·{' '}
+                              <span className="tabular-nums">
+                                {addr.recipientPhone}
+                              </span>
+                            </p>
+                            <p className="text-xs text-neutral-500 truncate">
+                              {fullAddress}
+                            </p>
+                          </button>
+                        )
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={handleSwitchToManualAddress}
+                        aria-pressed={selectedAddressId === null}
+                        className={`p-3 text-left rounded-md border border-dashed transition-colors cursor-pointer flex items-center gap-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                          selectedAddressId === null
+                            ? 'border-primary-500 bg-primary-50/40 text-primary-700 ring-1 ring-primary-500'
+                            : 'border-neutral-300 bg-white text-neutral-600 hover:border-neutral-400 hover:text-ink'
+                        }`}
+                      >
+                        <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Nhập địa chỉ khác</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
@@ -620,9 +927,13 @@ export const CreateBookingPage = () => {
                     error={errors.recipientName?.message}
                   >
                     <Input
-                      {...register('recipientName')}
+                      {...register('recipientName', {
+                        onChange: handleAddressFieldManualChange,
+                      })}
+                      id="recipientName"
+                      autoComplete="name"
                       placeholder="Nguyễn Văn An"
-                      leftIcon={<User className="w-4 h-4" />}
+                      leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
                     />
                   </FormField>
 
@@ -633,10 +944,13 @@ export const CreateBookingPage = () => {
                     error={errors.recipientPhone?.message}
                   >
                     <Input
-                      {...register('recipientPhone')}
+                      {...register('recipientPhone', {
+                        onChange: handleAddressFieldManualChange,
+                      })}
+                      id="recipientPhone"
                       type="tel"
                       autoComplete="tel"
-                      leftIcon={<Phone className="w-4 h-4" />}
+                      leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
                     />
                   </FormField>
                 </div>
@@ -649,9 +963,12 @@ export const CreateBookingPage = () => {
                     error={errors.city?.message}
                   >
                     <Input
-                      {...register('city')}
+                      {...register('city', {
+                        onChange: handleAddressFieldManualChange,
+                      })}
+                      id="city"
                       placeholder="Hà Nội"
-                      leftIcon={<MapPin className="w-4 h-4" />}
+                      leftIcon={<MapPin className="w-4 h-4" aria-hidden="true" />}
                     />
                   </FormField>
 
@@ -660,7 +977,13 @@ export const CreateBookingPage = () => {
                     htmlFor="ward"
                     error={errors.ward?.message}
                   >
-                    <Input {...register('ward')} placeholder="Dịch Vọng" />
+                    <Input
+                      {...register('ward', {
+                        onChange: handleAddressFieldManualChange,
+                      })}
+                      id="ward"
+                      placeholder="Dịch Vọng"
+                    />
                   </FormField>
                 </div>
 
@@ -671,7 +994,10 @@ export const CreateBookingPage = () => {
                   error={errors.addressLine?.message}
                 >
                   <Input
-                    {...register('addressLine')}
+                    {...register('addressLine', {
+                      onChange: handleAddressFieldManualChange,
+                    })}
+                    id="addressLine"
                     placeholder="Số nhà, ngõ, tên đường"
                   />
                 </FormField>
@@ -682,7 +1008,10 @@ export const CreateBookingPage = () => {
                   error={errors.addressInstructions?.message}
                 >
                   <Input
-                    {...register('addressInstructions')}
+                    {...register('addressInstructions', {
+                      onChange: handleAddressFieldManualChange,
+                    })}
+                    id="addressInstructions"
                     placeholder="Ví dụ: Gửi xe tầng hầm B1, bấm chuông phòng 1204"
                   />
                 </FormField>
@@ -725,21 +1054,28 @@ export const CreateBookingPage = () => {
                         'Nhà cung cấp'}
                     </strong>
                   </p>
-                  <p className="text-xs text-neutral-400">
-                    Thời lượng dự kiến: {slotsData?.durationMinutes || selectedService.durationMinutes} phút
+                  <p className="text-xs text-neutral-400 tabular-nums">
+                    Thời lượng dự kiến: {effectiveDuration} phút
                   </p>
                 </div>
 
                 {appointmentRange && (
-                  <div className="p-3 bg-neutral-50 rounded-md border border-neutral-200 text-xs space-y-1">
+                  <div className="border-t border-neutral-100 pt-4 text-xs space-y-1.5">
                     <div className="flex items-center gap-1.5 text-neutral-700">
-                      <Clock className="w-3.5 h-3.5 text-primary-500" />
+                      <Clock
+                        className="w-3.5 h-3.5 text-primary-500 shrink-0"
+                        aria-hidden="true"
+                      />
                       <span className="text-neutral-500">Bắt đầu:</span>
-                      <strong className="text-ink">{appointmentRange.startStr}</strong>
+                      <strong className="text-ink tabular-nums">
+                        {appointmentRange.startStr}
+                      </strong>
                     </div>
                     <div className="flex items-center gap-1.5 text-neutral-700 pl-5">
                       <span className="text-neutral-500">Dự kiến xong:</span>
-                      <strong className="text-ink">{appointmentRange.endStr}</strong>
+                      <strong className="text-ink tabular-nums">
+                        {appointmentRange.endStr}
+                      </strong>
                     </div>
                   </div>
                 )}

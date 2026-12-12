@@ -23,6 +23,8 @@ import {
 } from '../../features/auth/api'
 import { useAuthStore } from '../../features/auth/authStore'
 import { clearCsrfToken } from '../../lib/http'
+import { broadcastAuthLogin } from '../../lib/authBroadcast'
+import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
@@ -35,7 +37,7 @@ const resolvePostLoginRedirect = (fromState) => {
   if (fromState?.pathname?.startsWith('/provider')) {
     return `${fromState.pathname}${fromState.search || ''}`
   }
-  return '/provider'
+  return ROLE_DEFAULT_ROUTES[ROLES.PROVIDER]
 }
 
 const ProviderCredentialForm = ({
@@ -91,6 +93,10 @@ const ProviderCredentialForm = ({
           accessToken: data.accessToken,
         })
         clearCsrfToken()
+        broadcastAuthLogin({
+          accountId: data.account?.id,
+          accountType: data.account?.accountType,
+        })
         toast.success('Đăng nhập Đối tác thành công!')
         navigate(resolvePostLoginRedirect(location.state?.from), {
           replace: true,
@@ -296,6 +302,10 @@ const FirstPasswordChangeForm = ({
         accessToken: data.accessToken,
       })
       clearCsrfToken()
+      broadcastAuthLogin({
+        accountId: data.account?.id,
+        accountType: data.account?.accountType,
+      })
       onSuccessComplete()
       toast.success('Đổi mật khẩu thành công!')
       navigate(resolvePostLoginRedirect(location.state?.from), {
@@ -502,7 +512,7 @@ export const ProviderLoginPage = () => {
   if (
     isInitialized &&
     isAuthenticated &&
-    account?.accountType === 'PROVIDER' &&
+    account?.accountType === ROLES.PROVIDER &&
     !firstChangeSession
   ) {
     return (
@@ -517,7 +527,15 @@ export const ProviderLoginPage = () => {
     <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       {/* Brand Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo size="lg" className="mb-4" />
+        <BrandLogo
+          size="lg"
+          to={
+            isAuthenticated && account?.accountType === ROLES.PROVIDER
+              ? ROLE_DEFAULT_ROUTES[ROLES.PROVIDER]
+              : '/'
+          }
+          className="mb-4"
+        />
 
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
           {firstChangeSession ? 'Đổi mật khẩu lần đầu' : 'Đăng nhập Đối tác'}

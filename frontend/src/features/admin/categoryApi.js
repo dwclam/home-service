@@ -1,16 +1,4 @@
-import { http } from '../../lib/http'
-
-const unwrapResponse = (responseData) => {
-  if (
-    responseData &&
-    typeof responseData === 'object' &&
-    'data' in responseData &&
-    'success' in responseData
-  ) {
-    return responseData.data
-  }
-  return responseData
-}
+import { http, unwrapResponse } from '../../lib/http'
 
 /**
  * Lấy toàn bộ danh mục dịch vụ trong trang quản trị Admin (UC30).

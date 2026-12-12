@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useParams, useLocation, Link } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { useParams, useLocation, Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   Calendar,
@@ -18,9 +18,18 @@ import {
   Building,
   History,
   LifeBuoy,
+  MessageCircle,
 } from 'lucide-react'
 
 import { getBookingDetail, cancelBooking } from '../../features/booking/api'
+import {
+  clearDepositRequestKey,
+  createDepositPayment,
+  getOrCreateDepositRequestKey,
+  resetDepositRequestKey,
+} from '../../features/payment/customerPaymentApi'
+import { openCustomerConversation } from '../../features/chat/customerChatApi'
+import { BookingReviewSection } from '../../features/review/components/BookingReviewSection'
 import {
   BOOKING_STATUS_CONFIG,
   ACTOR_TYPE_LABELS,
@@ -107,20 +116,30 @@ const calculateRemainingSeconds = (targetIso, status) => {
 export const BookingDetailPage = () => {
   const { bookingId } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
 
   const [booking, setBooking] = useState(location.state?.booking || null)
   const [isLoading, setIsLoading] = useState(!location.state?.booking)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [isCancelling, setIsCancelling] = useState(false)
+  const [isOpeningChat, setIsOpeningChat] = useState(false)
+  const [isCreatingPayment, setIsCreatingPayment] = useState(false)
+  const [depositNowMs, setDepositNowMs] = useState(() => Date.now())
+
+  const depositExpiredRefreshedRef = useRef(false)
 
   // Tải thông tin đơn hàng
   useEffect(() => {
+    depositExpiredRefreshedRef.current = false
     let isMounted = true
     const fetchBooking = async () => {
       try {
         const data = await getBookingDetail(bookingId)
-        if (isMounted) setBooking(data)
+        if (isMounted) {
+          setDepositNowMs(Date.now())
+          setBooking(data)
+        }
       } catch (error) {
         console.warn('Lỗi lấy thông tin đơn:', error)
         if (isMounted) {
@@ -136,6 +155,26 @@ export const BookingDetailPage = () => {
       isMounted = false
     }
   }, [bookingId])
+
+  // Cuộn mượt đến mục đánh giá khi điều hướng với #review
+  useEffect(() => {
+    if (!isLoading && booking?.status === 'COMPLETED' && location.hash === '#review') {
+      const reviewEl = document.getElementById('review')
+      if (reviewEl) {
+        reviewEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }, [isLoading, booking?.status, location.hash])
+
+  // Cuộn mượt đến khối thanh toán cọc khi điều hướng với #deposit
+  useEffect(() => {
+    if (!isLoading && booking?.status === 'PENDING_DEPOSIT' && location.hash === '#deposit') {
+      const depositEl = document.getElementById('deposit')
+      if (depositEl) {
+        depositEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }, [isLoading, booking?.status, location.hash])
 
   // Đóng Modal hủy đơn bằng phím Escape khi không đang gửi yêu cầu
   useEffect(() => {
@@ -164,11 +203,18 @@ export const BookingDetailPage = () => {
       return
     }
 
+    const updateRemaining = () => {
+      const expires = new Date(booking.requestExpiresAt).getTime()
+      return Math.max(0, Math.floor((expires - Date.now()) / 1000))
+    }
+
+    const initFrame = requestAnimationFrame(() => {
+      setRemainingSeconds(updateRemaining())
+    })
+
     const timer = setInterval(() => {
       setRemainingSeconds(() => {
-        const expires = new Date(booking.requestExpiresAt).getTime()
-        const now = Date.now()
-        const diff = Math.max(0, Math.floor((expires - now) / 1000))
+        const diff = updateRemaining()
         if (diff <= 0) {
           clearInterval(timer)
           return 0
@@ -177,7 +223,10 @@ export const BookingDetailPage = () => {
       })
     }, 1000)
 
-    return () => clearInterval(timer)
+    return () => {
+      cancelAnimationFrame(initFrame)
+      clearInterval(timer)
+    }
   }, [booking?.requestExpiresAt, booking?.status])
 
   const countdownFormatted = useMemo(() => {
@@ -186,7 +235,140 @@ export const BookingDetailPage = () => {
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
   }, [remainingSeconds])
 
-  // Xử lý xác nhận hủy đơn
+  // Đếm ngược thời hạn đặt cọc 30% (depositDueAt)
+  const depositDueMs =
+    booking?.depositDueAt && booking?.status === 'PENDING_DEPOSIT'
+      ? new Date(booking.depositDueAt).getTime()
+      : Number.NaN
+  const depositRemainingSeconds = Number.isNaN(depositDueMs)
+    ? 0
+    : Math.max(0, Math.floor((depositDueMs - depositNowMs) / 1000))
+
+  const isDepositExpired =
+    booking?.status === 'PENDING_DEPOSIT' &&
+    Boolean(booking?.depositDueAt) &&
+    depositRemainingSeconds <= 0
+
+  useEffect(() => {
+    if (!booking?.depositDueAt || booking.status !== 'PENDING_DEPOSIT') {
+      return
+    }
+    const dueMs = new Date(booking.depositDueAt).getTime()
+    if (Number.isNaN(dueMs)) return
+
+    const timer = setInterval(() => {
+      const current = Date.now()
+      setDepositNowMs(current)
+      if (dueMs - current <= 0) {
+        clearInterval(timer)
+      }
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [booking?.depositDueAt, booking?.status])
+
+  // Tự gọi lại chi tiết đơn 1 lần khi đồng hồ đặt cọc về 00:00 để cập nhật trạng thái thực tế
+  useEffect(() => {
+    if (!isDepositExpired || !booking?.id || depositExpiredRefreshedRef.current) {
+      return
+    }
+    depositExpiredRefreshedRef.current = true
+    let isMounted = true
+    getBookingDetail(booking.id)
+      .then((fresh) => {
+        if (isMounted && fresh) {
+          setBooking(fresh)
+        }
+      })
+      .catch(() => {
+        // Bỏ qua lỗi phụ khi tải lại sau khi hết hạn cọc
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [isDepositExpired, booking?.id])
+
+  const depositCountdownFormatted = useMemo(() => {
+    const minutes = Math.floor(depositRemainingSeconds / 60)
+    const seconds = depositRemainingSeconds % 60
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }, [depositRemainingSeconds])
+
+  // Khởi tạo lượt thanh toán cọc 30% qua VNPay
+  const handlePayDeposit = async () => {
+    if (!booking || isCreatingPayment || isDepositExpired) return
+    setIsCreatingPayment(true)
+    try {
+      const clientRequestKey = getOrCreateDepositRequestKey(booking.id)
+      const data = await createDepositPayment(booking.id, clientRequestKey)
+
+      if (data?.paymentUrl) {
+        window.location.assign(data.paymentUrl)
+        return
+      }
+
+      resetDepositRequestKey(booking.id)
+      if (data?.id) {
+        navigate(`/payments/result?paymentId=${data.id}`)
+        return
+      }
+
+      toast.error('Không thể khởi tạo thanh toán lúc này.')
+    } catch (error) {
+      const status = error?.response?.status
+      const errorData = error?.response?.data
+      const code = errorData?.code
+      const message = errorData?.message
+
+      if (
+        status === 409 &&
+        code === 'PAYMENT_IN_PROGRESS' &&
+        errorData?.existingPaymentId
+      ) {
+        toast('Đơn đang có giao dịch chờ xác minh.')
+        navigate(`/payments/result?paymentId=${errorData.existingPaymentId}`)
+        return
+      }
+
+      if (
+        status === 409 &&
+        (code === 'BOOKING_EXPIRED' || code === 'BOOKING_NOT_PAYABLE')
+      ) {
+        clearDepositRequestKey(booking.id)
+        toast.error(
+          message || 'Đơn đặt lịch không còn trong trạng thái chờ thanh toán cọc.'
+        )
+        try {
+          const fresh = await getBookingDetail(booking.id)
+          setBooking(fresh)
+        } catch {
+          // Bỏ qua lỗi phụ khi tải lại
+        }
+        return
+      }
+
+      if (status === 409 && code === 'IDEMPOTENCY_KEY_CONFLICT') {
+        resetDepositRequestKey(booking.id)
+        toast.error(
+          message || 'Khóa yêu cầu thanh toán bị trùng. Vui lòng thử lại.'
+        )
+        return
+      }
+
+      if (status === 503 && code === 'PAYMENT_GATEWAY_DISABLED') {
+        toast.error(
+          'Cổng thanh toán VNPay hiện đang tạm bảo trì. Vui lòng thử lại sau.'
+        )
+        return
+      }
+
+      toast.error(message || 'Không thể khởi tạo thanh toán lúc này.')
+    } finally {
+      setIsCreatingPayment(false)
+    }
+  }
+
+  // Xử lý xác nhận hủy đơn (refresh lại BookingViewDetailResponse để cập nhật history & paymentSummary)
   const handleConfirmCancel = async () => {
     if (!booking) return
     setIsCancelling(true)
@@ -195,14 +377,54 @@ export const BookingDetailPage = () => {
         version: booking.version ?? 0,
         reason: cancelReason,
       })
-      setBooking(updated)
+      try {
+        const fullDetail = await getBookingDetail(booking.id)
+        setBooking(fullDetail)
+      } catch {
+        setBooking(updated)
+      }
       setCancelModalOpen(false)
       toast.success('Hủy đơn đặt lịch thành công!')
     } catch (error) {
       const errorData = error.response?.data
       toast.error(errorData?.message || 'Không thể hủy đơn đặt lịch lúc này.')
+      if (error.response?.status === 409) {
+        try {
+          const fresh = await getBookingDetail(booking.id)
+          setBooking(fresh)
+        } catch {
+          // Bỏ qua lỗi phụ khi tải lại
+        }
+      }
     } finally {
       setIsCancelling(false)
+    }
+  }
+
+  // Mở phòng chat trực tiếp với nhà cung cấp gắn ngữ cảnh đơn hàng (UC13)
+  const handleOpenProviderChat = async () => {
+    if (!booking?.providerId) return
+    setIsOpeningChat(true)
+    try {
+      const conversation = await openCustomerConversation({
+        providerId: booking.providerId,
+        bookingId: booking.id,
+      })
+      navigate(`/customer/messages/${conversation.id}`, {
+        state: {
+          bookingContext: {
+            bookingId: booking.id,
+            bookingCode: booking.bookingCode || '',
+          },
+        },
+      })
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể mở cuộc trò chuyện với nhà cung cấp lúc này.'
+      )
+    } finally {
+      setIsOpeningChat(false)
     }
   }
 
@@ -224,14 +446,19 @@ export const BookingDetailPage = () => {
         <p className="text-sm text-neutral-500 max-w-sm">
           Đơn đặt lịch không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại đường dẫn.
         </p>
-        <Link to="/">
-          <Button variant="primary">Quay về trang chủ</Button>
-        </Link>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => navigate('/customer/bookings')}
+        >
+          Quay lại danh sách đơn
+        </Button>
       </div>
     )
   }
 
   const isPending = booking.status === 'PENDING_PROVIDER'
+  const isPendingDeposit = booking.status === 'PENDING_DEPOSIT'
   const canCancel = ['PENDING_PROVIDER', 'PENDING_DEPOSIT', 'CONFIRMED'].includes(booking.status)
   const isCancelled = booking.status === 'CANCELLED'
   const statusBadge = getStatusBadge(booking.status)
@@ -299,17 +526,79 @@ export const BookingDetailPage = () => {
               </div>
             )}
 
-            {isCancelled && (
+            {(isCancelled || booking.status === 'REJECTED' || booking.status === 'EXPIRED') && (
               <div className="border-t border-neutral-100 pt-3 text-xs text-neutral-600 space-y-1">
-                <p className="font-semibold text-ink">Đơn đã được hủy thành công.</p>
-                {booking.cancelReason && (
+                <p className="font-semibold text-ink">
+                  {booking.status === 'REJECTED'
+                    ? 'Đơn đặt lịch đã bị từ chối.'
+                    : booking.status === 'EXPIRED'
+                      ? 'Đơn đặt lịch đã hết hạn.'
+                      : 'Đơn đã được hủy.'}
+                </p>
+                {(booking.terminationReason || booking.cancelReason) && (
                   <p>
-                    Lý do hủy: <span className="text-neutral-700">{booking.cancelReason}</span>
+                    Lý do:{' '}
+                    <span className="text-neutral-700">
+                      {booking.terminationReason || booking.cancelReason}
+                    </span>
                   </p>
                 )}
               </div>
             )}
           </div>
+
+          {/* Khối Thanh toán tiền cọc 30% qua VNPay */}
+          {isPendingDeposit && (
+            <section
+              id="deposit"
+              aria-labelledby="deposit-payment-heading"
+              className="bg-white border border-neutral-200 rounded-md p-6 shadow-xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h2
+                    id="deposit-payment-heading"
+                    className="font-display font-bold text-base text-ink"
+                  >
+                    Thanh toán tiền cọc 30%
+                  </h2>
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <p className="text-2xl font-display font-bold text-primary-600 tabular-nums">
+                      {formatVnd(booking.depositAmountVnd)}
+                    </p>
+                    {booking.depositDueAt && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-sm font-medium tabular-nums ${
+                          isDepositExpired ? 'text-red-600' : 'text-amber-700'
+                        }`}
+                      >
+                        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        {isDepositExpired ? (
+                          <span>Đã hết thời hạn giữ lịch</span>
+                        ) : (
+                          <span>Còn {depositCountdownFormatted} để hoàn tất đặt cọc</span>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="shrink-0">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    isLoading={isCreatingPayment}
+                    disabled={isDepositExpired}
+                    leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
+                    onClick={handlePayDeposit}
+                  >
+                    Thanh toán cọc qua VNPay
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* 2-Column Details Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -330,9 +619,18 @@ export const BookingDetailPage = () => {
                 <div className="flex items-center gap-2 text-neutral-700">
                   <Building className="w-4 h-4 text-neutral-400 shrink-0" />
                   <span className="text-neutral-500">Nhà cung cấp:</span>
-                  <span className="font-semibold text-ink">
-                    {booking.providerName || `Đối tác #${booking.providerId}`}
-                  </span>
+                  {booking.providerId ? (
+                    <Link
+                      to={`/providers/${booking.providerId}`}
+                      className="font-semibold text-primary-600 hover:underline truncate"
+                    >
+                      {booking.providerName || 'Xem hồ sơ nhà cung cấp'}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold text-ink">
+                      {booking.providerName || '—'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 text-neutral-700">
@@ -452,15 +750,23 @@ export const BookingDetailPage = () => {
                       {booking.paymentSummary.balancePaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
                     </span>
                   </div>
-                  {booking.paymentSummary.refundDueVnd != null &&
+                  {booking.paymentSummary.refundDueVnd === null ? (
+                    <div className="flex items-center justify-between text-neutral-600">
+                      <span>Khoản cần hoàn:</span>
+                      <span className="font-medium text-amber-700">
+                        Đang xác minh giao dịch
+                      </span>
+                    </div>
+                  ) : (
                     booking.paymentSummary.refundDueVnd > 0 && (
                       <div className="flex items-center justify-between text-neutral-600">
-                        <span>Khoản hoàn dự kiến:</span>
-                        <span className="font-semibold text-amber-700 tabular-nums">
+                        <span>Khoản cần hoàn:</span>
+                        <span className="font-semibold text-emerald-700 tabular-nums">
                           {formatVnd(booking.paymentSummary.refundDueVnd)}
                         </span>
                       </div>
-                    )}
+                    )
+                  )}
                 </div>
               )}
             </div>
@@ -501,27 +807,45 @@ export const BookingDetailPage = () => {
             </div>
           )}
 
+          {/* Mục Đánh giá dịch vụ cho đơn đã hoàn thành (UC12) */}
+          {booking.status === 'COMPLETED' && (
+            <BookingReviewSection bookingId={booking.id} />
+          )}
+
           {/* Actions Footer */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-              <Link to="/customer/bookings" className="w-full sm:w-auto">
-                <Button variant="secondary" size="md" fullWidth>
-                  Danh sách đơn của tôi
-                </Button>
-              </Link>
-              <Link
-                to={`/customer/complaints?bookingId=${booking.id}`}
-                className="w-full sm:w-auto"
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => navigate('/customer/bookings')}
               >
+                Danh sách đơn của tôi
+              </Button>
+
+              {booking.providerId && (
                 <Button
+                  type="button"
                   variant="secondary"
                   size="md"
-                  fullWidth
-                  leftIcon={<LifeBuoy className="w-4 h-4" />}
+                  isLoading={isOpeningChat}
+                  leftIcon={<MessageCircle className="w-4 h-4" aria-hidden="true" />}
+                  onClick={handleOpenProviderChat}
                 >
-                  Gửi yêu cầu hỗ trợ
+                  Nhắn tin nhà cung cấp
                 </Button>
-              </Link>
+              )}
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => navigate(`/customer/complaints?bookingId=${booking.id}`)}
+              >
+                Gửi yêu cầu hỗ trợ
+              </Button>
             </div>
 
             {/* Action Cancel Order (UC11) */}
@@ -531,7 +855,7 @@ export const BookingDetailPage = () => {
                 variant="danger"
                 size="md"
                 onClick={() => setCancelModalOpen(true)}
-                leftIcon={<AlertTriangle className="w-4 h-4" />}
+                leftIcon={<AlertTriangle className="w-4 h-4" aria-hidden="true" />}
               >
                 Hủy đơn đặt lịch
               </Button>
