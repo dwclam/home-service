@@ -7,6 +7,7 @@ import { HomePage } from '../pages/public/HomePage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { VerifyOtpPage } from '../pages/auth/VerifyOtpPage'
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import { ProviderApplyPage } from '../pages/provider/ProviderApplyPage'
 import { ProviderVerifyOtpPage } from '../pages/provider/ProviderVerifyOtpPage'
 import { ProviderLoginPage } from '../pages/provider/ProviderLoginPage'
@@ -31,6 +32,7 @@ import { CreateBookingPage } from '../pages/booking/CreateBookingPage'
 import { BookingDetailPage } from '../pages/booking/BookingDetailPage'
 import { PaymentResultPage } from '../pages/payment/PaymentResultPage'
 import { CustomerBookingsPage } from '../pages/customer/CustomerBookingsPage'
+import { CustomerPaymentHistoryPage } from '../pages/customer/CustomerPaymentHistoryPage'
 import { CustomerComplaintsPage } from '../pages/customer/CustomerComplaintsPage'
 import { CustomerComplaintDetailPage } from '../pages/customer/CustomerComplaintDetailPage'
 import { CustomerProfilePage } from '../pages/customer/CustomerProfilePage'
@@ -124,6 +126,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'customer/payments',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerPaymentHistoryPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: 'customer/messages',
         element: (
           <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
@@ -178,6 +188,14 @@ export const router = createBrowserRouter([
     element: (
       <PublicRoute>
         <VerifyOtpPage />
+      </PublicRoute>
+    ),
+  },
+  {
+    path: '/forgot-password',
+    element: (
+      <PublicRoute>
+        <ForgotPasswordPage />
       </PublicRoute>
     ),
   },

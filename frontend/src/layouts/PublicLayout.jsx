@@ -8,6 +8,7 @@ import {
   User,
   MapPin,
   ClipboardList,
+  Receipt,
   MessageCircle,
   LifeBuoy,
 } from 'lucide-react'
@@ -87,6 +88,11 @@ function Header() {
           label: 'Đơn đặt của tôi',
           to: '/customer/bookings',
           icon: ClipboardList,
+        },
+        {
+          label: 'Lịch sử thanh toán',
+          to: '/customer/payments',
+          icon: Receipt,
         },
         {
           label: 'Tin nhắn',

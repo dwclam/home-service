@@ -306,6 +306,66 @@ export const PAYMENT_STATUS_CONFIG = {
   },
 }
 
+export const PAYMENT_KIND_LABELS = {
+  DEPOSIT: 'Tiền cọc (30%)',
+  BALANCE: 'Phần còn lại (70%)',
+}
+
+export const PAYMENT_ALLOCATION_CONFIG = {
+  APPLIED: {
+    label: 'Đã áp dụng',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  RETURN_REQUIRED: {
+    label: 'Cần hoàn lại',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  UNRESOLVED: {
+    label: 'Đang đối soát',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+}
+
+export const REFUND_STATUS_CONFIG = {
+  PENDING: {
+    label: 'Đang chờ hoàn',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  UNKNOWN: {
+    label: 'Đang đối soát hoàn',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED: {
+    label: 'Đã hoàn tiền',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  FAILED: {
+    label: 'Hoàn thất bại',
+    textClass: 'text-red-600',
+    iconClass: 'text-red-600',
+    iconName: 'XCircle',
+    spin: false,
+  },
+}
+
 export const ALL_STATUS_CONFIG = {
   ...BOOKING_STATUS_CONFIG,
   ...SERVICE_STATUS_CONFIG,

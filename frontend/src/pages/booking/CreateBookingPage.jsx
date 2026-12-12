@@ -553,7 +553,19 @@ export const CreateBookingPage = () => {
         })
       }
 
-      if (error.response?.status === 400 && errorData?.message) {
+      const normalizedMessage = (errorData?.message || '').toLowerCase()
+      const isOverdueBalanceError =
+        normalizedMessage.includes('quá hạn thanh toán 70%') ||
+        normalizedMessage.includes('thanh toán 70%') ||
+        normalizedMessage.includes('nợ quá hạn') ||
+        normalizedMessage.includes('phần còn lại')
+
+      if (
+        error.response?.status === 400 &&
+        errorData?.message &&
+        !isOverdueBalanceError &&
+        (!fieldErrors || Object.keys(fieldErrors).length === 0)
+      ) {
         setError('bookingTime', { type: 'server', message: errorData.message })
       }
     }

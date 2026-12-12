@@ -14,13 +14,17 @@ import {
 
 import {
   REFUND_REASON_LABELS,
+  clearBalanceRequestKey,
   clearDepositRequestKey,
+  createBalancePayment,
   createDepositPayment,
   getCustomerPaymentDetail,
+  resetBalanceRequestKey,
   resetDepositRequestKey,
   syncCustomerPayment,
 } from '../../features/payment/customerPaymentApi'
 import { BOOKING_STATUS, BOOKING_STATUS_CONFIG } from '../../constants/status'
+import { formatDateTimeVi } from '../../lib/date'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
 
@@ -38,17 +42,8 @@ const SYNCABLE_STATUSES = new Set([
 const formatVnd = (amount) =>
   `${new Intl.NumberFormat('vi-VN').format(Number(amount || 0))} đ`
 
-const formatDateTimeVi24h = (isoStr) => {
-  if (!isoStr) return '—'
-  const date = new Date(isoStr)
-  if (Number.isNaN(date.getTime())) return '—'
-  const dd = String(date.getDate()).padStart(2, '0')
-  const mm = String(date.getMonth() + 1).padStart(2, '0')
-  const yyyy = date.getFullYear()
-  const hh = String(date.getHours()).padStart(2, '0')
-  const min = String(date.getMinutes()).padStart(2, '0')
-  return `${dd}/${mm}/${yyyy} ${hh}:${min}`
-}
+const formatVerifiedAmount = (amount) =>
+  amount != null ? formatVnd(amount) : 'Chưa xác định'
 
 const parsePositivePaymentId = (rawValue) => {
   if (!rawValue || typeof rawValue !== 'string') return null
@@ -122,16 +117,25 @@ export const PaymentResultPage = () => {
     }
   }, [paymentId, reloadTick])
 
-  // Xóa khóa idempotency của đơn sau khi cọc đã được áp dụng thành công
+  // Xóa khóa idempotency tương ứng sau khi khoản thanh toán đã được áp dụng thành công
   useEffect(() => {
     if (
       payment?.status === 'SUCCEEDED' &&
       payment?.allocationStatus === 'APPLIED' &&
       payment?.bookingId
     ) {
-      clearDepositRequestKey(payment.bookingId)
+      if (payment.kind === 'BALANCE') {
+        clearBalanceRequestKey(payment.bookingId)
+      } else {
+        clearDepositRequestKey(payment.bookingId)
+      }
     }
-  }, [payment?.status, payment?.allocationStatus, payment?.bookingId])
+  }, [
+    payment?.status,
+    payment?.allocationStatus,
+    payment?.bookingId,
+    payment?.kind,
+  ])
 
   // Auto-polling an toàn (3s/lần, tối đa 10 lần = 30 giây) khi giao dịch đang chờ xác minh
   useEffect(() => {
@@ -222,17 +226,28 @@ export const PaymentResultPage = () => {
 
   const handleRetryPayment = async () => {
     if (!payment?.bookingId || isRetrying) return
+    const retryIsBalance = payment.kind === 'BALANCE'
+    const resetRequestKey = retryIsBalance
+      ? resetBalanceRequestKey
+      : resetDepositRequestKey
+    const clearRequestKey = retryIsBalance
+      ? clearBalanceRequestKey
+      : clearDepositRequestKey
+    const createPaymentAttempt = retryIsBalance
+      ? createBalancePayment
+      : createDepositPayment
+
     setIsRetrying(true)
     try {
-      const freshKey = resetDepositRequestKey(payment.bookingId)
-      const data = await createDepositPayment(payment.bookingId, freshKey)
+      const freshKey = resetRequestKey(payment.bookingId)
+      const data = await createPaymentAttempt(payment.bookingId, freshKey)
 
       if (data?.paymentUrl) {
         window.location.assign(data.paymentUrl)
         return
       }
 
-      resetDepositRequestKey(payment.bookingId)
+      resetRequestKey(payment.bookingId)
       if (data?.id) {
         if (Number(data.id) === paymentId) {
           triggerReload()
@@ -269,9 +284,12 @@ export const PaymentResultPage = () => {
         status === 409 &&
         (code === 'BOOKING_EXPIRED' || code === 'BOOKING_NOT_PAYABLE')
       ) {
-        clearDepositRequestKey(payment.bookingId)
+        clearRequestKey(payment.bookingId)
         toast.error(
-          message || 'Đơn đặt lịch không còn trong thời hạn thanh toán cọc.'
+          message ||
+            (retryIsBalance
+              ? 'Đơn đặt lịch hiện không thể thanh toán phần còn lại.'
+              : 'Đơn đặt lịch không còn trong thời hạn thanh toán cọc.')
         )
         if (paymentId) {
           triggerReload()
@@ -280,7 +298,7 @@ export const PaymentResultPage = () => {
       }
 
       if (status === 409 && code === 'IDEMPOTENCY_KEY_CONFLICT') {
-        resetDepositRequestKey(payment.bookingId)
+        resetRequestKey(payment.bookingId)
         toast.error(
           message || 'Khóa yêu cầu thanh toán bị trùng. Vui lòng thử lại.'
         )
@@ -387,6 +405,7 @@ export const PaymentResultPage = () => {
   }
 
   const {
+    kind,
     status,
     allocationStatus,
     bookingId,
@@ -403,6 +422,7 @@ export const PaymentResultPage = () => {
     failureReason,
   } = payment
 
+  const isBalance = kind === 'BALANCE'
   const isPendingVerification = status === 'CREATED' || status === 'PENDING'
   const isAppliedSuccess =
     status === 'SUCCEEDED' && allocationStatus === 'APPLIED'
@@ -414,8 +434,9 @@ export const PaymentResultPage = () => {
   const isFailedOrExpired = status === 'FAILED' || status === 'EXPIRED'
 
   const canSync = SYNCABLE_STATUSES.has(status)
-  const canRetryPayment =
-    isFailedOrExpired && bookingStatus === BOOKING_STATUS.PENDING_DEPOSIT
+  const canRetryPayment = isBalance
+    ? isFailedOrExpired && bookingStatus === BOOKING_STATUS.COMPLETED
+    : isFailedOrExpired && bookingStatus === BOOKING_STATUS.PENDING_DEPOSIT
 
   let statusIndicator = {
     tone: 'warning',
@@ -441,9 +462,16 @@ export const PaymentResultPage = () => {
       tone: 'success',
       icon: CheckCircle2,
       spin: false,
-      label: 'Thanh toán cọc thành công',
+      label: isBalance
+        ? 'Thanh toán 70% phần còn lại thành công'
+        : 'Thanh toán cọc 30% thành công',
     }
-    heading = 'Đã ghi nhận tiền đặt cọc'
+    heading = isBalance
+      ? 'Đơn đã thanh toán đủ 100%'
+      : 'Đã ghi nhận tiền đặt cọc'
+    summaryText = isBalance
+      ? 'Khoản thanh toán phần còn lại đã được xác nhận.'
+      : 'Đơn đặt lịch của bạn đã được xác nhận.'
   } else if (isReturnRequired) {
     statusIndicator = {
       tone: 'warning',
@@ -484,7 +512,9 @@ export const PaymentResultPage = () => {
           ? 'Phiên thanh toán đã hết hạn'
           : 'Thanh toán chưa thành công',
     }
-    heading = 'Chưa hoàn tất đặt cọc'
+    heading = isBalance
+      ? 'Chưa hoàn tất thanh toán 70%'
+      : 'Chưa hoàn tất đặt cọc'
     summaryText = failureReason || ''
   }
 
@@ -517,20 +547,27 @@ export const PaymentResultPage = () => {
                 {summaryText}
               </p>
             )}
-            {isFailedOrExpired &&
-              bookingStatus !== BOOKING_STATUS.PENDING_DEPOSIT && (
-                <p className="text-sm text-neutral-500">
-                  Đơn đặt lịch không còn trong thời hạn đặt cọc.
-                </p>
-              )}
+            {isFailedOrExpired && !canRetryPayment && (
+              <p className="text-sm text-neutral-500">
+                {isBalance
+                  ? 'Đơn đặt lịch hiện không thể thanh toán phần còn lại.'
+                  : 'Đơn đặt lịch không còn trong thời hạn đặt cọc.'}
+              </p>
+            )}
           </div>
 
           {/* Danh sách thông tin giao dịch phân tách bằng hairline */}
           <div className="divide-y divide-neutral-100">
+            <InfoRow
+              label="Loại thanh toán"
+              value={isBalance ? 'Phần còn lại (70%)' : 'Tiền cọc (30%)'}
+              valueClassName="text-ink font-medium"
+            />
+
             {isAppliedSuccess && (
               <InfoRow
                 label="Số tiền đã thanh toán"
-                value={formatVnd(receivedAmountVnd ?? expectedAmountVnd)}
+                value={formatVerifiedAmount(receivedAmountVnd)}
                 valueClassName="text-emerald-700 font-bold text-base tabular-nums"
               />
             )}
@@ -538,14 +575,16 @@ export const PaymentResultPage = () => {
             {(isReturnRequired || isUnresolvedSuccess) && (
               <InfoRow
                 label="Số tiền đã ghi nhận"
-                value={formatVnd(receivedAmountVnd ?? expectedAmountVnd)}
+                value={formatVerifiedAmount(receivedAmountVnd)}
                 valueClassName="text-ink font-semibold tabular-nums"
               />
             )}
 
             {(isPendingVerification || isUnknown || isFailedOrExpired) && (
               <InfoRow
-                label="Số tiền cọc yêu cầu"
+                label={
+                  isBalance ? 'Số tiền còn lại yêu cầu' : 'Số tiền cọc yêu cầu'
+                }
                 value={formatVnd(expectedAmountVnd)}
                 valueClassName="text-ink font-semibold tabular-nums"
               />
@@ -588,7 +627,7 @@ export const PaymentResultPage = () => {
             {(isAppliedSuccess || isReturnRequired || isUnresolvedSuccess) && (
               <InfoRow
                 label="Thời gian thanh toán"
-                value={formatDateTimeVi24h(gatewayPaidAt || succeededAt)}
+                value={formatDateTimeVi(gatewayPaidAt || succeededAt)}
                 valueClassName="text-ink font-medium tabular-nums"
               />
             )}
@@ -596,7 +635,7 @@ export const PaymentResultPage = () => {
             {isPendingVerification && expiresAt && (
               <InfoRow
                 label="Hạn xác nhận giao dịch"
-                value={formatDateTimeVi24h(expiresAt)}
+                value={formatDateTimeVi(expiresAt)}
                 valueClassName="text-ink font-medium tabular-nums"
               />
             )}
@@ -687,6 +726,21 @@ export const PaymentResultPage = () => {
                 Danh sách đơn đặt
               </Button>
             )}
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                navigate(
+                  bookingId
+                    ? `/customer/payments?bookingId=${bookingId}`
+                    : '/customer/payments'
+                )
+              }
+            >
+              Lịch sử thanh toán
+            </Button>
           </div>
         </div>
       </div>

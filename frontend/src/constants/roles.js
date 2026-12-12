@@ -41,6 +41,8 @@ export function resolveCustomerReturnPath(fromState) {
     raw === '/login' ||
     raw === '/register' ||
     raw === '/verify-otp' ||
+    raw === '/forgot-password' ||
+    raw.startsWith('/forgot-password?') ||
     raw.startsWith('/provider') ||
     raw.startsWith('/admin')
   ) {

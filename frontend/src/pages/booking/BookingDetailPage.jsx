@@ -23,11 +23,17 @@ import {
 
 import { getBookingDetail, cancelBooking } from '../../features/booking/api'
 import {
+  clearBalanceRequestKey,
   clearDepositRequestKey,
+  createBalancePayment,
   createDepositPayment,
+  getCustomerBookingPayments,
+  getOrCreateBalanceRequestKey,
   getOrCreateDepositRequestKey,
+  resetBalanceRequestKey,
   resetDepositRequestKey,
 } from '../../features/payment/customerPaymentApi'
+import { BookingPaymentsPanel } from '../../features/payment/components/BookingPaymentsPanel'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { BookingReviewSection } from '../../features/review/components/BookingReviewSection'
 import {
@@ -126,8 +132,36 @@ export const BookingDetailPage = () => {
   const [isOpeningChat, setIsOpeningChat] = useState(false)
   const [isCreatingPayment, setIsCreatingPayment] = useState(false)
   const [depositNowMs, setDepositNowMs] = useState(() => Date.now())
+  const [bookingPayments, setBookingPayments] = useState(null)
+  const [paymentsError, setPaymentsError] = useState('')
+  const [paymentsReloadTick, setPaymentsReloadTick] = useState(0)
+  const [loadedPaymentsKey, setLoadedPaymentsKey] = useState('')
 
   const depositExpiredRefreshedRef = useRef(false)
+
+  const paymentsQueryKey = bookingId ? `${bookingId}|${paymentsReloadTick}` : ''
+  const isLoadingPayments =
+    Boolean(bookingId) && loadedPaymentsKey !== paymentsQueryKey
+
+  const handleRefreshPayments = () => {
+    setPaymentsReloadTick((prev) => prev + 1)
+  }
+
+  const isCompleted = booking?.status === 'COMPLETED'
+  const canPayBalance =
+    isCompleted &&
+    booking?.paymentSummary?.depositPaid === true &&
+    booking?.paymentSummary?.balancePaid === false
+  const isFullyPaid =
+    isCompleted &&
+    booking?.paymentSummary?.depositPaid === true &&
+    booking?.paymentSummary?.balancePaid === true
+  const balanceDueMs =
+    canPayBalance && booking?.balanceDueAt
+      ? new Date(booking.balanceDueAt).getTime()
+      : Number.NaN
+  const isBalanceOverdue =
+    canPayBalance && !Number.isNaN(balanceDueMs) && balanceDueMs < depositNowMs
 
   // Tải thông tin đơn hàng
   useEffect(() => {
@@ -156,6 +190,39 @@ export const BookingDetailPage = () => {
     }
   }, [bookingId])
 
+  // Tải lịch sử thanh toán & hoàn tiền của đơn độc lập (không làm trắng trang nếu lỗi phụ)
+  useEffect(() => {
+    if (!bookingId) return undefined
+
+    const controller = new AbortController()
+    let isActive = true
+
+    getCustomerBookingPayments(bookingId, controller.signal)
+      .then((data) => {
+        if (!isActive) return
+        setBookingPayments(data)
+        setPaymentsError('')
+        setLoadedPaymentsKey(paymentsQueryKey)
+      })
+      .catch((error) => {
+        const aborted =
+          error?.code === 'ERR_CANCELED' ||
+          error?.name === 'CanceledError' ||
+          error?.name === 'AbortError'
+        if (!isActive || aborted) return
+        setPaymentsError(
+          error?.response?.data?.message ||
+            'Không thể tải lịch sử thanh toán của đơn đặt lịch.'
+        )
+        setLoadedPaymentsKey(paymentsQueryKey)
+      })
+
+    return () => {
+      isActive = false
+      controller.abort()
+    }
+  }, [bookingId, paymentsQueryKey])
+
   // Cuộn mượt đến mục đánh giá khi điều hướng với #review
   useEffect(() => {
     if (!isLoading && booking?.status === 'COMPLETED' && location.hash === '#review') {
@@ -175,6 +242,16 @@ export const BookingDetailPage = () => {
       }
     }
   }, [isLoading, booking?.status, location.hash])
+
+  // Cuộn mượt đến khối thanh toán 70% còn lại khi điều hướng với #balance
+  useEffect(() => {
+    if (!isLoading && canPayBalance && location.hash === '#balance') {
+      const balanceEl = document.getElementById('balance')
+      if (balanceEl) {
+        balanceEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }, [isLoading, canPayBalance, location.hash])
 
   // Đóng Modal hủy đơn bằng phím Escape khi không đang gửi yêu cầu
   useEffect(() => {
@@ -278,6 +355,7 @@ export const BookingDetailPage = () => {
       .then((fresh) => {
         if (isMounted && fresh) {
           setBooking(fresh)
+          setPaymentsReloadTick((prev) => prev + 1)
         }
       })
       .catch(() => {
@@ -340,7 +418,9 @@ export const BookingDetailPage = () => {
         )
         try {
           const fresh = await getBookingDetail(booking.id)
+          setDepositNowMs(Date.now())
           setBooking(fresh)
+          handleRefreshPayments()
         } catch {
           // Bỏ qua lỗi phụ khi tải lại
         }
@@ -368,6 +448,82 @@ export const BookingDetailPage = () => {
     }
   }
 
+  // Khởi tạo lượt thanh toán phần còn lại 70% qua VNPay (vẫn cho phép khi đã quá balanceDueAt)
+  const handlePayBalance = async () => {
+    if (!booking || isCreatingPayment || !canPayBalance) return
+    setIsCreatingPayment(true)
+    try {
+      const clientRequestKey = getOrCreateBalanceRequestKey(booking.id)
+      const data = await createBalancePayment(booking.id, clientRequestKey)
+
+      if (data?.paymentUrl) {
+        window.location.assign(data.paymentUrl)
+        return
+      }
+
+      resetBalanceRequestKey(booking.id)
+      if (data?.id) {
+        navigate(`/payments/result?paymentId=${data.id}`)
+        return
+      }
+
+      toast.error('Không thể khởi tạo thanh toán phần còn lại lúc này.')
+    } catch (error) {
+      const status = error?.response?.status
+      const errorData = error?.response?.data
+      const code = errorData?.code
+      const message = errorData?.message
+
+      if (
+        status === 409 &&
+        code === 'PAYMENT_IN_PROGRESS' &&
+        errorData?.existingPaymentId
+      ) {
+        toast('Đơn đang có giao dịch chờ xác minh.')
+        navigate(`/payments/result?paymentId=${errorData.existingPaymentId}`)
+        return
+      }
+
+      if (status === 409 && code === 'BOOKING_NOT_PAYABLE') {
+        clearBalanceRequestKey(booking.id)
+        toast.error(
+          message ||
+            'Đơn hàng không còn ở trạng thái cần thanh toán phần còn lại.'
+        )
+        try {
+          const fresh = await getBookingDetail(booking.id)
+          setDepositNowMs(Date.now())
+          setBooking(fresh)
+          handleRefreshPayments()
+        } catch {
+          // Bỏ qua lỗi phụ khi tải lại
+        }
+        return
+      }
+
+      if (status === 409 && code === 'IDEMPOTENCY_KEY_CONFLICT') {
+        resetBalanceRequestKey(booking.id)
+        toast.error(
+          message || 'Khóa yêu cầu thanh toán bị trùng. Vui lòng thử lại.'
+        )
+        return
+      }
+
+      if (status === 503 && code === 'PAYMENT_GATEWAY_DISABLED') {
+        toast.error(
+          'Cổng thanh toán VNPay hiện đang tạm bảo trì. Vui lòng thử lại sau.'
+        )
+        return
+      }
+
+      toast.error(
+        message || 'Không thể khởi tạo thanh toán phần còn lại lúc này.'
+      )
+    } finally {
+      setIsCreatingPayment(false)
+    }
+  }
+
   // Xử lý xác nhận hủy đơn (refresh lại BookingViewDetailResponse để cập nhật history & paymentSummary)
   const handleConfirmCancel = async () => {
     if (!booking) return
@@ -383,6 +539,7 @@ export const BookingDetailPage = () => {
       } catch {
         setBooking(updated)
       }
+      handleRefreshPayments()
       setCancelModalOpen(false)
       toast.success('Hủy đơn đặt lịch thành công!')
     } catch (error) {
@@ -392,6 +549,7 @@ export const BookingDetailPage = () => {
         try {
           const fresh = await getBookingDetail(booking.id)
           setBooking(fresh)
+          handleRefreshPayments()
         } catch {
           // Bỏ qua lỗi phụ khi tải lại
         }
@@ -600,6 +758,69 @@ export const BookingDetailPage = () => {
             </section>
           )}
 
+          {/* Khối Thanh toán 70% còn lại qua VNPay */}
+          {canPayBalance && (
+            <section
+              id="balance"
+              aria-labelledby="balance-payment-heading"
+              className="bg-white border border-neutral-200 rounded-md p-6 shadow-xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h2
+                    id="balance-payment-heading"
+                    className="font-display font-bold text-base text-ink"
+                  >
+                    Thanh toán 70% còn lại
+                  </h2>
+                  <p className="text-2xl font-display font-bold text-primary-600 tabular-nums">
+                    {formatVnd(booking.balanceAmountVnd)}
+                  </p>
+                  {booking.balanceDueAt &&
+                    (isBalanceOverdue ? (
+                      <div className="space-y-0.5">
+                        <p className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600">
+                          <AlertTriangle
+                            className="w-4 h-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Quá hạn thanh toán 70% — vui lòng hoàn tất để tiếp tục đặt dịch vụ mới
+                          </span>
+                        </p>
+                        <p className="text-xs text-neutral-500 tabular-nums">
+                          Hạn thanh toán: {formatDateTime(booking.balanceDueAt)}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="inline-flex items-center gap-1.5 text-sm text-neutral-600 tabular-nums">
+                        <Clock
+                          className="w-4 h-4 text-neutral-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Hạn thanh toán: {formatDateTime(booking.balanceDueAt)}
+                        </span>
+                      </p>
+                    ))}
+                </div>
+
+                <div className="shrink-0">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    isLoading={isCreatingPayment}
+                    leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
+                    onClick={handlePayBalance}
+                  >
+                    Thanh toán 70% qua VNPay
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* 2-Column Details Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* Thông tin dịch vụ & Thời gian */}
@@ -701,11 +922,22 @@ export const BookingDetailPage = () => {
 
           {/* Financial Breakdown Table Card */}
           <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2">
               <h2 className="font-display font-bold text-base text-ink">
                 Chi tiết thanh toán
               </h2>
-              <CreditCard className="w-4 h-4 text-neutral-400" />
+              {isFullyPaid ? (
+                <StatusText
+                  tone="success"
+                  icon={CheckCircle2}
+                  label="Đã thanh toán đủ 100%"
+                />
+              ) : (
+                <CreditCard
+                  className="w-4 h-4 text-neutral-400"
+                  aria-hidden="true"
+                />
+              )}
             </div>
 
             <div className="space-y-2.5 text-sm">
@@ -750,6 +982,18 @@ export const BookingDetailPage = () => {
                       {booking.paymentSummary.balancePaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
                     </span>
                   </div>
+                  {canPayBalance && booking.balanceDueAt && (
+                    <div className="flex items-center justify-between text-neutral-600">
+                      <span>Hạn thanh toán phần còn lại:</span>
+                      <span
+                        className={`font-medium tabular-nums ${
+                          isBalanceOverdue ? 'text-red-600' : 'text-ink'
+                        }`}
+                      >
+                        {formatDateTime(booking.balanceDueAt)}
+                      </span>
+                    </div>
+                  )}
                   {booking.paymentSummary.refundDueVnd === null ? (
                     <div className="flex items-center justify-between text-neutral-600">
                       <span>Khoản cần hoàn:</span>
@@ -771,6 +1015,19 @@ export const BookingDetailPage = () => {
               )}
             </div>
           </div>
+
+          <BookingPaymentsPanel
+            data={
+              bookingPayments &&
+              Number(bookingPayments.bookingId) === Number(bookingId)
+                ? bookingPayments
+                : null
+            }
+            isLoading={isLoadingPayments}
+            error={paymentsError}
+            onRefresh={handleRefreshPayments}
+            showHistoryLink
+          />
 
           {Array.isArray(booking.history) && booking.history.length > 0 && (
             <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">

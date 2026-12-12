@@ -2,28 +2,13 @@ import { http, unwrapResponse } from '../../lib/http'
 import { generateClientRequestKey } from '../booking/api'
 
 const DEPOSIT_REQUEST_KEY_PREFIX = 'nestify_deposit_req_'
+const BALANCE_REQUEST_KEY_PREFIX = 'nestify_balance_req_'
 
-const buildDepositStorageKey = (bookingId) =>
-  `${DEPOSIT_REQUEST_KEY_PREFIX}${bookingId}`
+const buildStorageKey = (prefix, bookingId) => `${prefix}${bookingId}`
 
-/**
- * Bảng nhãn tiếng Việt chuẩn cho lý do phát sinh nghĩa vụ hoàn tiền.
- */
-export const REFUND_REASON_LABELS = {
-  CANCEL_POLICY: 'Hoàn tiền theo chính sách hủy đơn',
-  DUPLICATE: 'Phát hiện thu trùng nhiều lượt cọc — cần hoàn lại',
-  AMOUNT_MISMATCH: 'Số tiền thực thu không khớp yêu cầu — cần hoàn lại',
-  LATE_AFTER_EXPIRY: 'Tiền về sau khi đơn hết hạn giữ chỗ — cần hoàn lại',
-  INVALID_PHASE: 'Giao dịch phát sinh ở trạng thái đơn không hợp lệ — cần hoàn lại',
-}
-
-/**
- * Lấy hoặc sinh mới khóa idempotency (UUID v4) cho lượt thanh toán cọc theo từng đơn.
- * Chỉ lưu UUID ngẫu nhiên trong sessionStorage để chống bấm đúp, không lưu token hay mật khẩu.
- */
-export const getOrCreateDepositRequestKey = (bookingId) => {
+const getOrCreateRequestKeyByPrefix = (prefix, bookingId) => {
   if (bookingId == null) return generateClientRequestKey()
-  const storageKey = buildDepositStorageKey(bookingId)
+  const storageKey = buildStorageKey(prefix, bookingId)
   try {
     const existing = sessionStorage.getItem(storageKey)
     if (existing && existing.trim()) {
@@ -37,13 +22,10 @@ export const getOrCreateDepositRequestKey = (bookingId) => {
   }
 }
 
-/**
- * Sinh mới khóa idempotency cho đơn (dùng khi bấm "Thử thanh toán lại" hoặc khi xung đột khóa).
- */
-export const resetDepositRequestKey = (bookingId) => {
+const resetRequestKeyByPrefix = (prefix, bookingId) => {
   const nextKey = generateClientRequestKey()
   if (bookingId == null) return nextKey
-  const storageKey = buildDepositStorageKey(bookingId)
+  const storageKey = buildStorageKey(prefix, bookingId)
   try {
     sessionStorage.setItem(storageKey, nextKey)
   } catch {
@@ -52,12 +34,9 @@ export const resetDepositRequestKey = (bookingId) => {
   return nextKey
 }
 
-/**
- * Xóa khóa idempotency của đơn sau khi đã thanh toán thành công hoặc đơn không còn thanh toán được.
- */
-export const clearDepositRequestKey = (bookingId) => {
+const clearRequestKeyByPrefix = (prefix, bookingId) => {
   if (bookingId == null) return
-  const storageKey = buildDepositStorageKey(bookingId)
+  const storageKey = buildStorageKey(prefix, bookingId)
   try {
     sessionStorage.removeItem(storageKey)
   } catch {
@@ -66,12 +45,71 @@ export const clearDepositRequestKey = (bookingId) => {
 }
 
 /**
+ * Bảng nhãn tiếng Việt chuẩn cho lý do phát sinh nghĩa vụ hoàn tiền.
+ */
+export const REFUND_REASON_LABELS = {
+  CANCEL_POLICY: 'Hoàn tiền theo chính sách hủy đơn',
+  DUPLICATE: 'Phát hiện thu trùng nhiều lượt thanh toán — cần hoàn lại',
+  AMOUNT_MISMATCH: 'Số tiền thực thu không khớp yêu cầu — cần hoàn lại',
+  LATE_AFTER_EXPIRY: 'Tiền về sau khi đơn hết hạn giữ chỗ — cần hoàn lại',
+  INVALID_PHASE: 'Giao dịch phát sinh ở trạng thái đơn không hợp lệ — cần hoàn lại',
+}
+
+/**
+ * Lấy hoặc sinh mới khóa idempotency (UUID v4) cho lượt thanh toán cọc 30% theo từng đơn.
+ */
+export const getOrCreateDepositRequestKey = (bookingId) =>
+  getOrCreateRequestKeyByPrefix(DEPOSIT_REQUEST_KEY_PREFIX, bookingId)
+
+/**
+ * Sinh mới khóa idempotency cho lượt thanh toán cọc 30%.
+ */
+export const resetDepositRequestKey = (bookingId) =>
+  resetRequestKeyByPrefix(DEPOSIT_REQUEST_KEY_PREFIX, bookingId)
+
+/**
+ * Xóa khóa idempotency cọc 30% của đơn.
+ */
+export const clearDepositRequestKey = (bookingId) =>
+  clearRequestKeyByPrefix(DEPOSIT_REQUEST_KEY_PREFIX, bookingId)
+
+/**
+ * Lấy hoặc sinh mới khóa idempotency (UUID v4) tách biệt cho lượt thanh toán 70% còn lại.
+ */
+export const getOrCreateBalanceRequestKey = (bookingId) =>
+  getOrCreateRequestKeyByPrefix(BALANCE_REQUEST_KEY_PREFIX, bookingId)
+
+/**
+ * Sinh mới khóa idempotency cho lượt thanh toán 70% còn lại.
+ */
+export const resetBalanceRequestKey = (bookingId) =>
+  resetRequestKeyByPrefix(BALANCE_REQUEST_KEY_PREFIX, bookingId)
+
+/**
+ * Xóa khóa idempotency 70% còn lại của đơn.
+ */
+export const clearBalanceRequestKey = (bookingId) =>
+  clearRequestKeyByPrefix(BALANCE_REQUEST_KEY_PREFIX, bookingId)
+
+/**
  * Khởi tạo hoặc lấy lại lượt thanh toán cọc 30% qua VNPay.
  * Endpoint: POST /api/v1/customer/bookings/{bookingId}/payments
  */
 export const createDepositPayment = async (bookingId, clientRequestKey) => {
   const response = await http.post(`/v1/customer/bookings/${bookingId}/payments`, {
     kind: 'DEPOSIT',
+    clientRequestKey,
+  })
+  return unwrapResponse(response.data)
+}
+
+/**
+ * Khởi tạo hoặc lấy lại lượt thanh toán phần còn lại 70% qua VNPay.
+ * Endpoint: POST /api/v1/customer/bookings/{bookingId}/payments
+ */
+export const createBalancePayment = async (bookingId, clientRequestKey) => {
+  const response = await http.post(`/v1/customer/bookings/${bookingId}/payments`, {
+    kind: 'BALANCE',
     clientRequestKey,
   })
   return unwrapResponse(response.data)
@@ -92,5 +130,66 @@ export const getCustomerPaymentDetail = async (paymentId) => {
  */
 export const syncCustomerPayment = async (paymentId) => {
   const response = await http.post(`/v1/customer/payments/${paymentId}/sync`, null)
+  return unwrapResponse(response.data)
+}
+
+/**
+ * Lấy danh sách lịch sử thanh toán & hoàn tiền của khách hàng (có lọc và phân trang, chỉ đọc).
+ * Endpoint: GET /api/v1/customer/payments
+ */
+export const getCustomerPayments = async (filter = {}, signal) => {
+  const params = {
+    page: filter.page ?? 0,
+    size: filter.size ?? 20,
+  }
+
+  if (
+    filter.bookingId !== undefined &&
+    filter.bookingId !== null &&
+    String(filter.bookingId).trim() !== ''
+  ) {
+    const parsedBookingId = Number(filter.bookingId)
+    if (Number.isSafeInteger(parsedBookingId) && parsedBookingId > 0) {
+      params.bookingId = parsedBookingId
+    }
+  }
+
+  if (filter.kind === 'DEPOSIT' || filter.kind === 'BALANCE') {
+    params.kind = filter.kind
+  }
+
+  if (filter.status && filter.status !== 'ALL') {
+    params.status = filter.status
+  }
+
+  if (filter.createdFrom) {
+    params.createdFrom = filter.createdFrom
+  }
+
+  if (filter.createdTo) {
+    params.createdTo = filter.createdTo
+  }
+
+  const response = await http.get('/v1/customer/payments', { params, signal })
+  const unwrapped = unwrapResponse(response.data)
+  const items = Array.isArray(unwrapped?.items) ? unwrapped.items : []
+
+  return {
+    items,
+    page: unwrapped?.page ?? params.page,
+    size: unwrapped?.size ?? params.size,
+    totalElements: unwrapped?.totalElements ?? items.length,
+    totalPages: unwrapped?.totalPages ?? 0,
+  }
+}
+
+/**
+ * Lấy toàn bộ giao dịch, các lần hoàn và tổng thu/hoàn của một đơn đặt lịch (chỉ đọc).
+ * Endpoint: GET /api/v1/customer/bookings/{bookingId}/payments
+ */
+export const getCustomerBookingPayments = async (bookingId, signal) => {
+  const response = await http.get(`/v1/customer/bookings/${bookingId}/payments`, {
+    signal,
+  })
   return unwrapResponse(response.data)
 }
