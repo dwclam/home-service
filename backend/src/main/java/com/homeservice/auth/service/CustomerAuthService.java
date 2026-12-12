@@ -7,6 +7,8 @@ import com.homeservice.account.repository.AccountRepository;
 import com.homeservice.auth.dto.request.RegisterCustomerRequest;
 import com.homeservice.auth.dto.response.AccountResponse;
 import com.homeservice.auth.dto.response.FirstPasswordChangeResponse;
+import com.homeservice.auth.dto.response.ForgotPasswordResponse;
+import com.homeservice.auth.dto.response.PasswordResetResponse;
 import com.homeservice.auth.dto.response.RegistrationResponse;
 import com.homeservice.auth.entity.EmailChallenge;
 import com.homeservice.auth.entity.EmailIdentity;
@@ -35,6 +37,11 @@ import java.time.Instant;
 
 @Service
 public class CustomerAuthService {
+    private static final String PASSWORD_RESET_SENT_MESSAGE =
+            "Nếu email hợp lệ và thuộc tài khoản đang hoạt động, hệ thống đã gửi mã xác thực đặt lại mật khẩu.";
+    private static final String PASSWORD_RESET_COMPLETED_MESSAGE =
+            "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.";
+
     private final AccountRepository accounts;
     private final EmailIdentityRepository identities;
     private final EmailChallengeRepository challenges;
@@ -208,6 +215,96 @@ public class CustomerAuthService {
         return refreshTokens.issueAfterPasswordChange(account);
     }
 
+    @Transactional
+    public ForgotPasswordResponse requestPasswordReset(String emailAddress) {
+        Instant now = clock.instant();
+        ForgotPasswordResponse genericResponse = new ForgotPasswordResponse(
+                PASSWORD_RESET_SENT_MESSAGE,
+                now.plus(properties.otpResendInterval()));
+
+        Account account = accounts.findByEmailForUpdate(emailAddress).orElse(null);
+        if (!isEligibleForPasswordReset(account)) {
+            return genericResponse;
+        }
+
+        EmailChallenge previous = latestResetChallenge(account);
+        if (previous != null && previous.getSentAt() != null
+                && now.isBefore(previous.getSentAt().plus(properties.otpResendInterval()))) {
+            // Suppress duplicate sends silently inside the cooldown window to avoid email enumeration.
+            return genericResponse;
+        }
+
+        String code;
+        do {
+            code = tokens.generateOtp();
+        } while (previous != null && passwords.matches(code, previous.getCodeHash()));
+
+        EmailChallenge challenge = new EmailChallenge();
+        challenge.setEmail(account.getEmail());
+        challenge.setAccount(account);
+        challenge.setPurpose(EmailChallengePurpose.RESET_PASSWORD);
+        challenge.setCodeHash(passwords.encode(code));
+        challenge.setRegistrationTokenHash(null);
+
+        // Delivery is synchronous; SMTP failure rolls back without invalidating an active previous OTP.
+        email.sendPasswordResetEmail(account.getEmail(), code);
+        Instant sentAt = clock.instant();
+        if (previous != null && previous.getConsumedAt() == null && previous.getInvalidatedAt() == null) {
+            previous.setInvalidatedAt(sentAt);
+        }
+        challenge.setSentAt(sentAt);
+        challenge.setExpiresAt(sentAt.plus(properties.otpTtl()));
+        challenges.save(challenge);
+
+        return new ForgotPasswordResponse(PASSWORD_RESET_SENT_MESSAGE, sentAt.plus(properties.otpResendInterval()));
+    }
+
+    @Transactional(noRollbackFor = InvalidOtpException.class)
+    public PasswordResetResponse resetPassword(String emailAddress, String code, String newPassword) {
+        validatePasswordLength(newPassword);
+        Account account = accounts.findByEmailForUpdate(emailAddress).orElse(null);
+        if (!isEligibleForPasswordReset(account)) {
+            passwords.matches(code, dummyPasswordHash);
+            throw new InvalidOtpException(false);
+        }
+
+        EmailChallenge challenge = latestResetChallenge(account);
+        Instant now = clock.instant();
+        if (challenge == null || !challenge.getEmail().equals(account.getEmail())
+                || challenge.getSentAt() == null || challenge.getConsumedAt() != null
+                || !challenge.getExpiresAt().isAfter(now)) {
+            throw new InvalidOtpException(false);
+        }
+        if (challenge.getAttemptCount() >= properties.otpMaxAttempts()) {
+            throw new InvalidOtpException(true);
+        }
+        if (challenge.getInvalidatedAt() != null) {
+            throw new InvalidOtpException(false);
+        }
+        if (!passwords.matches(code, challenge.getCodeHash())) {
+            int attempts = challenge.getAttemptCount() + 1;
+            challenge.setAttemptCount(attempts);
+            boolean exhausted = attempts >= properties.otpMaxAttempts();
+            if (exhausted) {
+                challenge.setInvalidatedAt(now);
+            }
+            // Commits attempt increment and exhaustion invalidation even though the request fails.
+            throw new InvalidOtpException(exhausted);
+        }
+        if (passwords.matches(newPassword, account.getPasswordHash())) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "PASSWORD_UNCHANGED",
+                    "Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+
+        challenge.setConsumedAt(now);
+        account.setPasswordHash(passwords.encode(newPassword));
+        if (Boolean.TRUE.equals(account.getMustChangePassword())) {
+            account.setMustChangePassword(false);
+        }
+        refreshTokens.revokeAllForAccount(account.getId());
+        return new PasswordResetResponse(PASSWORD_RESET_COMPLETED_MESSAGE);
+    }
+
     // The endpoint chooses the expected role; clients never supply it in the login body.
     private RefreshTokenService.TokenPair authenticate(String emailAddress, String password, String previousToken,
                                                        AccountType expectedType) {
@@ -285,6 +382,23 @@ public class CustomerAuthService {
     private EmailChallenge latestChallenge(Account account) {
         return challenges.findFirstByAccountIdAndPurposeOrderByIdDesc(account.getId(),
                 EmailChallengePurpose.REGISTER_CUSTOMER).orElse(null);
+    }
+
+    private EmailChallenge latestResetChallenge(Account account) {
+        return challenges.findFirstByAccountIdAndPurposeOrderByIdDesc(account.getId(),
+                EmailChallengePurpose.RESET_PASSWORD).orElse(null);
+    }
+
+    private boolean isEligibleForPasswordReset(Account account) {
+        if (account == null || account.getStatus() != AccountStatus.ACTIVE || account.getEmailVerifiedAt() == null) {
+            return false;
+        }
+        return switch (account.getAccountType()) {
+            case CUSTOMER -> true;
+            case PROVIDER -> profiles.existsByAccountIdAndApplication_StatusAndApplication_Email(
+                    account.getId(), ProviderApplicationStatus.APPROVED, account.getEmail());
+            case ADMIN -> false;
+        };
     }
 
     private void requireResendInterval(EmailChallenge previous) {

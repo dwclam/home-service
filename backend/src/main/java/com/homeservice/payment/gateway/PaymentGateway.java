@@ -1,5 +1,7 @@
 package com.homeservice.payment.gateway;
 
+import com.homeservice.payment.enums.PaymentStatus;
+
 import java.net.URI;
 import java.util.Map;
 
@@ -14,6 +16,9 @@ public interface PaymentGateway {
     String environment();
 
     boolean isEnabled();
+
+    /** Returns customer-safe text from stored payment data without contacting the gateway. */
+    String toCustomerFailureMessage(PaymentStatus status, String storedReason);
 
     GatewayPaymentUrlResult createPaymentUrl(GatewayPaymentUrlRequest request);
 

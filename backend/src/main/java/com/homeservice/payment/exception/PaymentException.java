@@ -17,6 +17,16 @@ public class PaymentException extends RuntimeException {
     public static final String CODE_PAYMENT_GATEWAY_UNAVAILABLE = "PAYMENT_GATEWAY_UNAVAILABLE";
     public static final String CODE_PAYMENT_NOT_FOUND = "PAYMENT_NOT_FOUND";
     public static final String CODE_PAYMENT_FORBIDDEN = "PAYMENT_FORBIDDEN";
+    public static final String CODE_PAYMENT_RESOLUTION_NOT_ALLOWED = "PAYMENT_RESOLUTION_NOT_ALLOWED";
+    public static final String CODE_GATEWAY_EVENT_REPROCESS_NOT_ALLOWED = "GATEWAY_EVENT_REPROCESS_NOT_ALLOWED";
+
+    public static final String CODE_REFUND_NOT_FOUND = "REFUND_NOT_FOUND";
+    public static final String CODE_REFUND_NOT_REQUIRED = "REFUND_NOT_REQUIRED";
+    public static final String CODE_REFUND_OBLIGATION_UNRESOLVED = "REFUND_OBLIGATION_UNRESOLVED";
+    public static final String CODE_REFUND_IN_PROGRESS = "REFUND_IN_PROGRESS";
+    public static final String CODE_REFUND_BANK_ACCOUNT_MISSING = "REFUND_BANK_ACCOUNT_MISSING";
+    public static final String CODE_REFUND_STATUS_CONFLICT = "REFUND_STATUS_CONFLICT";
+    public static final String CODE_REFUND_EXTERNAL_ID_CONFLICT = "REFUND_EXTERNAL_ID_CONFLICT";
 
     private final HttpStatus status;
     private final String code;
@@ -81,6 +91,42 @@ public class PaymentException extends RuntimeException {
 
     public static PaymentException forbidden(String message) {
         return new PaymentException(HttpStatus.FORBIDDEN, CODE_PAYMENT_FORBIDDEN, message);
+    }
+
+    public static PaymentException resolutionNotAllowed(String message) {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_PAYMENT_RESOLUTION_NOT_ALLOWED, message);
+    }
+
+    public static PaymentException gatewayEventReprocessNotAllowed(String message) {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_GATEWAY_EVENT_REPROCESS_NOT_ALLOWED, message);
+    }
+
+    public static PaymentException refundNotFound() {
+        return new PaymentException(HttpStatus.NOT_FOUND, CODE_REFUND_NOT_FOUND, "Không tìm thấy lệnh hoàn tiền.");
+    }
+
+    public static PaymentException refundNotRequired() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_NOT_REQUIRED, "Không còn khoản tiền nào cần hoàn.");
+    }
+
+    public static PaymentException refundObligationUnresolved() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_OBLIGATION_UNRESOLVED, "Giao dịch chưa chốt số tiền cần hoàn.");
+    }
+
+    public static PaymentException refundInProgress() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_IN_PROGRESS, "Đang có lệnh hoàn tiền chờ xử lý.");
+    }
+
+    public static PaymentException refundBankAccountMissing() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_BANK_ACCOUNT_MISSING, "Khách hàng chưa cung cấp tài khoản nhận hoàn cho đơn này.");
+    }
+
+    public static PaymentException refundStatusConflict() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_STATUS_CONFLICT, "Chỉ có thể xử lý lệnh hoàn ở trạng thái PENDING hoặc UNKNOWN.");
+    }
+
+    public static PaymentException refundExternalIdConflict() {
+        return new PaymentException(HttpStatus.CONFLICT, CODE_REFUND_EXTERNAL_ID_CONFLICT, "Mã giao dịch chuyển hoàn đã được ghi nhận trên lệnh khác.");
     }
 
     public HttpStatus getStatus() {

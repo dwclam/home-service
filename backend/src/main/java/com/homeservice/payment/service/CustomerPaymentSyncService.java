@@ -10,6 +10,8 @@ import com.homeservice.payment.gateway.GatewayQueryRequest;
 import com.homeservice.payment.gateway.PaymentGateway;
 import com.homeservice.payment.mapper.PaymentMapper;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,6 +31,8 @@ import java.time.Instant;
  */
 @Service
 public class CustomerPaymentSyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(CustomerPaymentSyncService.class);
 
     private record SyncSnapshot(
             Long paymentId,
@@ -92,13 +96,11 @@ public class CustomerPaymentSyncService {
                 snapshot.orderInfo(),
                 clientIpAddress
         ));
-        if (queryResult == null || !queryResult.valid()) {
-            String detail = queryResult != null
-                    && queryResult.failureDetail() != null
-                    && !queryResult.failureDetail().isBlank()
-                    ? queryResult.failureDetail()
-                    : "Phản hồi truy vấn trạng thái từ cổng VNPay không hợp lệ, vui lòng thử lại sau.";
-            throw PaymentException.gatewayUnavailable(detail);
+        if (queryResult == null || !queryResult.verifiedFor(snapshot.merchantReference())) {
+            log.warn("Customer QueryDR verification failed for paymentId={} failure={}",
+                    paymentId, queryResult == null ? "NO_RESPONSE" : queryResult.failure());
+            throw PaymentException.gatewayUnavailable(
+                    "Chưa thể xác minh kết quả thanh toán từ VNPay. Vui lòng thử lại sau.");
         }
 
         // 4. Shared atomic reconciliation under canonical lock order (Booking -> PaymentTransaction -> GatewayEvent)

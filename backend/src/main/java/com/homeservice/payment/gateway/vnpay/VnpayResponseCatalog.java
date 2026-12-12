@@ -2,7 +2,10 @@ package com.homeservice.payment.gateway.vnpay;
 
 import com.homeservice.payment.gateway.GatewayOutcome;
 
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Official VNPay v2.1.0 response code and transaction status catalog used to produce clear,
@@ -10,6 +13,11 @@ import java.util.Map;
  * for operational traceability.
  */
 public final class VnpayResponseCatalog {
+
+    static final Pattern SAFE_GATEWAY_CODE = Pattern.compile("[A-Za-z0-9]{1,8}");
+    private static final String CODE_OR_MISSING = "(" + SAFE_GATEWAY_CODE.pattern() + "|-)";
+    private static final Pattern REASON_CODES = Pattern.compile("\\(rc=" + CODE_OR_MISSING + ", ts=" + CODE_OR_MISSING + "\\)");
+    private static final List<String> SOURCES = List.of(VnpayGatewayAdapter.SOURCE_IPN, VnpayGatewayAdapter.SOURCE_QUERYDR);
 
     private static final Map<String, String> IPN_FAILURE_MESSAGES = Map.ofEntries(
             Map.entry("09", "Thẻ/Tài khoản của khách hàng chưa đăng ký dịch vụ InternetBanking tại ngân hàng"),
@@ -95,6 +103,25 @@ public final class VnpayResponseCatalog {
         }
 
         return "Kết quả từ cổng VNPay chưa kết luận (rc=" + rc + ", ts=" + ts + "), cần giữ trạng thái UNKNOWN để đối soát.";
+    }
+
+    /** The legacy column holds both operator notes and public catalog messages. Return only exact catalog entries. */
+    public static String publicReason(String stored, GatewayOutcome outcome, String fallback) {
+        if (stored == null) {
+            return fallback;
+        }
+        Matcher codes = REASON_CODES.matcher(stored);
+        if (codes.find()) {
+            for (String source : SOURCES) {
+                String message = outcome == GatewayOutcome.UNKNOWN
+                        ? describeUnknownReason(source, codes.group(1), codes.group(2))
+                        : describeFailureReason(source, outcome, codes.group(1), codes.group(2));
+                if (message.equals(stored)) {
+                    return message;
+                }
+            }
+        }
+        return fallback;
     }
 
     private static String normalizeCode(String raw) {

@@ -6,4 +6,5 @@ public interface EmailService {
     void sendProviderApprovedEmail(String toEmail, String temporaryPassword);
     void sendProviderRejectedEmail(String toEmail, String reason);
     void sendProviderCredentialsReissuedEmail(String toEmail, String temporaryPassword);
+    void sendPasswordResetEmail(String toEmail, String otp);
 }

@@ -4,6 +4,7 @@ import com.homeservice.payment.config.PaymentConfig;
 import com.homeservice.payment.config.PaymentProperties;
 import com.homeservice.payment.exception.PaymentException;
 import com.homeservice.payment.gateway.GatewayNotificationResult;
+import com.homeservice.payment.enums.PaymentStatus;
 import com.homeservice.payment.gateway.GatewayOutcome;
 import com.homeservice.payment.gateway.GatewayPaymentUrlRequest;
 import com.homeservice.payment.gateway.GatewayPaymentUrlResult;
@@ -769,6 +770,17 @@ class VnpayGatewayAdapterTests {
         assertThat(resFailed.outcome()).isEqualTo(GatewayOutcome.FAILED);
         assertThat(resFailed.receivedAmountVnd()).isNull();
 
+        // A valid signature alone does not bind the response to our pending query.
+        assertThat(adapter.verifyQueryDrResponseFields(failedZeroAmount, "OTHER-REFERENCE").failure())
+                .isEqualTo(GatewayVerificationFailure.INVALID_PAYLOAD);
+        Map<String, String> missingReference = new LinkedHashMap<>(failedZeroAmount);
+        missingReference.remove("vnp_TxnRef");
+        missingReference.put("vnp_TransactionStatus", "00");
+        missingReference.put("vnp_Amount", "30000000");
+        missingReference.put("vnp_SecureHash", VnpaySigner.signQueryDrResponse15(missingReference, SAMPLE_SECRET));
+        assertThat(adapter.verifyQueryDrResponseFields(missingReference, "NP-EDGE-02").failure())
+                .isEqualTo(GatewayVerificationFailure.INVALID_PAYLOAD);
+
         // 3. QueryDR SUCCEEDED with vnp_Amount="00" or fractional "30000050" -> valid=false, INVALID_AMOUNT
         for (String invalidSucceededAmount : new String[]{"00", "30000050"}) {
             Map<String, String> succeededBadAmount = new LinkedHashMap<>();
@@ -879,6 +891,15 @@ class VnpayGatewayAdapterTests {
                 .contains("Giao dịch đảo")
                 .contains("UNKNOWN")
                 .contains("(rc=00, ts=04)");
+    }
+
+    @Test
+    void customerMessagesKeepCatalogReasonsButNeverIncludeOperatorText() {
+        VnpayGatewayAdapter gateway = new VnpayGatewayAdapter(validSandboxProperties(), RestClient.create(), OBJECT_MAPPER, FIXED_CLOCK);
+        String reason = VnpayResponseCatalog.describeFailureReason("IPN", GatewayOutcome.FAILED, "51", "102");
+        assertThat(gateway.toCustomerFailureMessage(PaymentStatus.FAILED, reason)).isEqualTo(reason);
+        assertThat(gateway.toCustomerFailureMessage(PaymentStatus.FAILED, "Ghi chú đối soát. " + reason))
+                .isEqualTo("Giao dịch thanh toán không thành công.");
     }
 
     private static PaymentProperties validSandboxProperties() {

@@ -4,10 +4,15 @@ import com.homeservice.booking.entity.Booking;
 import com.homeservice.payment.dto.response.PaymentDetailResponse;
 import com.homeservice.payment.dto.response.PaymentResponse;
 import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.gateway.PaymentGateway;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class PaymentMapper {
+
+    private final PaymentGateway gateway;
 
     public PaymentResponse toPaymentResponse(
             PaymentTransaction tx,
@@ -34,7 +39,7 @@ public class PaymentMapper {
         r.setExpiresAt(tx.getExpiresAt());
         r.setGatewayPaidAt(tx.getGatewayPaidAt());
         r.setSucceededAt(tx.getSucceededAt());
-        r.setFailureReason(tx.getFailureReason());
+        r.setFailureReason(gateway.toCustomerFailureMessage(tx.getStatus(), tx.getFailureReason()));
         r.setCreatedAt(tx.getCreatedAt());
         r.setUpdatedAt(tx.getUpdatedAt());
         return r;
@@ -59,7 +64,7 @@ public class PaymentMapper {
         r.setExpiresAt(tx.getExpiresAt());
         r.setGatewayPaidAt(tx.getGatewayPaidAt());
         r.setSucceededAt(tx.getSucceededAt());
-        r.setFailureReason(tx.getFailureReason());
+        r.setFailureReason(gateway.toCustomerFailureMessage(tx.getStatus(), tx.getFailureReason()));
         r.setCreatedAt(tx.getCreatedAt());
         r.setUpdatedAt(tx.getUpdatedAt());
         return r;
