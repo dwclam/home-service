@@ -752,8 +752,13 @@ export const AdminPaymentsPage = () => {
                   onChange={(e) =>
                     setPaymentDraft((prev) => ({ ...prev, kind: e.target.value }))
                   }
-                  options={KIND_OPTIONS}
-                />
+                >
+                  {KIND_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
@@ -769,8 +774,13 @@ export const AdminPaymentsPage = () => {
                   onChange={(e) =>
                     setPaymentDraft((prev) => ({ ...prev, status: e.target.value }))
                   }
-                  options={PAYMENT_STATUS_OPTIONS}
-                />
+                >
+                  {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
@@ -789,8 +799,13 @@ export const AdminPaymentsPage = () => {
                       allocationStatus: e.target.value,
                     }))
                   }
-                  options={ALLOCATION_OPTIONS}
-                />
+                >
+                  {ALLOCATION_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
@@ -809,8 +824,13 @@ export const AdminPaymentsPage = () => {
                       refundReason: e.target.value,
                     }))
                   }
-                  options={REFUND_REASON_OPTIONS}
-                />
+                >
+                  {REFUND_REASON_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
@@ -938,8 +958,13 @@ export const AdminPaymentsPage = () => {
                       processingStatus: e.target.value,
                     }))
                   }
-                  options={EVENT_STATUS_OPTIONS}
-                />
+                >
+                  {EVENT_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
@@ -955,8 +980,13 @@ export const AdminPaymentsPage = () => {
                   onChange={(e) =>
                     setEventDraft((prev) => ({ ...prev, eventType: e.target.value }))
                   }
-                  options={EVENT_TYPE_OPTIONS}
-                />
+                >
+                  {EVENT_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div>
