@@ -5,8 +5,8 @@ import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.booking.enums.TerminationReason;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.booking.service.BookingExpirationService;
-import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.common.dto.PageResponse;
+import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.payment.config.PaymentProperties;
 import com.homeservice.payment.dto.request.CreatePaymentRequest;
 import com.homeservice.payment.dto.request.CustomerPaymentSearchFilter;
@@ -32,11 +32,13 @@ import com.homeservice.payment.mapper.PaymentMapper;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
 import com.homeservice.payment.repository.RefundRepository;
 import com.homeservice.payment.repository.specification.CustomerPaymentSpecification;
+import com.homeservice.payment.util.BankAccountCryptoService;
 import com.homeservice.payment.util.PaymentTotals;
-import org.springframework.stereotype.Service;
+import com.homeservice.payment.util.RefundTotals;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -77,6 +79,8 @@ public class CustomerPaymentService {
     private final PaymentGateway paymentGateway;
     private final PaymentProperties paymentProperties;
     private final PaymentMapper paymentMapper;
+    private final CustomerRefundAccountService refundAccounts;
+    private final BankAccountCryptoService crypto;
     private final Clock clock;
 
     public CustomerPaymentService(
@@ -88,8 +92,12 @@ public class CustomerPaymentService {
             PaymentGateway paymentGateway,
             PaymentProperties paymentProperties,
             PaymentMapper paymentMapper,
+            CustomerRefundAccountService refundAccounts,
+            BankAccountCryptoService crypto,
             Clock clock
     ) {
+        this.refundAccounts = refundAccounts;
+        this.crypto = crypto;
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
@@ -258,7 +266,7 @@ public class CustomerPaymentService {
             response.setBookingCode(payment.getBooking().getBookingCode());
             response.setBookingStatus(payment.getBooking().getStatus());
             response.setHasPendingRefund(paymentRefunds.stream().anyMatch(refund ->
-                    refund.getStatus() == RefundStatus.PENDING || refund.getStatus() == RefundStatus.UNKNOWN));
+                    refund.getStatus().isOpen()));
             return response;
         }).toList();
         return new PageResponse<>(items, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
@@ -301,8 +309,7 @@ public class CustomerPaymentService {
             CustomerPaymentHistoryItemResponse item = toHistoryItem(payment, environment, paymentRefunds);
             history.add(item);
             totalRefunded += item.getRefundedAmountVnd();
-            if (paymentRefunds.stream().anyMatch(refund -> refund.getStatus() == RefundStatus.PENDING
-                    || refund.getStatus() == RefundStatus.UNKNOWN)) {
+            if (paymentRefunds.stream().anyMatch(refund -> refund.getStatus().isOpen())) {
                 response.setHasPendingRefund(true);
             }
         }
@@ -313,6 +320,9 @@ public class CustomerPaymentService {
         response.setTotalRefundDueVnd(totals.refundDueVnd());
         response.setTotalRefundedVnd(totalRefunded);
         response.setRemainingRefundVnd(totals.refundDueVnd() == null ? null : totals.refundDueVnd() - totalRefunded);
+        response.setCanSubmitRefundBankAccount(response.getRemainingRefundVnd() != null
+                && response.getRemainingRefundVnd() > 0 && !response.isHasPendingRefund());
+        response.setRefundBankAccount(refundAccounts.findForHistory(bookingId));
         response.setPayments(history);
         return response;
     }
@@ -327,12 +337,7 @@ public class CustomerPaymentService {
 
     private void populateHistoryItem(CustomerPaymentHistoryItemResponse response,
                                      PaymentTransaction payment, String environment, List<Refund> refunds) {
-        long refundedAmount = refunds.stream()
-                .filter(refund -> refund.getStatus() == RefundStatus.SUCCEEDED)
-                .map(Refund::getSettledAmountVnd)
-                .filter(java.util.Objects::nonNull)
-                .mapToLong(Long::longValue)
-                .sum();
+        long refundedAmount = RefundTotals.from(refunds).settledVnd();
         response.setId(payment.getId());
         response.setKind(payment.getKind());
         response.setProcessor(payment.getProcessor());
@@ -353,21 +358,26 @@ public class CustomerPaymentService {
         response.setFailureReason(paymentGateway.toCustomerFailureMessage(payment.getStatus(), payment.getFailureReason()));
         response.setCreatedAt(payment.getCreatedAt());
         response.setUpdatedAt(payment.getUpdatedAt());
-        response.setRefunds(refunds.stream().map(CustomerPaymentService::toCustomerRefund).toList());
+        response.setRefunds(refunds.stream().map(this::toCustomerRefund).toList());
     }
 
-    private static CustomerRefundItemResponse toCustomerRefund(Refund refund) {
+    private CustomerRefundItemResponse toCustomerRefund(Refund refund) {
         CustomerRefundItemResponse response = new CustomerRefundItemResponse();
         response.setId(refund.getId());
         response.setProcessor(refund.getProcessor());
         response.setMerchantRefundReference(refund.getMerchantRefundReference());
+        response.setExternalRefundId(refund.getStatus() == RefundStatus.SUCCEEDED ? refund.getExternalRefundId() : null);
+        response.setBankNameSnapshot(refund.getBankNameSnapshot());
+        response.setMaskedAccountNumberSnapshot(crypto.maskedEncryptedNumber(refund.getBankAccountNumberEncryptedSnapshot()));
+        response.setAccountHolderNameSnapshot(refund.getBankAccountHolderNameSnapshot());
         response.setAmountVnd(refund.getAmountVnd());
         response.setSettledAmountVnd(refund.getSettledAmountVnd());
         response.setStatus(refund.getStatus());
         response.setRequestedAt(refund.getRequestedAt());
         response.setSettledAt(refund.getSettledAt());
         response.setFailureReason(switch (refund.getStatus()) {
-            case FAILED -> "Giao dịch hoàn tiền không thành công.";
+            case FAILED -> refund.getFailureCode() == null ? "Giao dịch hoàn tiền không thành công."
+                    : refund.getFailureCode().getCustomerMessage();
             case UNKNOWN -> "Giao dịch hoàn tiền đang chờ đối soát.";
             default -> null;
         });

@@ -483,8 +483,23 @@ export const ProviderChatPage = () => {
                       <textarea
                         rows={2}
                         {...register('body')}
+                        disabled={isSubmitting}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter') return
+                          if (
+                            event.shiftKey ||
+                            event.nativeEvent?.isComposing ||
+                            event.keyCode === 229
+                          ) {
+                            return
+                          }
+                          event.preventDefault()
+                          if (!isSubmitting) {
+                            handleSubmit(onSendMessage)()
+                          }
+                        }}
                         placeholder="Nhập tin nhắn gửi khách hàng..."
-                        className="w-full rounded-md border border-neutral-200 px-3.5 py-2 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none"
+                        className="w-full rounded-md border border-neutral-200 px-3.5 py-2 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none disabled:bg-neutral-50 disabled:text-neutral-400"
                       />
                     </div>
                     <Button

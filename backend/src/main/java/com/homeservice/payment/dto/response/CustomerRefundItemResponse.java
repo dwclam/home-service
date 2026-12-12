@@ -13,6 +13,10 @@ public class CustomerRefundItemResponse {
 
     private Long id;
     private String processor;
+    private String externalRefundId;
+    private String bankNameSnapshot;
+    private String maskedAccountNumberSnapshot;
+    private String accountHolderNameSnapshot;
     private String merchantRefundReference;
     private Long amountVnd;
     private Long settledAmountVnd;

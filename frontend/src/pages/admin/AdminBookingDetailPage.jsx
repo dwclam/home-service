@@ -560,13 +560,24 @@ export const AdminBookingDetailPage = () => {
                       {PAYMENT_KIND_LABELS[tx.kind] || tx.kind}
                     </td>
                     <td className="px-4 py-3 text-neutral-600 tabular-nums">
-                      {tx.merchantReference || '—'}
+                      {tx.id ? (
+                        <Link
+                          to={`/admin/payments/${tx.id}`}
+                          className="font-mono font-medium text-primary-600 hover:underline"
+                        >
+                          {tx.merchantReference || `#${tx.id}`}
+                        </Link>
+                      ) : (
+                        tx.merchantReference || '—'
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatVnd(tx.expectedAmountVnd)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums font-medium text-ink">
-                      {formatVnd(tx.receivedAmountVnd)}
+                      {tx.receivedAmountVnd == null
+                        ? '—'
+                        : formatVnd(tx.receivedAmountVnd)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-red-600">
                       {tx.refundDueVnd ? formatVnd(tx.refundDueVnd) : '—'}

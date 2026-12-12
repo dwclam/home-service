@@ -2,8 +2,10 @@ package com.homeservice.payment.repository.specification;
 
 import com.homeservice.payment.dto.request.AdminPaymentSearchFilter;
 import com.homeservice.payment.entity.PaymentTransaction;
+import com.homeservice.payment.entity.Refund;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentStatus;
+import com.homeservice.payment.enums.RefundStatus;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -45,6 +47,15 @@ public final class PaymentTransactionSpecification {
             }
             if (filter.getRefundReason() != null) {
                 predicates.add(cb.equal(root.get("refundReason"), filter.getRefundReason()));
+            }
+            if (Boolean.TRUE.equals(filter.getPendingRefundObligation())) {
+                var settled = query.subquery(Long.class);
+                var refund = settled.from(Refund.class);
+                settled.select(cb.coalesce(cb.sum(refund.<Long>get("settledAmountVnd")), 0L))
+                        .where(cb.equal(refund.get("paymentTransaction"), root),
+                                cb.equal(refund.get("status"), RefundStatus.SUCCEEDED));
+                predicates.add(cb.equal(root.get("status"), PaymentStatus.SUCCEEDED));
+                predicates.add(cb.gt(root.get("refundDueVnd"), settled));
             }
             if (Boolean.TRUE.equals(filter.getNeedsAttention())) {
                 predicates.add(cb.or(

@@ -2,7 +2,6 @@ package com.homeservice.payment.service;
 
 import com.homeservice.account.entity.Account;
 import com.homeservice.admin.service.AdminAccountGuard;
-import com.homeservice.audit.entity.AdminAuditLog;
 import com.homeservice.audit.repository.AdminAuditLogRepository;
 import com.homeservice.audit.service.AdminAuditLogService;
 import com.homeservice.booking.entity.Booking;
@@ -15,24 +14,25 @@ import com.homeservice.payment.dto.request.AdminPaymentSearchFilter;
 import com.homeservice.payment.dto.response.AdminGatewayEventResponse;
 import com.homeservice.payment.dto.response.AdminPaymentDetailResponse;
 import com.homeservice.payment.dto.response.AdminPaymentSummaryResponse;
-import com.homeservice.payment.dto.response.AdminRefundSummaryResponse;
-import com.homeservice.payment.dto.response.PaymentAuditLogResponse;
+import com.homeservice.payment.entity.BookingRefundAccount;
 import com.homeservice.payment.entity.GatewayEvent;
 import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.entity.Refund;
 import com.homeservice.payment.enums.GatewayEventProcessingStatus;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentStatus;
-import com.homeservice.payment.enums.RefundStatus;
 import com.homeservice.payment.exception.PaymentException;
 import com.homeservice.payment.gateway.GatewayNotificationResult;
 import com.homeservice.payment.gateway.GatewayQueryRequest;
 import com.homeservice.payment.gateway.PaymentGateway;
+import com.homeservice.payment.mapper.AdminRefundMapper;
+import com.homeservice.payment.repository.BookingRefundAccountRepository;
 import com.homeservice.payment.repository.GatewayEventRepository;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
 import com.homeservice.payment.repository.RefundRepository;
 import com.homeservice.payment.repository.specification.GatewayEventSpecification;
 import com.homeservice.payment.repository.specification.PaymentTransactionSpecification;
+import com.homeservice.payment.util.RefundTotals;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -40,13 +40,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** UC46: read gateway evidence and reconcile it; never manufacture a successful payment. */
@@ -68,7 +68,8 @@ public class AdminPaymentService {
     private final PaymentSyncRateLimiter syncRateLimiter;
     private final PaymentReconciliationService reconciliationService;
     private final BookingExpirationService bookingExpirationService;
-    private final ObjectMapper json;
+    private final AdminRefundMapper refundMapper;
+    private final BookingRefundAccountRepository refundAccounts;
     private final Clock clock;
     private final TransactionTemplate readOnlyTx;
     private final TransactionTemplate writeTx;
@@ -78,7 +79,8 @@ public class AdminPaymentService {
                                RefundRepository refundRepository, AdminAuditLogRepository auditLogRepository,
                                AdminAuditLogService auditLogService, ManualPaymentResolution manualResolution, PaymentGateway paymentGateway,
                                PaymentSyncRateLimiter syncRateLimiter, PaymentReconciliationService reconciliationService,
-                               BookingExpirationService bookingExpirationService, ObjectMapper json, Clock clock,
+                               BookingExpirationService bookingExpirationService, AdminRefundMapper refundMapper,
+                               BookingRefundAccountRepository refundAccounts, Clock clock,
                                PlatformTransactionManager transactionManager) {
         this.adminAccountGuard = adminAccountGuard;
         this.bookingRepository = bookingRepository;
@@ -92,7 +94,8 @@ public class AdminPaymentService {
         this.syncRateLimiter = syncRateLimiter;
         this.reconciliationService = reconciliationService;
         this.bookingExpirationService = bookingExpirationService;
-        this.json = json;
+        this.refundMapper = refundMapper;
+        this.refundAccounts = refundAccounts;
         this.clock = clock;
         this.readOnlyTx = new TransactionTemplate(transactionManager);
         this.readOnlyTx.setReadOnly(true);
@@ -105,8 +108,12 @@ public class AdminPaymentService {
         Page<PaymentTransaction> page = paymentRepository.findAll(PaymentTransactionSpecification.from(filter),
                 PageRequest.of(filter.getPage(), filter.getSize(), Sort.by(Sort.Direction.DESC, "createdAt", "id")));
         Map<Long, List<Refund>> refunds = loadRefunds(page.getContent());
+        List<Long> bookingIds = page.stream().map(tx -> tx.getBooking().getId()).distinct().toList();
+        Set<Long> submitted = bookingIds.isEmpty() ? Set.of() : refundAccounts.findByBookingIdIn(bookingIds)
+                .stream().map(BookingRefundAccount::getBookingId).collect(Collectors.toSet());
         List<AdminPaymentSummaryResponse> items = page.getContent().stream().map(tx -> {
             AdminPaymentSummaryResponse response = new AdminPaymentSummaryResponse();
+            response.setRefundBankAccountSubmitted(submitted.contains(tx.getBooking().getId()));
             populateSummary(response, tx, refunds.getOrDefault(tx.getId(), List.of()));
             return response;
         }).toList();
@@ -240,12 +247,16 @@ public class AdminPaymentService {
         List<Refund> refunds = loadRefunds(List.of(tx)).getOrDefault(paymentId, List.of());
         AdminPaymentDetailResponse response = new AdminPaymentDetailResponse();
         populateSummary(response, tx, refunds);
+        refundAccounts.findById(tx.getBooking().getId()).ifPresent(account -> {
+            response.setRefundBankAccountSubmitted(true);
+            response.setCustomerRefundBankAccount(refundMapper.account(account));
+        });
         response.setRemainingRefundVnd(tx.getRefundDueVnd() == null ? null : tx.getRefundDueVnd() - response.getRefundedAmountVnd());
-        response.setRefunds(refunds.stream().map(this::toRefund).toList());
+        response.setRefunds(refunds.stream().map(refundMapper::summary).toList());
         response.setGatewayEvents(gatewayEventRepository.findRelatedToPayment(paymentId, tx.getProcessor(), tx.getMerchantReference())
                 .stream().map(this::toGatewayEvent).toList());
         response.setAuditLogs(auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PAYMENT_TRANSACTION", String.valueOf(paymentId))
-                .stream().map(this::toAuditLog).toList());
+                .stream().map(refundMapper::toAuditLog).toList());
         return response;
     }
 
@@ -277,9 +288,9 @@ public class AdminPaymentService {
         response.setStatus(tx.getStatus());
         response.setAllocationStatus(tx.getAllocationStatus());
         response.setRefundDueVnd(tx.getRefundDueVnd());
-        response.setRefundedAmountVnd(refunds.stream().filter(refund -> refund.getStatus() == RefundStatus.SUCCEEDED)
-                .mapToLong(refund -> refund.getSettledAmountVnd() == null ? 0L : refund.getSettledAmountVnd()).sum());
-        response.setHasPendingRefund(refunds.stream().anyMatch(refund -> refund.getStatus() == RefundStatus.PENDING || refund.getStatus() == RefundStatus.UNKNOWN));
+        var totals = RefundTotals.from(refunds);
+        response.setRefundedAmountVnd(totals.settledVnd());
+        response.setHasPendingRefund(totals.hasOpenRefund());
         response.setRefundReason(tx.getRefundReason());
         response.setExpiresAt(tx.getExpiresAt());
         response.setGatewayPaidAt(tx.getGatewayPaidAt());
@@ -287,26 +298,6 @@ public class AdminPaymentService {
         response.setFailureReason(tx.getFailureReason());
         response.setCreatedAt(tx.getCreatedAt());
         response.setUpdatedAt(tx.getUpdatedAt());
-    }
-
-    private AdminRefundSummaryResponse toRefund(Refund refund) {
-        AdminRefundSummaryResponse response = new AdminRefundSummaryResponse();
-        response.setId(refund.getId());
-        response.setProcessor(refund.getProcessor());
-        response.setMerchantRefundReference(refund.getMerchantRefundReference());
-        response.setExternalRefundId(refund.getExternalRefundId());
-        response.setAmountVnd(refund.getAmountVnd());
-        response.setSettledAmountVnd(refund.getSettledAmountVnd());
-        response.setProcessingFeeVnd(refund.getProcessingFeeVnd());
-        response.setStatus(refund.getStatus());
-        response.setRequestedAt(refund.getRequestedAt());
-        response.setSettledAt(refund.getSettledAt());
-        response.setProcessedByAdminId(refund.getProcessedByAdmin() == null ? null : refund.getProcessedByAdmin().getId());
-        response.setProcessedByAdminEmail(refund.getProcessedByAdmin() == null ? null : refund.getProcessedByAdmin().getEmail());
-        response.setFailureReason(refund.getFailureReason());
-        response.setCreatedAt(refund.getCreatedAt());
-        response.setUpdatedAt(refund.getUpdatedAt());
-        return response;
     }
 
     private AdminGatewayEventResponse toGatewayEvent(GatewayEvent event) {
@@ -326,18 +317,6 @@ public class AdminPaymentService {
         response.setVerifiedPayload(event.getVerifiedPayload());
         response.setCreatedAt(event.getCreatedAt());
         response.setUpdatedAt(event.getUpdatedAt());
-        return response;
-    }
-
-    private PaymentAuditLogResponse toAuditLog(AdminAuditLog audit) {
-        PaymentAuditLogResponse response = new PaymentAuditLogResponse();
-        response.setId(audit.getId());
-        response.setAdminId(audit.getAdmin() == null ? null : audit.getAdmin().getId());
-        response.setAdminDisplayName(audit.getAdmin() == null ? null : audit.getAdmin().getDisplayName());
-        response.setAction(audit.getAction());
-        response.setReason(audit.getReason());
-        response.setChanges(audit.getChanges() == null ? null : json.readTree(audit.getChanges()));
-        response.setCreatedAt(audit.getCreatedAt());
         return response;
     }
 

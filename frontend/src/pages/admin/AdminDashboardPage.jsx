@@ -224,12 +224,21 @@ export const AdminDashboardPage = () => {
                   mục cần rà soát (đơn tạm giữ đối soát hoặc giao dịch chưa rõ kết quả).
                 </span>
               </div>
-              <Link
-                to="/admin/bookings"
-                className="text-xs font-semibold text-amber-800 hover:underline shrink-0"
-              >
-                Kiểm tra đơn hàng
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  to="/admin/payments?needsAttention=true"
+                  className="text-xs font-semibold text-amber-800 hover:underline"
+                >
+                  Đối soát giao dịch
+                </Link>
+                <span className="text-amber-300">·</span>
+                <Link
+                  to="/admin/bookings"
+                  className="text-xs font-semibold text-amber-800 hover:underline"
+                >
+                  Kiểm tra đơn hàng
+                </Link>
+              </div>
             </div>
           )}
 

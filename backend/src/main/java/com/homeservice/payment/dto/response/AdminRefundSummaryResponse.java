@@ -1,5 +1,6 @@
 package com.homeservice.payment.dto.response;
 
+import com.homeservice.payment.enums.RefundFailureCode;
 import com.homeservice.payment.enums.RefundStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,6 +14,17 @@ import java.time.Instant;
 public class AdminRefundSummaryResponse {
 
     private Long id;
+    private Long bookingId;
+    private String bookingCode;
+    private Long paymentTransactionId;
+    private String paymentMerchantReference;
+    private Long customerId;
+    private String customerEmail;
+    private String customerDisplayName;
+    private String bankNameSnapshot;
+    private String maskedAccountNumberSnapshot;
+    private String accountHolderNameSnapshot;
+    private RefundFailureCode failureCode;
     private String processor;
     private String merchantRefundReference;
     private String externalRefundId;

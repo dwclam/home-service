@@ -37,11 +37,11 @@ export const ServiceFormModal = ({
     resolver: zodResolver(providerServiceSchema),
     defaultValues: {
       title: '',
-      categoryId: categories[0]?.id || 1,
-      basePriceVnd: 250000,
-      durationMinutes: 60,
+      categoryId: '',
+      basePriceVnd: '',
+      durationMinutes: '',
       description: '',
-      status: SERVICE_STATUS.DRAFT,
+      status: '',
       images: [],
     },
   })
@@ -56,11 +56,11 @@ export const ServiceFormModal = ({
     if (initialData) {
       reset({
         title: initialData.title || '',
-        categoryId: initialData.categoryId || categories[0]?.id || 1,
-        basePriceVnd: initialData.basePriceVnd ?? 250000,
-        durationMinutes: initialData.durationMinutes ?? 60,
+        categoryId: initialData.categoryId ?? '',
+        basePriceVnd: initialData.basePriceVnd ?? '',
+        durationMinutes: initialData.durationMinutes ?? '',
         description: initialData.description || '',
-        status: initialData.status || SERVICE_STATUS.DRAFT,
+        status: initialData.status || '',
         images: (initialData.images || []).map((img, index) => ({
           id: img.id,
           imageUrl: img.imageUrl || '',
@@ -71,11 +71,11 @@ export const ServiceFormModal = ({
     } else {
       reset({
         title: '',
-        categoryId: categories[0]?.id || 1,
-        basePriceVnd: 250000,
-        durationMinutes: 60,
+        categoryId: '',
+        basePriceVnd: '',
+        durationMinutes: '',
         description: '',
-        status: SERVICE_STATUS.DRAFT,
+        status: '',
         images: [],
       })
     }
@@ -144,7 +144,12 @@ export const ServiceFormModal = ({
               required
               error={errors.categoryId?.message}
             >
-              <Select id="service-category" {...register('categoryId')}>
+              <Select
+                id="service-category"
+                error={Boolean(errors.categoryId)}
+                {...register('categoryId')}
+              >
+                <option value="" disabled hidden />
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
@@ -159,7 +164,12 @@ export const ServiceFormModal = ({
               required
               error={errors.status?.message}
             >
-              <Select id="service-status" {...register('status')}>
+              <Select
+                id="service-status"
+                error={Boolean(errors.status)}
+                {...register('status')}
+              >
+                <option value="" disabled hidden />
                 <option
                   value={SERVICE_STATUS.DRAFT}
                   disabled={
@@ -192,7 +202,7 @@ export const ServiceFormModal = ({
                 type="number"
                 step="1000"
                 min="10000"
-                placeholder="250000"
+                placeholder="Nhập giá dịch vụ bằng VND"
                 {...register('basePriceVnd')}
               />
             </FormField>
@@ -208,7 +218,7 @@ export const ServiceFormModal = ({
                 type="number"
                 step="15"
                 min="15"
-                placeholder="60"
+                placeholder="Nhập số phút thực hiện"
                 {...register('durationMinutes')}
               />
             </FormField>

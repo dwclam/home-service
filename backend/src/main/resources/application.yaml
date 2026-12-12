@@ -94,6 +94,7 @@ app:
       deposit-due-minutes: 15
       balance-due-hours: 24
   payment:
+    bank-encryption-key: ${BANK_ACCOUNT_ENCRYPTION_KEY:bmVzdGlmeS1kZXYtdGVzdC1vbmx5LWJhbmstYWVzLWtleS0zMmJ5dGVz}
     enabled: ${PAYMENT_ENABLED:false}
     vnpay:
       environment: ${VNPAY_ENVIRONMENT:sandbox}

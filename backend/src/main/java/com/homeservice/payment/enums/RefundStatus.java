@@ -4,5 +4,9 @@ public enum RefundStatus {
     PENDING,
     UNKNOWN,
     SUCCEEDED,
-    FAILED
+    FAILED;
+
+    public boolean isOpen() {
+        return this == PENDING || this == UNKNOWN;
+    }
 }

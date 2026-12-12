@@ -44,22 +44,43 @@ export const providerServiceSchema = z.object({
     .min(5, 'Tên gói dịch vụ phải có ít nhất 5 ký tự')
     .max(200, 'Tên gói dịch vụ tối đa 200 ký tự'),
 
-  categoryId: z.coerce
-    .number({ invalid_type_error: 'Vui lòng chọn danh mục dịch vụ' })
-    .int('Danh mục không hợp lệ')
-    .positive('Vui lòng chọn danh mục dịch vụ hợp lệ'),
+  categoryId: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? undefined : Number(val)),
+    z
+      .number({
+        error: 'Vui lòng chọn danh mục dịch vụ',
+      })
+      .int('Danh mục không hợp lệ')
+      .positive('Vui lòng chọn danh mục dịch vụ hợp lệ')
+  ),
 
-  basePriceVnd: z.coerce
-    .number({ invalid_type_error: 'Giá niêm yết phải là số nguyên VND' })
-    .int('Giá dịch vụ phải là số nguyên đồng (VND), không dùng số thập phân')
-    .min(10000, 'Giá dịch vụ tối thiểu 10.000 đồng')
-    .max(100000000, 'Giá dịch vụ vượt quá giới hạn cho phép'),
+  basePriceVnd: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? undefined : Number(val)),
+    z
+      .number({
+        error: (issue) =>
+          issue.input === undefined
+            ? 'Vui lòng nhập giá niêm yết'
+            : 'Giá niêm yết phải là số nguyên VND',
+      })
+      .int('Giá dịch vụ phải là số nguyên đồng (VND), không dùng số thập phân')
+      .min(10000, 'Giá dịch vụ tối thiểu 10.000 đồng')
+      .max(100000000, 'Giá dịch vụ vượt quá giới hạn cho phép')
+  ),
 
-  durationMinutes: z.coerce
-    .number({ invalid_type_error: 'Thời lượng phải là số nguyên phút' })
-    .int('Thời lượng phải là số nguyên phút')
-    .min(15, 'Thời lượng thực hiện tối thiểu 15 phút')
-    .max(720, 'Thời lượng thực hiện tối đa 720 phút (12 giờ)'),
+  durationMinutes: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? undefined : Number(val)),
+    z
+      .number({
+        error: (issue) =>
+          issue.input === undefined
+            ? 'Vui lòng nhập thời lượng dự kiến'
+            : 'Thời lượng phải là số nguyên phút',
+      })
+      .int('Thời lượng phải là số nguyên phút')
+      .min(15, 'Thời lượng thực hiện tối thiểu 15 phút')
+      .max(720, 'Thời lượng thực hiện tối đa 720 phút (12 giờ)')
+  ),
 
   description: z
     .string()
@@ -74,7 +95,7 @@ export const providerServiceSchema = z.object({
       SERVICE_STATUS.ARCHIVED,
     ],
     {
-      message: 'Trạng thái dịch vụ không hợp lệ',
+      message: 'Vui lòng chọn trạng thái dịch vụ',
     }
   ),
 
