@@ -284,7 +284,7 @@ export const PAYMENT_STATUS_CONFIG = {
     spin: false,
   },
   SUCCEEDED: {
-    label: 'Thành công',
+    label: 'Đã thu tiền',
     textClass: 'text-emerald-700',
     iconClass: 'text-emerald-600',
     iconName: 'CheckCircle2',
