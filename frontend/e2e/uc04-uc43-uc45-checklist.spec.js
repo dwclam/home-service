@@ -1040,7 +1040,7 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     const panelC = page.locator('section[aria-labelledby="booking-payments-panel-heading"]')
     await expect(panelC).toBeVisible()
     await expect(panelC.getByText('Đang có lượt thanh toán chờ xác minh')).toBeVisible()
-    await expect(panelC.getByText('Chờ đối soát cổng')).toBeVisible()
+    await expect(panelC.getByText('Chưa rõ kết quả')).toBeVisible()
     // Cả Nghĩa vụ hoàn, Còn phải hoàn, Thực thu đều là Chưa xác định
     expect(await panelC.getByText('Chưa xác định').count()).toBeGreaterThanOrEqual(3)
     // Backend sanitize failureReason cho khách, không lộ ghi chú nội bộ

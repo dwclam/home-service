@@ -87,8 +87,8 @@ export const BookingPaymentsPanel = ({
                 configMap={BOOKING_STATUS_CONFIG}
               />
               <span className="text-neutral-500">
-                Cọc: {data.depositPaid ? 'Đã áp dụng' : 'Chưa thanh toán'} · Phần còn lại:{' '}
-                {data.balancePaid ? 'Đã áp dụng' : 'Chưa thanh toán'}
+                Cọc: {data.depositPaid ? 'Đã thanh toán' : 'Chưa thanh toán'} · Phần còn lại:{' '}
+                {data.balancePaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
               </span>
             </div>
           )}

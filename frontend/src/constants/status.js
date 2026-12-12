@@ -263,21 +263,21 @@ export const COMPLAINT_STATUS_CONFIG = {
 
 export const PAYMENT_STATUS_CONFIG = {
   CREATED: {
-    label: 'Khởi tạo',
+    label: 'Mới tạo',
     textClass: 'text-neutral-600',
     iconClass: 'text-neutral-500',
     iconName: 'Clock',
     spin: false,
   },
   PENDING: {
-    label: 'Đang xử lý',
+    label: 'Chờ thanh toán',
     textClass: 'text-amber-700',
     iconClass: 'text-amber-600',
     iconName: 'Clock',
     spin: false,
   },
   UNKNOWN: {
-    label: 'Chờ đối soát cổng',
+    label: 'Chưa rõ kết quả',
     textClass: 'text-amber-700',
     iconClass: 'text-amber-600',
     iconName: 'AlertTriangle',
@@ -313,7 +313,7 @@ export const PAYMENT_KIND_LABELS = {
 
 export const PAYMENT_ALLOCATION_CONFIG = {
   APPLIED: {
-    label: 'Đã áp dụng',
+    label: 'Đã ghi nhận vào đơn',
     textClass: 'text-emerald-700',
     iconClass: 'text-emerald-600',
     iconName: 'CheckCircle2',
@@ -327,7 +327,7 @@ export const PAYMENT_ALLOCATION_CONFIG = {
     spin: false,
   },
   UNRESOLVED: {
-    label: 'Đang đối soát',
+    label: 'Chờ kiểm tra',
     textClass: 'text-amber-700',
     iconClass: 'text-amber-600',
     iconName: 'Clock',
@@ -336,11 +336,11 @@ export const PAYMENT_ALLOCATION_CONFIG = {
 }
 
 export const REFUND_REASON_LABELS = {
-  CANCEL_POLICY: 'Chính sách hủy đơn',
-  DUPLICATE: 'Thu trùng giao dịch',
+  CANCEL_POLICY: 'Hoàn do hủy đơn',
+  DUPLICATE: 'Thanh toán trùng',
   AMOUNT_MISMATCH: 'Sai lệch số tiền',
-  LATE_AFTER_EXPIRY: 'Tiền về sau hạn',
-  INVALID_PHASE: 'Sai giai đoạn đơn',
+  LATE_AFTER_EXPIRY: 'Thanh toán sau khi hết hạn',
+  INVALID_PHASE: 'Đơn không còn hợp lệ để thu',
 }
 
 export const REFUND_STATUS_CONFIG = {

@@ -56,7 +56,7 @@ const PAYMENT_STATUS_OPTIONS = [
 ]
 
 const ALLOCATION_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả phân loại' },
+  { value: 'ALL', label: 'Tất cả trạng thái ghi nhận' },
   { value: 'UNRESOLVED', label: PAYMENT_ALLOCATION_CONFIG.UNRESOLVED.label },
   { value: 'APPLIED', label: PAYMENT_ALLOCATION_CONFIG.APPLIED.label },
   { value: 'RETURN_REQUIRED', label: PAYMENT_ALLOCATION_CONFIG.RETURN_REQUIRED.label },
@@ -489,7 +489,7 @@ export const AdminPaymentsPage = () => {
     },
     {
       key: 'status',
-      title: 'Trạng thái & Phân loại',
+      title: 'Trạng thái & Ghi nhận đơn',
       render: (row) => (
         <div className="space-y-1.5 min-w-[155px]">
           <div>
@@ -505,7 +505,7 @@ export const AdminPaymentsPage = () => {
                 configMap={PAYMENT_ALLOCATION_CONFIG}
               />
             ) : (
-              <span className="text-xs text-neutral-400">Chưa phân loại</span>
+              <span className="text-xs text-neutral-400">Chưa ghi nhận</span>
             )}
           </div>
         </div>
@@ -839,7 +839,7 @@ export const AdminPaymentsPage = () => {
                   htmlFor="payment-allocation"
                   className="block text-xs font-medium text-neutral-600 mb-1"
                 >
-                  Phân loại khoản thu
+                  Ghi nhận vào đơn
                 </label>
                 <Select
                   id="payment-allocation"

@@ -81,7 +81,7 @@ const getPaymentStatusLabel = (status) =>
   PAYMENT_STATUS_CONFIG[status]?.label || status || '—'
 
 const getAllocationLabel = (status) =>
-  status ? PAYMENT_ALLOCATION_CONFIG[status]?.label || status : 'Chưa phân loại'
+  status ? PAYMENT_ALLOCATION_CONFIG[status]?.label || status : 'Chưa ghi nhận'
 
 export const AdminPaymentDetailPage = () => {
   const { paymentId } = useParams()
@@ -716,7 +716,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
             </div>
 
             <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Phân loại khoản thu</dt>
+              <dt className="text-neutral-500">Ghi nhận vào đơn hàng</dt>
               <dd>
                 {payment.allocationStatus ? (
                   <StatusBadge
@@ -724,7 +724,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                     configMap={PAYMENT_ALLOCATION_CONFIG}
                   />
                 ) : (
-                  <span className="text-neutral-400">Chưa phân loại</span>
+                  <span className="text-neutral-400">Chưa ghi nhận</span>
                 )}
               </dd>
             </div>
@@ -1098,7 +1098,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                         afterAllocation !== undefined) &&
                         beforeAllocation !== afterAllocation && (
                           <span>
-                            Phân loại:{' '}
+                            Ghi nhận đơn:{' '}
                             <strong className="text-ink">
                               {getAllocationLabel(beforeAllocation)}
                             </strong>{' '}
