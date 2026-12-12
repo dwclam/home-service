@@ -93,6 +93,7 @@ public class SecurityConfig {
                 paths.matcher("/api/auth/login/provider"), paths.matcher("/api/auth/refresh"),
                 paths.matcher("/api/auth/logout"), paths.matcher("/api/auth/register/customer"),
                 paths.matcher("/api/auth/verify-email"), paths.matcher("/api/auth/resend-verification"),
+                paths.matcher("/api/auth/forgot-password"), paths.matcher("/api/auth/reset-password"),
                 paths.matcher("/api/provider-applications"),
                 paths.matcher("/api/provider-applications/verify-email"),
                 paths.matcher("/api/provider-applications/resend-verification"));
@@ -151,7 +152,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/login/admin",
                                 "/api/auth/login/provider", "/api/auth/register/customer",
-                                "/api/auth/verify-email", "/api/auth/resend-verification", "/api/auth/logout", "/api/auth/refresh").permitAll()
+                                "/api/auth/verify-email", "/api/auth/resend-verification",
+                                "/api/auth/forgot-password", "/api/auth/reset-password",
+                                "/api/auth/logout", "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/provider-applications",
                                 "/api/provider-applications/verify-email",
                                 "/api/provider-applications/resend-verification").permitAll()

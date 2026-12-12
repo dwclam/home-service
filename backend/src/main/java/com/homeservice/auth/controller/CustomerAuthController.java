@@ -1,12 +1,16 @@
 package com.homeservice.auth.controller;
 
 import com.homeservice.auth.dto.request.FirstPasswordChangeRequest;
+import com.homeservice.auth.dto.request.ForgotPasswordRequest;
 import com.homeservice.auth.dto.request.LoginRequest;
 import com.homeservice.auth.dto.request.RegisterCustomerRequest;
 import com.homeservice.auth.dto.request.ResendVerificationRequest;
+import com.homeservice.auth.dto.request.ResetPasswordRequest;
 import com.homeservice.auth.dto.request.VerifyEmailRequest;
 import com.homeservice.auth.dto.response.AccountResponse;
+import com.homeservice.auth.dto.response.ForgotPasswordResponse;
 import com.homeservice.auth.dto.response.LoginResponse;
+import com.homeservice.auth.dto.response.PasswordResetResponse;
 import com.homeservice.auth.dto.response.RegistrationResponse;
 import com.homeservice.auth.exception.InvalidRefreshTokenException;
 import com.homeservice.auth.service.CustomerAuthService;
@@ -97,6 +101,23 @@ public class CustomerAuthController {
         RefreshTokenService.TokenPair result = auth.changeFirstPassword(
                 account.getId(), body.getCurrentPassword(), body.getNewPassword(), request.getRemoteAddr());
         return finishLogin(request, response, result);
+    }
+
+    @PostMapping("/forgot-password")
+    public ForgotPasswordResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest body,
+                                                 HttpServletRequest request) {
+        loginRateLimiter.check(body.getEmail(), request.getRemoteAddr());
+        return auth.requestPasswordReset(body.getEmail());
+    }
+
+    @PostMapping("/reset-password")
+    public PasswordResetResponse resetPassword(@Valid @RequestBody ResetPasswordRequest body,
+                                               HttpServletRequest request, HttpServletResponse response) {
+        loginRateLimiter.check(body.getEmail(), request.getRemoteAddr());
+        PasswordResetResponse result = auth.resetPassword(body.getEmail(), body.getCode(), body.getNewPassword());
+        cookies.clear(response);
+        csrf.saveToken(null, request, response);
+        return result;
     }
 
     private LoginResponse finishLogin(HttpServletRequest request, HttpServletResponse response,
