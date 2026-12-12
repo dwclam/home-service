@@ -98,6 +98,7 @@ Phân trang trong `data`: `items` luôn là mảng; `page`, `size`, `totalElemen
 | `status` | PaymentStatus | So sánh đúng trạng thái |
 | `allocationStatus` | PaymentAllocationStatus | So sánh đúng phân loại khoản thu |
 | `refundReason` | RefundReason | So sánh đúng lý do phát sinh nghĩa vụ hoàn |
+| `pendingRefundObligation` | Boolean | `true` lọc các giao dịch `SUCCEEDED` còn nợ sau khi trừ toàn bộ số tiền đã thực hoàn. |
 | `needsAttention` | Boolean | true: `status=UNKNOWN` OR `allocationStatus=UNRESOLVED` OR `allocationStatus=RETURN_REQUIRED` OR `refundDueVnd > 0` |
 | `keyword` | String | Trim, không phân biệt hoa thường; chứa chuỗi trong `merchantReference`, `externalTransactionId`, `booking.bookingCode`. `%`/`_` được tìm như ký tự thường |
 | `createdFrom`, `createdTo` | Instant ISO-8601 | `createdAt >= createdFrom`, `createdAt < createdTo` |
@@ -168,6 +169,7 @@ curl -sS --get "$API_BASE/api/v1/admin/payments" \
 
 Trả `AdminPaymentDetailResponse` **phẳng**: toàn bộ field summary ở cấp `data`, cộng `remainingRefundVnd`, `refunds`, `gatewayEvents`, `auditLogs`; không có object `summary` lồng bên trong.
 
+- Summary có thêm `refundBankAccountSubmitted`. Detail có `customerRefundBankAccount` chứa tài khoản hiện tại mà khách đã nhập. Thao tác chuyển khoản dùng snapshot của lệnh hoàn ở [UC50](UC50_HOAN_TIEN_KHACH_HANG.md).
 - `refunds`: các lần hoàn gắn với payment, theo `createdAt ASC`; rỗng `[]` khi chưa có dữ liệu.
 - `gatewayEvents`: event gắn trực tiếp payment **hoặc** cùng `(processor, merchantReference)`; mỗi ID một lần, sort `receivedAt ASC, id ASC`. Vì vậy có thể thấy event chưa có `paymentTransactionId` nhưng khớp tham chiếu.
 - `auditLogs`: audit có `entityType=PAYMENT_TRANSACTION`, `entityId=paymentId`, sort `createdAt DESC`. Audit riêng của reprocess có `entityType=GATEWAY_EVENT`, **không nằm trong mảng này**; UC46 hiện không có API đọc riêng danh sách audit event.
@@ -608,7 +610,7 @@ Nguồn: [DTO](../backend/src/main/java/com/homeservice/payment/dto/response/Adm
 | --- | --- | --- | --- |
 | `id` | integer | Không | Refund ID |
 | `processor`, `merchantRefundReference` | string | Không | Cổng và mã yêu cầu hoàn |
-| `externalRefundId` | string | Có | Mã hoàn bên cổng |
+| `externalRefundId` | string | Có | Mã hoàn bên cổng hoặc mã giao dịch chuyển khoản ngân hàng |
 | `amountVnd` | integer | Không | Tiền yêu cầu hoàn |
 | `settledAmountVnd`, `processingFeeVnd` | integer | Có | Tiền thực hoàn / phí đã biết |
 | `status` | RefundStatus | Không | Trạng thái lần hoàn |

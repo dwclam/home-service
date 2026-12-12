@@ -23,6 +23,7 @@ public class AdminPaymentSearchFilter {
     private PaymentAllocationStatus allocationStatus;
     private RefundReason refundReason;
     private Boolean needsAttention;
+    private Boolean pendingRefundObligation;
     private String keyword;
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

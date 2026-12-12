@@ -12,6 +12,7 @@ import java.util.List;
 public class AdminPaymentDetailResponse extends AdminPaymentSummaryResponse {
 
     private Long remainingRefundVnd;
+    private AdminRefundBankAccountResponse customerRefundBankAccount;
     private List<AdminRefundSummaryResponse> refunds = List.of();
     private List<AdminGatewayEventResponse> gatewayEvents = List.of();
     private List<PaymentAuditLogResponse> auditLogs = List.of();

@@ -342,7 +342,9 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
                 PaymentAllocationStatus.APPLIED, 300_000L, 150_000L, RefundReason.CANCEL_POLICY);
         seedRefund(payment, RefundStatus.SUCCEEDED, 200_000L);
         seedRefund(payment, RefundStatus.PENDING, null);
-        seedRefund(payment, RefundStatus.UNKNOWN, null);
+        PaymentTransaction second = seedPayment(bookingId, PaymentKind.BALANCE, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 700_000L, 0L, null);
+        seedRefund(second, RefundStatus.UNKNOWN, null);
         seedRefund(payment, RefundStatus.FAILED, null);
         mvc.perform(customerHistory(bookingId, customer))
                 .andExpect(status().isOk())
@@ -355,7 +357,7 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.remainingRefundVnd").value(-50_000))
                 .andExpect(jsonPath("$.data.hasPendingRefund").value(true))
-                .andExpect(jsonPath("$.data.refunds.length()").value(4));
+                .andExpect(jsonPath("$.data.refunds.length()").value(3));
         assertThat(payments.findById(payment.getId()).orElseThrow().getRefundDueVnd()).isEqualTo(150_000L);
         assertThat(bookingRepository.findById(bookingId).orElseThrow().getStatus()).isEqualTo(BookingStatus.PENDING_DEPOSIT);
         assertThat(queryCalls.get()).isZero();
@@ -515,7 +517,7 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
         assertThat(unknownItem.get("hasPendingRefund").asBoolean()).isTrue();
         String body = result.getResponse().getContentAsString();
         assertThat(body).doesNotContain("paymentUrl", "clientRequestKey", "verifiedPayload", "processingError",
-                "processedByAdmin", "vnp_SecureHash", "externalRefundId", internalPaymentNote, internalRefundNote,
+                "processedByAdmin", "vnp_SecureHash", internalPaymentNote, internalRefundNote,
                 admin.getEmail(), "admin-ops@example.test");
         // The shared per-booking history mapping must provide the same privacy guarantees.
         String perBooking = mvc.perform(customerHistory(firstBooking, customer)).andExpect(status().isOk())

@@ -19,6 +19,17 @@ public class PaymentProperties {
     public static final String ENV_SANDBOX = "sandbox";
     public static final String ENV_LIVE = "live";
 
+    public static final String DEV_BANK_KEY = "bmVzdGlmeS1kZXYtdGVzdC1vbmx5LWJhbmstYWVzLWtleS0zMmJ5dGVz";
+    private String bankEncryptionKey;
+
+    public String getBankEncryptionKey() {
+        return bankEncryptionKey;
+    }
+
+    public void setBankEncryptionKey(String bankEncryptionKey) {
+        this.bankEncryptionKey = bankEncryptionKey;
+    }
+
     private boolean enabled = false;
     private Vnpay vnpay = new Vnpay();
 
