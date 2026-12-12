@@ -335,6 +335,64 @@ export const PAYMENT_ALLOCATION_CONFIG = {
   },
 }
 
+/**
+ * 8 trạng thái hiển thị thống nhất gộp từ (status, allocationStatus) của giao dịch thanh toán.
+ * Ràng buộc DB đảm bảo allocationStatus chỉ khác null khi status === 'SUCCEEDED'.
+ */
+export const PAYMENT_DISPLAY_STATUS_CONFIG = {
+  CREATED: PAYMENT_STATUS_CONFIG.CREATED,
+  PENDING: PAYMENT_STATUS_CONFIG.PENDING,
+  UNKNOWN: PAYMENT_STATUS_CONFIG.UNKNOWN,
+  SUCCEEDED_APPLIED: {
+    label: 'Đã thu tiền',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  SUCCEEDED_RETURN_REQUIRED: {
+    label: 'Đã thu · Cần hoàn lại',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED_UNRESOLVED: {
+    label: 'Đã thu · Chờ kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  FAILED: PAYMENT_STATUS_CONFIG.FAILED,
+  EXPIRED: PAYMENT_STATUS_CONFIG.EXPIRED,
+}
+
+export const getPaymentDisplayStatus = (status, allocationStatus) => {
+  if (status === 'SUCCEEDED') {
+    if (allocationStatus === 'RETURN_REQUIRED') return 'SUCCEEDED_RETURN_REQUIRED'
+    if (allocationStatus === 'UNRESOLVED') return 'SUCCEEDED_UNRESOLVED'
+    return 'SUCCEEDED_APPLIED'
+  }
+  return status
+}
+
+export const parseAdminPaymentStatusFilter = (displayStatus) => {
+  if (!displayStatus || displayStatus === 'ALL') {
+    return { status: 'ALL', allocationStatus: 'ALL' }
+  }
+  if (displayStatus === 'SUCCEEDED_APPLIED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'APPLIED' }
+  }
+  if (displayStatus === 'SUCCEEDED_RETURN_REQUIRED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'RETURN_REQUIRED' }
+  }
+  if (displayStatus === 'SUCCEEDED_UNRESOLVED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'UNRESOLVED' }
+  }
+  return { status: displayStatus, allocationStatus: 'ALL' }
+}
+
 export const REFUND_REASON_LABELS = {
   CANCEL_POLICY: 'Hoàn do hủy đơn',
   DUPLICATE: 'Thanh toán trùng',

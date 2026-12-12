@@ -17,12 +17,13 @@ import {
 } from '../../features/admin/paymentReconciliationApi'
 import {
   BOOKING_STATUS_CONFIG,
-  PAYMENT_STATUS_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
-  PAYMENT_ALLOCATION_CONFIG,
   REFUND_REASON_LABELS,
   GATEWAY_EVENT_TYPE_LABELS,
   GATEWAY_EVENT_STATUS_CONFIG,
+  getPaymentDisplayStatus,
+  parseAdminPaymentStatusFilter,
 } from '../../constants/status'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -47,19 +48,23 @@ const KIND_OPTIONS = [
 
 const PAYMENT_STATUS_OPTIONS = [
   { value: 'ALL', label: 'Tất cả trạng thái' },
-  { value: 'CREATED', label: PAYMENT_STATUS_CONFIG.CREATED.label },
-  { value: 'PENDING', label: PAYMENT_STATUS_CONFIG.PENDING.label },
-  { value: 'UNKNOWN', label: PAYMENT_STATUS_CONFIG.UNKNOWN.label },
-  { value: 'SUCCEEDED', label: PAYMENT_STATUS_CONFIG.SUCCEEDED.label },
-  { value: 'FAILED', label: PAYMENT_STATUS_CONFIG.FAILED.label },
-  { value: 'EXPIRED', label: PAYMENT_STATUS_CONFIG.EXPIRED.label },
-]
-
-const ALLOCATION_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả trạng thái ghi nhận' },
-  { value: 'UNRESOLVED', label: PAYMENT_ALLOCATION_CONFIG.UNRESOLVED.label },
-  { value: 'APPLIED', label: PAYMENT_ALLOCATION_CONFIG.APPLIED.label },
-  { value: 'RETURN_REQUIRED', label: PAYMENT_ALLOCATION_CONFIG.RETURN_REQUIRED.label },
+  { value: 'CREATED', label: PAYMENT_DISPLAY_STATUS_CONFIG.CREATED.label },
+  { value: 'PENDING', label: PAYMENT_DISPLAY_STATUS_CONFIG.PENDING.label },
+  { value: 'UNKNOWN', label: PAYMENT_DISPLAY_STATUS_CONFIG.UNKNOWN.label },
+  {
+    value: 'SUCCEEDED_APPLIED',
+    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_APPLIED.label,
+  },
+  {
+    value: 'SUCCEEDED_RETURN_REQUIRED',
+    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_RETURN_REQUIRED.label,
+  },
+  {
+    value: 'SUCCEEDED_UNRESOLVED',
+    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_UNRESOLVED.label,
+  },
+  { value: 'FAILED', label: PAYMENT_DISPLAY_STATUS_CONFIG.FAILED.label },
+  { value: 'EXPIRED', label: PAYMENT_DISPLAY_STATUS_CONFIG.EXPIRED.label },
 ]
 
 const REFUND_REASON_OPTIONS = [
@@ -92,8 +97,7 @@ const formatVndOrUnknown = (amount) =>
 const DEFAULT_PAYMENT_FILTERS = {
   keyword: '',
   kind: 'ALL',
-  status: 'ALL',
-  allocationStatus: 'ALL',
+  displayStatus: 'ALL',
   refundReason: 'ALL',
   needsAttention: false,
   pendingRefundObligation: false,
@@ -184,9 +188,14 @@ export const AdminPaymentsPage = () => {
     const fetchPayments = async () => {
       setPaymentsLoading(true)
       try {
+        const { status, allocationStatus } = parseAdminPaymentStatusFilter(
+          paymentApplied.displayStatus
+        )
         const data = await getAdminPayments(
           {
             ...paymentApplied,
+            status,
+            allocationStatus,
             page: paymentPage,
             size: PAGE_SIZE,
           },
@@ -396,8 +405,7 @@ export const AdminPaymentsPage = () => {
   const hasActivePaymentFilters =
     Boolean(paymentApplied.keyword.trim()) ||
     paymentApplied.kind !== 'ALL' ||
-    paymentApplied.status !== 'ALL' ||
-    paymentApplied.allocationStatus !== 'ALL' ||
+    paymentApplied.displayStatus !== 'ALL' ||
     paymentApplied.refundReason !== 'ALL' ||
     paymentApplied.needsAttention ||
     paymentApplied.pendingRefundObligation ||
@@ -489,25 +497,13 @@ export const AdminPaymentsPage = () => {
     },
     {
       key: 'status',
-      title: 'Trạng thái & Ghi nhận đơn',
+      title: 'Trạng thái',
       render: (row) => (
-        <div className="space-y-1.5 min-w-[155px]">
-          <div>
-            <StatusBadge
-              status={row.status}
-              configMap={PAYMENT_STATUS_CONFIG}
-            />
-          </div>
-          <div>
-            {row.allocationStatus ? (
-              <StatusBadge
-                status={row.allocationStatus}
-                configMap={PAYMENT_ALLOCATION_CONFIG}
-              />
-            ) : (
-              <span className="text-xs text-neutral-400">Chưa ghi nhận</span>
-            )}
-          </div>
+        <div className="min-w-[165px]">
+          <StatusBadge
+            status={getPaymentDisplayStatus(row.status, row.allocationStatus)}
+            configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
+          />
         </div>
       ),
     },
@@ -817,13 +813,16 @@ export const AdminPaymentsPage = () => {
                   htmlFor="payment-status"
                   className="block text-xs font-medium text-neutral-600 mb-1"
                 >
-                  Trạng thái giao dịch
+                  Trạng thái
                 </label>
                 <Select
                   id="payment-status"
-                  value={paymentDraft.status}
+                  value={paymentDraft.displayStatus}
                   onChange={(e) =>
-                    setPaymentDraft((prev) => ({ ...prev, status: e.target.value }))
+                    setPaymentDraft((prev) => ({
+                      ...prev,
+                      displayStatus: e.target.value,
+                    }))
                   }
                 >
                   {PAYMENT_STATUS_OPTIONS.map((opt) => (
@@ -834,32 +833,7 @@ export const AdminPaymentsPage = () => {
                 </Select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="payment-allocation"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
-                >
-                  Ghi nhận vào đơn
-                </label>
-                <Select
-                  id="payment-allocation"
-                  value={paymentDraft.allocationStatus}
-                  onChange={(e) =>
-                    setPaymentDraft((prev) => ({
-                      ...prev,
-                      allocationStatus: e.target.value,
-                    }))
-                  }
-                >
-                  {ALLOCATION_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div>
+              <div className="md:col-span-2">
                 <label
                   htmlFor="payment-refund-reason"
                   className="block text-xs font-medium text-neutral-600 mb-1"

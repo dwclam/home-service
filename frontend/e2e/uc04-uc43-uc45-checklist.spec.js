@@ -1024,7 +1024,7 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     await expect(panelB.getByText('200.000 đ').first()).toBeVisible() // Đã thực hoàn 200k
     await expect(panelB.getByText('600.000 đ').first()).toBeVisible() // Còn phải hoàn toàn đơn 600k
     await expect(panelB.getByText('-50.000 đ · Hoàn vượt nghĩa vụ')).toBeVisible() // Giữ nguyên số âm ở Payment #1!
-    await expect(panelB.getByText('Cần hoàn lại', { exact: true })).toBeVisible() // RETURN_REQUIRED
+    await expect(panelB.getByText('Đã thu · Cần hoàn lại', { exact: true })).toBeVisible() // RETURN_REQUIRED
     await expect(
       panelB.getByText('Số tiền thực thu không khớp yêu cầu — cần hoàn lại')
     ).toBeVisible() // AMOUNT_MISMATCH

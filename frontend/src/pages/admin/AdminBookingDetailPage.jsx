@@ -34,9 +34,10 @@ import {
   SETTLEMENT_STATUS,
   SETTLEMENT_STATUS_CONFIG,
   BANK_VERIFICATION_CONFIG,
-  PAYMENT_STATUS_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   ACTOR_TYPE_LABELS,
   TERMINATION_REASON_LABELS,
+  getPaymentDisplayStatus,
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
@@ -696,8 +697,11 @@ export const AdminBookingDetailPage = () => {
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge
-                        status={tx.status}
-                        configMap={PAYMENT_STATUS_CONFIG}
+                        status={getPaymentDisplayStatus(
+                          tx.status,
+                          tx.allocationStatus
+                        )}
+                        configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
                       />
                     </td>
                     <td className="px-4 py-3 text-neutral-500 tabular-nums">

@@ -9,10 +9,10 @@ import {
 
 import {
   BOOKING_STATUS_CONFIG,
-  PAYMENT_ALLOCATION_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
-  PAYMENT_STATUS_CONFIG,
   REFUND_STATUS_CONFIG,
+  getPaymentDisplayStatus,
 } from '../../../constants/status'
 import { REFUND_REASON_LABELS } from '../customerPaymentApi'
 import { formatDateTimeVi } from '../../../lib/date'
@@ -250,15 +250,12 @@ export const BookingPaymentsPanel = ({
                           {payment.merchantReference}
                         </span>
                         <StatusBadge
-                          status={payment.status}
-                          configMap={PAYMENT_STATUS_CONFIG}
+                          status={getPaymentDisplayStatus(
+                            payment.status,
+                            payment.allocationStatus
+                          )}
+                          configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
                         />
-                        {payment.allocationStatus && (
-                          <StatusBadge
-                            status={payment.allocationStatus}
-                            configMap={PAYMENT_ALLOCATION_CONFIG}
-                          />
-                        )}
                       </div>
 
                       <Link

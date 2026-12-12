@@ -20,10 +20,11 @@ import {
 import { BookingPaymentsPanel } from '../../features/payment/components/BookingPaymentsPanel'
 import {
   BOOKING_STATUS_CONFIG,
-  PAYMENT_ALLOCATION_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
   PAYMENT_STATUS_CONFIG,
   REFUND_STATUS_CONFIG,
+  getPaymentDisplayStatus,
 } from '../../constants/status'
 import { formatDateTimeVi, parseLocalDateKey } from '../../lib/date'
 import { Button } from '../../components/ui/Button'
@@ -653,15 +654,12 @@ export const CustomerPaymentHistoryPage = () => {
                             {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
                           </span>
                           <StatusBadge
-                            status={item.status}
-                            configMap={PAYMENT_STATUS_CONFIG}
+                            status={getPaymentDisplayStatus(
+                              item.status,
+                              item.allocationStatus
+                            )}
+                            configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
                           />
-                          {item.allocationStatus && (
-                            <StatusBadge
-                              status={item.allocationStatus}
-                              configMap={PAYMENT_ALLOCATION_CONFIG}
-                            />
-                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 shrink-0 text-xs">

@@ -30,14 +30,14 @@ import {
 import { createAdminRefund } from '../../features/admin/refundApi'
 import {
   BOOKING_STATUS_CONFIG,
-  PAYMENT_STATUS_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
-  PAYMENT_ALLOCATION_CONFIG,
   REFUND_REASON_LABELS,
   REFUND_STATUS_CONFIG,
   REFUND_FAILURE_CODE_LABELS,
   GATEWAY_EVENT_TYPE_LABELS,
   GATEWAY_EVENT_STATUS_CONFIG,
+  getPaymentDisplayStatus,
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
@@ -77,11 +77,10 @@ const formatVnd = (amount) =>
 const formatVndOrUnknown = (amount, fallback = 'Chưa xác định') =>
   amount === null || amount === undefined ? fallback : formatVnd(amount)
 
-const getPaymentStatusLabel = (status) =>
-  PAYMENT_STATUS_CONFIG[status]?.label || status || '—'
-
-const getAllocationLabel = (status) =>
-  status ? PAYMENT_ALLOCATION_CONFIG[status]?.label || status : 'Chưa ghi nhận'
+const getPaymentDisplayLabel = (status, allocationStatus) => {
+  const key = getPaymentDisplayStatus(status, allocationStatus)
+  return PAYMENT_DISPLAY_STATUS_CONFIG[key]?.label || status || '—'
+}
 
 export const AdminPaymentDetailPage = () => {
   const { paymentId } = useParams()
@@ -375,15 +374,12 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               Chi tiết giao dịch
             </h1>
             <StatusBadge
-              status={payment.status}
-              configMap={PAYMENT_STATUS_CONFIG}
+              status={getPaymentDisplayStatus(
+                payment.status,
+                payment.allocationStatus
+              )}
+              configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
             />
-            {payment.allocationStatus && (
-              <StatusBadge
-                status={payment.allocationStatus}
-                configMap={PAYMENT_ALLOCATION_CONFIG}
-              />
-            )}
           </div>
 
           <p className="font-mono text-xs text-neutral-500 break-all">
@@ -712,20 +708,6 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                 }`}
               >
                 {formatVndOrUnknown(payment.processingFeeVnd)}
-              </dd>
-            </div>
-
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Ghi nhận vào đơn hàng</dt>
-              <dd>
-                {payment.allocationStatus ? (
-                  <StatusBadge
-                    status={payment.allocationStatus}
-                    configMap={PAYMENT_ALLOCATION_CONFIG}
-                  />
-                ) : (
-                  <span className="text-neutral-400">Chưa ghi nhận</span>
-                )}
               </dd>
             </div>
 
@@ -1086,28 +1068,14 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                         <span>
                           Trạng thái:{' '}
                           <strong className="text-ink">
-                            {getPaymentStatusLabel(beforeStatus)}
+                            {getPaymentDisplayLabel(beforeStatus, beforeAllocation)}
                           </strong>{' '}
                           →{' '}
                           <strong className="text-ink">
-                            {getPaymentStatusLabel(afterStatus)}
+                            {getPaymentDisplayLabel(afterStatus, afterAllocation)}
                           </strong>
                         </span>
                       )}
-                      {(beforeAllocation !== undefined ||
-                        afterAllocation !== undefined) &&
-                        beforeAllocation !== afterAllocation && (
-                          <span>
-                            Ghi nhận đơn:{' '}
-                            <strong className="text-ink">
-                              {getAllocationLabel(beforeAllocation)}
-                            </strong>{' '}
-                            →{' '}
-                            <strong className="text-ink">
-                              {getAllocationLabel(afterAllocation)}
-                            </strong>
-                          </span>
-                        )}
                       {gatewayOutcome && (
                         <span>
                           Kết quả cổng:{' '}
