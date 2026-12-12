@@ -306,6 +306,103 @@ export const PAYMENT_STATUS_CONFIG = {
   },
 }
 
+export const PAYMENT_KIND_LABELS = {
+  DEPOSIT: 'Đặt cọc',
+  BALANCE: 'Phần còn lại',
+}
+
+export const PAYMENT_ALLOCATION_CONFIG = {
+  UNRESOLVED: {
+    label: 'Chưa phân loại',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  APPLIED: {
+    label: 'Đã áp vào đơn',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  RETURN_REQUIRED: {
+    label: 'Cần hoàn trả',
+    textClass: 'text-red-600',
+    iconClass: 'text-red-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+}
+
+export const REFUND_REASON_LABELS = {
+  CANCEL_POLICY: 'Chính sách hủy đơn',
+  DUPLICATE: 'Thu trùng giao dịch',
+  AMOUNT_MISMATCH: 'Sai lệch số tiền',
+  LATE_AFTER_EXPIRY: 'Tiền về sau hạn',
+  INVALID_PHASE: 'Sai giai đoạn đơn',
+}
+
+export const REFUND_STATUS_CONFIG = {
+  PENDING: {
+    label: 'Đang chờ hoàn',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  UNKNOWN: {
+    label: 'Chưa rõ kết quả',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED: {
+    label: 'Đã hoàn thành công',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  FAILED: {
+    label: 'Hoàn tiền thất bại',
+    textClass: 'text-red-600',
+    iconClass: 'text-red-600',
+    iconName: 'XCircle',
+    spin: false,
+  },
+}
+
+export const GATEWAY_EVENT_TYPE_LABELS = {
+  PAYMENT: 'Thu tiền',
+  REFUND: 'Hoàn tiền',
+}
+
+export const GATEWAY_EVENT_STATUS_CONFIG = {
+  RECEIVED: {
+    label: 'Đã tiếp nhận',
+    textClass: 'text-sky-700',
+    iconClass: 'text-sky-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  APPLIED: {
+    label: 'Đã xử lý',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  NEEDS_REVIEW: {
+    label: 'Cần kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+}
+
 export const ALL_STATUS_CONFIG = {
   ...BOOKING_STATUS_CONFIG,
   ...SERVICE_STATUS_CONFIG,

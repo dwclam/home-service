@@ -17,12 +17,15 @@ import { ProviderAvailabilityPage } from '../pages/provider/ProviderAvailability
 import { ProviderBookingsPage } from '../pages/provider/ProviderBookingsPage'
 import { ProviderReviewsPage } from '../pages/provider/ProviderReviewsPage'
 import { ProviderChatPage } from '../pages/provider/ProviderChatPage'
+import { ProviderEarningsPage } from '../pages/provider/ProviderEarningsPage'
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage'
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage'
 import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage'
 import { AdminProviderApplicationsPage } from '../pages/admin/AdminProviderApplicationsPage'
 import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage'
 import { AdminBookingDetailPage } from '../pages/admin/AdminBookingDetailPage'
+import { AdminPaymentsPage } from '../pages/admin/AdminPaymentsPage'
+import { AdminPaymentDetailPage } from '../pages/admin/AdminPaymentDetailPage'
 import { AdminComplaintsPage } from '../pages/admin/AdminComplaintsPage'
 import { AdminComplaintDetailPage } from '../pages/admin/AdminComplaintDetailPage'
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage'
@@ -226,6 +229,10 @@ export const router = createBrowserRouter([
         element: <ProviderChatPage />,
       },
       {
+        path: 'earnings',
+        element: <ProviderEarningsPage />,
+      },
+      {
         path: 'profile',
         element: <ProviderProfilePage />,
       },
@@ -258,6 +265,14 @@ export const router = createBrowserRouter([
       {
         path: 'bookings/:bookingId',
         element: <AdminBookingDetailPage />,
+      },
+      {
+        path: 'payments',
+        element: <AdminPaymentsPage />,
+      },
+      {
+        path: 'payments/:paymentId',
+        element: <AdminPaymentDetailPage />,
       },
       {
         path: 'complaints',

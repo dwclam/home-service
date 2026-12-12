@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ClipboardList,
+  CreditCard,
   LifeBuoy,
   FileBarChart2,
   Layers,
@@ -50,6 +51,11 @@ export const AdminLayout = () => {
       to: '/admin/bookings',
       label: 'Quản lý Đơn hàng',
       icon: ClipboardList,
+    },
+    {
+      to: '/admin/payments',
+      label: 'Đối soát giao dịch',
+      icon: CreditCard,
     },
     {
       to: '/admin/complaints',
