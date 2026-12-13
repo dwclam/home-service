@@ -713,27 +713,12 @@ export const CreateBookingPage = () => {
                 </div>
 
                 {!isServicePickerOpen ? (
-                  <div className="flex items-start justify-between gap-3 min-w-0">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm font-semibold text-ink leading-snug break-words">
-                        {selectedService.title}
-                      </p>
-                      <p className="text-xs text-neutral-500">
-                        {selectedService.providerName || 'Nhà cung cấp'}
-                        {selectedService.categoryName
-                          ? ` · ${selectedService.categoryName}`
-                          : ''}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0 space-y-0.5 tabular-nums">
-                      <p className="text-sm font-bold text-ink whitespace-nowrap">
-                        {formatVnd(selectedService.basePriceVnd)}
-                      </p>
-                      <p className="text-xs text-neutral-500 whitespace-nowrap">
-                        {selectedService.durationMinutes} phút
-                      </p>
-                    </div>
-                  </div>
+                  <p className="text-sm text-neutral-600 leading-snug break-words">
+                    Đang chọn:{' '}
+                    <strong className="font-semibold text-ink">
+                      {selectedService.title}
+                    </strong>
+                  </p>
                 ) : (
                   <div className="space-y-3">
                     <div className="relative">

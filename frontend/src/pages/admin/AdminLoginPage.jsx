@@ -200,7 +200,7 @@ export const AdminLoginPage = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="focus:outline-none hover:text-neutral-600 transition-colors cursor-pointer"
+                    className="outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded hover:text-neutral-600 transition-colors cursor-pointer"
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
                     {showPassword ? (

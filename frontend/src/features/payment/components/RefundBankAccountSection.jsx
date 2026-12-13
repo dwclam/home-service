@@ -123,21 +123,13 @@ export const RefundBankAccountSection = ({
   return (
     <div
       id="refund-bank-account"
-      className={`rounded-md border p-4 space-y-3.5 ${
-        canSubmitRefundBankAccount && !refundBankAccount
-          ? 'border-amber-200 bg-amber-50/50'
-          : 'border-neutral-200 bg-neutral-50/60'
-      }`}
+      className="border-t border-neutral-100 pt-4 space-y-3.5"
     >
       {/* Tiêu đề khối */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <Landmark
-            className={`w-4 h-4 shrink-0 ${
-              canSubmitRefundBankAccount && !refundBankAccount
-                ? 'text-amber-700'
-                : 'text-primary-600'
-            }`}
+            className="w-4 h-4 shrink-0 text-neutral-500"
             aria-hidden="true"
           />
           <h3 className="text-sm font-semibold text-ink">
@@ -168,7 +160,7 @@ export const RefundBankAccountSection = ({
       {/* Thông tin tài khoản đã cung cấp */}
       {refundBankAccount && !showForm && (
         <div className="space-y-2.5">
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-white border border-neutral-200 rounded-md p-3.5">
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs border-t border-b border-neutral-100 py-3">
             <div>
               <dt className="text-neutral-500">Ngân hàng</dt>
               <dd className="mt-0.5 font-semibold text-ink">
@@ -190,11 +182,10 @@ export const RefundBankAccountSection = ({
           </dl>
 
           {hasPendingRefund ? (
-            <p className="text-xs text-amber-700 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <p className="text-xs text-neutral-600 flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
               <span>
-                Đang có lệnh hoàn tiền chờ xử lý. Tạm thời không thể thay đổi
-                tài khoản nhận hoàn trong lúc quản trị viên đang chuyển khoản.
+                Đang có lệnh hoàn tiền chờ xử lý nên tạm thời chưa thể thay đổi tài khoản.
               </span>
             </p>
           ) : canSubmitRefundBankAccount ? (
@@ -204,8 +195,7 @@ export const RefundBankAccountSection = ({
                 aria-hidden="true"
               />
               <span>
-                Quản trị viên sẽ hoàn tiền vào tài khoản này. Bạn vẫn có thể cập
-                nhật trước khi lệnh hoàn được tạo.
+                Quản trị viên sẽ chuyển khoản hoàn tiền vào tài khoản này.
               </span>
             </p>
           ) : null}
@@ -226,11 +216,11 @@ export const RefundBankAccountSection = ({
       {/* Form nhập / sửa tài khoản nhận hoàn — chỉ hiển thị khi canSubmitRefundBankAccount === true */}
       {showForm && (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
-          <p className="text-xs text-neutral-700 leading-relaxed">
+          <p className="text-xs text-neutral-600">
             {isUpdatingExisting ? (
               <>
-                Nhập lại đầy đủ thông tin tài khoản mới để thay thế tài khoản đã
-                lưu ({refundBankAccount.bankName} ·{' '}
+                Nhập lại thông tin tài khoản mới để thay thế ({refundBankAccount.bankName}{' '}
+                ·{' '}
                 <span className="font-mono">
                   {refundBankAccount.maskedAccountNumber}
                 </span>
@@ -238,7 +228,7 @@ export const RefundBankAccountSection = ({
               </>
             ) : (
               <>
-                Đơn đặt lịch này có khoản cần hoàn
+                Nhập thông tin tài khoản ngân hàng chính xác để nhận khoản hoàn
                 {remainingAmountLabel ? (
                   <>
                     {' '}
@@ -247,8 +237,7 @@ export const RefundBankAccountSection = ({
                     </strong>
                   </>
                 ) : null}
-                . Vui lòng nhập chính xác thông tin tài khoản ngân hàng để quản
-                trị viên chuyển khoản hoàn tiền cho bạn.
+                .
               </>
             )}
           </p>
@@ -321,12 +310,6 @@ export const RefundBankAccountSection = ({
               />
             </FormField>
           </div>
-
-          <p className="text-[11px] text-neutral-500 leading-relaxed">
-            Số tài khoản (6–30 ký tự, giữ nguyên chữ số 0 ở đầu nếu có) được mã
-            hóa bảo mật và chỉ hiển thị cho quản trị viên xử lý hoàn tiền. Không
-            ghi số tài khoản vào ô tên ngân hàng hoặc tên chủ tài khoản.
-          </p>
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             {isUpdatingExisting && (

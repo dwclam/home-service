@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import {
-  RotateCw,
   Eye,
   X,
   ExternalLink,
@@ -382,21 +381,10 @@ export const AdminProviderApplicationsPage = () => {
     <>
       <div className="space-y-6 font-sans">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
           <h1 className="text-2xl font-display font-bold text-ink">
             Duyệt hồ sơ nhà cung cấp
           </h1>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            onClick={() => reloadApplications(statusFilter, page)}
-            isLoading={isLoading}
-            leftIcon={<RotateCw className="w-4 h-4" />}
-          >
-            Làm mới
-          </Button>
         </div>
 
         {/* Status Filter Tabs */}
@@ -423,8 +411,8 @@ export const AdminProviderApplicationsPage = () => {
           </span>
         </div>
 
-        {/* Applications Table */}
-        <div className="bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
+        {/* Applications Table (Desktop) */}
+        <div className="hidden md:block bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -582,6 +570,116 @@ export const AdminProviderApplicationsPage = () => {
             </div>
           )}
         </div>
+
+        {/* Applications Card List (Mobile) */}
+        <div className="md:hidden space-y-3">
+          {isLoading ? (
+            <div className="bg-white border border-neutral-200 rounded-md py-12 text-center text-neutral-400 text-sm">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+                <span>Đang tải danh sách hồ sơ...</span>
+              </span>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="bg-white border border-neutral-200 rounded-md py-10 text-center text-neutral-400 text-sm">
+              Không có hồ sơ nào trong mục này.
+            </div>
+          ) : (
+            <>
+              {items.map((item) => {
+                const statusMeta = APPLICATION_STATUS_META[item.status] || {
+                  label: 'Đang cập nhật',
+                  tone: 'neutral',
+                  icon: Clock,
+                }
+                const emailMeta = item.credentialsEmailStatus
+                  ? CREDENTIAL_EMAIL_STATUS_META[item.credentialsEmailStatus]
+                  : null
+                const createdLabel = formatDateTime(item.createdAt)
+
+                return (
+                  <article
+                    key={item.id}
+                    className="bg-white border border-neutral-200 rounded-md p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink text-sm">
+                          {item.businessName}
+                        </p>
+                        <p className="text-xs text-neutral-500 mt-0.5 truncate">
+                          {item.applicantName} · {item.email}
+                        </p>
+                      </div>
+                      <StatusText
+                        icon={statusMeta.icon}
+                        label={statusMeta.label}
+                        tone={statusMeta.tone}
+                        className="shrink-0"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 border-t border-neutral-100 pt-2.5">
+                      <span className="tabular-nums">
+                        {item.city || '-'} · {createdLabel}
+                      </span>
+
+                      {statusFilter === 'APPROVED' && emailMeta && (
+                        <StatusText
+                          icon={emailMeta.icon}
+                          label={emailMeta.label}
+                          tone={emailMeta.tone}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleOpenDetail(item.id)}
+                        leftIcon={<Eye className="w-3.5 h-3.5" />}
+                        className="whitespace-nowrap"
+                      >
+                        Xem chi tiết
+                      </Button>
+                    </div>
+                  </article>
+                )
+              })}
+
+              {totalPages > 0 && (
+                <div className="bg-white border border-neutral-200 rounded-md px-4 py-3 flex items-center justify-between text-xs text-neutral-600">
+                  <span className="tabular-nums">
+                    Trang <strong className="text-ink">{page + 1}</strong> /{' '}
+                    <strong className="text-ink">{totalPages}</strong>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={page <= 0 || isLoading}
+                      onClick={() => handlePageChange(page - 1)}
+                    >
+                      Trước
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={page + 1 >= totalPages || isLoading}
+                      onClick={() => handlePageChange(page + 1)}
+                    >
+                      Sau
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Modal Chi Tiết Hồ Sơ (đặt ngoài space-y-6) */}
@@ -720,39 +818,23 @@ export const AdminProviderApplicationsPage = () => {
 
                   {/* Trạng thái gửi email mật khẩu tạm nếu APPROVED */}
                   {selectedDetail.status === 'APPROVED' && (
-                    <div className="border-t border-neutral-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-1.5">
-                        <h3 className="text-sm font-semibold text-ink">
-                          Trạng thái gửi email mật khẩu tạm
-                        </h3>
-                        <div>
-                          {detailEmailMeta ? (
-                            <StatusText
-                              icon={detailEmailMeta.icon}
-                              label={detailEmailMeta.label}
-                              tone={detailEmailMeta.tone}
-                            />
-                          ) : (
-                            <span className="text-xs text-neutral-500">
-                              Chưa có thông tin gửi thư
-                            </span>
-                          )}
-                        </div>
+                    <div className="border-t border-neutral-100 pt-4 space-y-1.5">
+                      <h3 className="text-sm font-semibold text-ink">
+                        Trạng thái gửi email mật khẩu tạm
+                      </h3>
+                      <div>
+                        {detailEmailMeta ? (
+                          <StatusText
+                            icon={detailEmailMeta.icon}
+                            label={detailEmailMeta.label}
+                            tone={detailEmailMeta.tone}
+                          />
+                        ) : (
+                          <span className="text-xs text-neutral-500">
+                            Chưa có thông tin gửi thư
+                          </span>
+                        )}
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => loadDetailById(selectedDetail.id)}
-                        disabled={isDetailLoading}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-600 hover:text-ink cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 rounded"
-                      >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${
-                            isDetailLoading ? 'animate-spin' : ''
-                          }`}
-                        />
-                        <span>Tải lại trạng thái</span>
-                      </button>
                     </div>
                   )}
                 </>

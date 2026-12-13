@@ -170,7 +170,7 @@ export const RegisterForm = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="text-neutral-400 hover:text-ink focus:outline-none cursor-pointer"
+              className="text-neutral-400 hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded cursor-pointer"
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? (
@@ -200,7 +200,7 @@ export const RegisterForm = () => {
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="text-neutral-400 hover:text-ink focus:outline-none cursor-pointer"
+              className="text-neutral-400 hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded cursor-pointer"
               aria-label={
                 showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'
               }

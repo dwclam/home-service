@@ -980,47 +980,6 @@ export const BookingDetailPage = () => {
                       {formatVnd(booking.paymentSummary.paidAmountVnd)}
                     </span>
                   </div>
-                  {booking.paymentSummary.refundDueVnd === null ? (
-                    <div className="flex items-center justify-between gap-3 text-neutral-600">
-                      <span>Khoản cần hoàn</span>
-                      <span className="font-medium text-neutral-600 whitespace-nowrap shrink-0">
-                        Đang xác minh giao dịch
-                      </span>
-                    </div>
-                  ) : (
-                    booking.paymentSummary.refundDueVnd > 0 && (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3 text-neutral-600">
-                          <span>Khoản cần hoàn</span>
-                          <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                            {formatVnd(booking.paymentSummary.refundDueVnd)}
-                          </span>
-                        </div>
-                        {bookingPayments &&
-                          Number(bookingPayments.bookingId) ===
-                            Number(bookingId) &&
-                          bookingPayments.canSubmitRefundBankAccount &&
-                          !bookingPayments.refundBankAccount && (
-                            <div className="flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  document
-                                    .getElementById('refund-bank-account')
-                                    ?.scrollIntoView({
-                                      behavior: 'smooth',
-                                      block: 'center',
-                                    })
-                                }}
-                                className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 cursor-pointer"
-                              >
-                                Cung cấp tài khoản ngân hàng nhận hoàn →
-                              </button>
-                            </div>
-                          )}
-                      </div>
-                    )
-                  )}
                 </div>
               )}
             </div>
@@ -1124,12 +1083,25 @@ export const BookingDetailPage = () => {
 
       {/* Modal Hủy Đơn Đặt Lịch */}
       {cancelModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-sans">
-          <div className="bg-white rounded-md shadow-xl border border-neutral-200 w-full max-w-md overflow-hidden animate-in fade-in duration-150">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-sans overscroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-detail-modal-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isCancelling) {
+              setCancelModalOpen(false)
+            }
+          }}
+        >
+          <div className="bg-white rounded-md shadow-xl border border-neutral-200 w-full max-w-md overflow-hidden animate-in fade-in duration-150 overscroll-contain">
             <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
               <div className="flex items-center gap-2 text-red-600">
                 <AlertTriangle className="w-5 h-5" />
-                <h3 className="font-display font-bold text-base text-ink">
+                <h3
+                  id="cancel-detail-modal-title"
+                  className="font-display font-bold text-base text-ink"
+                >
                   Xác nhận hủy đơn đặt lịch
                 </h3>
               </div>

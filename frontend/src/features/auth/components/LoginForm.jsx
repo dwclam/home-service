@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Mail, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 
 import { loginSchema } from '../schemas'
 import { login } from '../api'
@@ -108,13 +108,6 @@ export const LoginForm = () => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 w-full" noValidate>
-      {verifiedEmail && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-700 text-sm flex items-center gap-2 font-sans">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>Tài khoản của bạn đã được kích hoạt. Hãy đăng nhập ngay!</span>
-        </div>
-      )}
-
       <FormField
         label="Địa chỉ email"
         htmlFor="email"
@@ -148,7 +141,7 @@ export const LoginForm = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="text-neutral-400 hover:text-ink focus:outline-none cursor-pointer"
+              className="text-neutral-400 hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded cursor-pointer"
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? (
@@ -179,6 +172,7 @@ export const LoginForm = () => {
           fullWidth
           isLoading={isSubmitting}
           disabled={rateLimitSeconds > 0}
+          className={rateLimitSeconds > 0 ? 'tabular-nums' : ''}
         >
           {rateLimitSeconds > 0
             ? `Thử lại sau ${rateLimitSeconds}s`
@@ -196,21 +190,12 @@ export const LoginForm = () => {
         </Link>
       </p>
 
-      <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs text-neutral-500 font-sans">
+      <div className="pt-3 border-t border-neutral-100 text-center text-xs text-neutral-500 font-sans">
         <Link
           to="/provider/login"
           className="hover:text-primary-600 transition-colors font-medium"
         >
           Đăng nhập Đối tác
-        </Link>
-        <span aria-hidden="true" className="text-neutral-300">
-          •
-        </span>
-        <Link
-          to="/admin/login"
-          className="hover:text-primary-600 transition-colors font-medium"
-        >
-          Dành cho Quản trị viên
         </Link>
       </div>
     </form>

@@ -63,6 +63,7 @@ export const ProviderPublicProfilePage = () => {
 
   const [provider, setProvider] = useState(null)
   const [services, setServices] = useState([])
+  const [failedLogoUrl, setFailedLogoUrl] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [authRequired, setAuthRequired] = useState(false)
   const [isOpeningChat, setIsOpeningChat] = useState(false)
@@ -100,7 +101,13 @@ export const ProviderPublicProfilePage = () => {
         if (!isMounted) return
         setAuthRequired(false)
         setProvider(prov)
-        setServices(svcRes?.items || [])
+        const rawItems = Array.isArray(svcRes?.items) ? svcRes.items : []
+        const filteredItems = rawItems.filter(
+          (item) =>
+            item?.providerId == null ||
+            Number(item.providerId) === Number(providerId)
+        )
+        setServices(filteredItems)
       })
       .catch((err) => {
         if (!isMounted) return
@@ -235,9 +242,24 @@ export const ProviderPublicProfilePage = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0 flex-1">
               {/* Avatar / Logo */}
-              <div className="w-20 h-20 rounded-full bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0">
-                {initialLetter}
-              </div>
+              {(() => {
+                const logoSrc = provider.logoUrl || ''
+                const showLogo = Boolean(logoSrc) && failedLogoUrl !== logoSrc
+                return (
+                  <div className="w-20 h-20 rounded-full overflow-hidden bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0 border border-neutral-200">
+                    {showLogo ? (
+                      <img
+                        src={logoSrc}
+                        alt={provider.businessName || 'Logo nhà cung cấp'}
+                        onError={() => setFailedLogoUrl(logoSrc)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      initialLetter
+                    )}
+                  </div>
+                )
+              })()}
 
               {/* Provider Basic Info */}
               <div className="space-y-1.5 flex-1 min-w-0">

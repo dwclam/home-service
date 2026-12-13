@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  AlertCircle,
   Ban,
   CheckCircle2,
   Clock,
   Loader2,
   Mail,
-  RotateCw,
   Search,
   X,
 } from 'lucide-react'
@@ -28,8 +28,10 @@ import {
 } from '../../features/admin/userSchemas'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
+import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
 import { StatusText } from '../../components/ui/StatusText'
 import { formatDateTimeVi } from '../../lib/date'
@@ -450,20 +452,10 @@ export const AdminUsersPage = () => {
   return (
     <>
       <div className="max-w-7xl mx-auto space-y-6 font-sans">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
           <h1 className="font-display text-2xl font-bold text-ink">
             Quản lý người dùng
           </h1>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isLoading}
-            onClick={triggerReload}
-            leftIcon={<RotateCw className="w-4 h-4" aria-hidden="true" />}
-          >
-            Làm mới
-          </Button>
         </div>
 
         {/* Thanh tìm kiếm & lọc */}
@@ -546,34 +538,162 @@ export const AdminUsersPage = () => {
           </div>
         </div>
 
-        {/* Bảng danh sách người dùng */}
-        <DataTable
-          columns={columns}
-          data={pageData.items}
-          rowKey="id"
-          isLoading={isLoading}
-          error={errorMessage}
-          onRetry={triggerReload}
-          emptyTitle={
-            hasActiveFilters
-              ? 'Không tìm thấy người dùng phù hợp'
-              : 'Chưa có người dùng nào'
-          }
-          emptyAction={
-            hasActiveFilters ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleResetFilters}
-              >
-                Xóa bộ lọc
+        {/* Bảng danh sách người dùng (Desktop) */}
+        <div className="hidden md:block">
+          <DataTable
+            columns={columns}
+            data={pageData.items}
+            rowKey="id"
+            isLoading={isLoading}
+            error={errorMessage}
+            onRetry={triggerReload}
+            emptyTitle={
+              hasActiveFilters
+                ? 'Không tìm thấy người dùng phù hợp'
+                : 'Chưa có người dùng nào'
+            }
+            emptyAction={
+              hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  Xóa bộ lọc
+                </Button>
+              ) : null
+            }
+            pagination={pageData}
+            onPageChange={handlePageChange}
+          />
+        </div>
+
+        {/* Danh sách người dùng dạng thẻ (Mobile) */}
+        <div className="md:hidden space-y-3">
+          {isLoading ? (
+            <div className="bg-white border border-neutral-200 rounded-lg py-16 px-4 flex flex-col items-center justify-center">
+              <Loader2 className="w-7 h-7 text-primary-500 animate-spin mb-2.5" />
+              <p className="text-sm text-neutral-500 font-medium">
+                Đang tải dữ liệu...
+              </p>
+            </div>
+          ) : errorMessage ? (
+            <div className="bg-white border border-neutral-200 rounded-lg py-10 px-4 text-center space-y-3">
+              <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
+              <p className="text-sm text-neutral-600">{errorMessage}</p>
+              <Button variant="secondary" size="sm" onClick={triggerReload}>
+                Thử lại
               </Button>
-            ) : null
-          }
-          pagination={pageData}
-          onPageChange={handlePageChange}
-        />
+            </div>
+          ) : !pageData.items || pageData.items.length === 0 ? (
+            <div className="bg-white border border-neutral-200 rounded-lg">
+              <EmptyState
+                title={
+                  hasActiveFilters
+                    ? 'Không tìm thấy người dùng phù hợp'
+                    : 'Chưa có người dùng nào'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleResetFilters}
+                    >
+                      Xóa bộ lọc
+                    </Button>
+                  ) : null
+                }
+              />
+            </div>
+          ) : (
+            <>
+              {pageData.items.map((row) => {
+                const meta = ACCOUNT_STATUS_META[row.status] || {
+                  label: 'Chưa xác định',
+                  tone: 'neutral',
+                  icon: Clock,
+                }
+                return (
+                  <article
+                    key={row.id}
+                    className="bg-white border border-neutral-200 rounded-lg p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink text-sm truncate">
+                          {row.displayName || '—'}
+                        </p>
+                        <p className="text-xs text-neutral-500 truncate mt-0.5">
+                          {row.email}
+                        </p>
+                      </div>
+                      <StatusText
+                        icon={meta.icon}
+                        label={meta.label}
+                        tone={meta.tone}
+                        className="shrink-0"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 border-t border-neutral-100 pt-2.5">
+                      <span>{ROLE_LABELS[row.accountType] || 'Không xác định'}</span>
+                      <span className="tabular-nums">
+                        {formatDateTime(row.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleOpenDetail(row)}
+                        className="whitespace-nowrap"
+                      >
+                        Chi tiết
+                      </Button>
+                      {canSuspendUser(row) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleOpenSuspendModal(row)}
+                          className="whitespace-nowrap text-neutral-700 hover:bg-red-50 hover:text-red-600"
+                        >
+                          Khóa
+                        </Button>
+                      )}
+                      {canUnsuspendUser(row) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleOpenUnsuspendModal(row)}
+                          className="whitespace-nowrap text-neutral-700 hover:bg-neutral-100 hover:text-ink"
+                        >
+                          Mở khóa
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+
+              <div className="bg-white border border-neutral-200 rounded-lg px-4 pb-4 overflow-hidden">
+                <Pagination
+                  page={pageData.page ?? 0}
+                  size={pageData.size ?? PAGE_SIZE}
+                  totalElements={pageData.totalElements ?? pageData.items.length}
+                  totalPages={pageData.totalPages ?? 1}
+                  onPageChange={handlePageChange}
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Modal Chi tiết tài khoản (đặt ngoài space-y-*) */}

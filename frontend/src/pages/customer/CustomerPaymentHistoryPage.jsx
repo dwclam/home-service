@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
@@ -123,6 +123,7 @@ const renderRemainingRefund = (amount) => {
 }
 
 export const CustomerPaymentHistoryPage = () => {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const bookingIdParam = searchParams.get('bookingId') || ''
@@ -406,7 +407,7 @@ export const CustomerPaymentHistoryPage = () => {
                       setBookingIdInput(e.target.value)
                       if (bookingIdInputError) setBookingIdInputError('')
                     }}
-                    placeholder="Nhập mã số đơn"
+                    placeholder="Nhập ID đơn hàng (VD: 12)"
                     leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
                     rightIcon={
                       bookingIdInput ? (
@@ -605,71 +606,81 @@ export const CustomerPaymentHistoryPage = () => {
           />
         )}
 
-        {/* Danh sách giao dịch phân trang */}
-        <div className="bg-white border border-neutral-200 rounded-md shadow-xs overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-500">
-            <span className="font-semibold text-ink text-sm">
-              Danh sách giao dịch
-            </span>
-            {!isListLoading && !listError && !isUrlBookingIdInvalid && !isDateRangeInvalid && (
-              <span className="tabular-nums">
-                Tổng cộng{' '}
-                <strong className="text-ink">{pageData.totalElements}</strong>{' '}
-                giao dịch
+        {/* Danh sách giao dịch phân trang (ẩn khi đã hiện BookingPaymentsPanel trọn vẹn cho bookingId mà không có lọc phụ) */}
+        {(!validBookingId || hasSecondaryFilterParams) && (
+          <div className="bg-white border border-neutral-200 rounded-md shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-500">
+              <span className="font-semibold text-ink text-sm">
+                Danh sách giao dịch
               </span>
-            )}
-          </div>
+              {!isListLoading && !listError && !isUrlBookingIdInvalid && !isDateRangeInvalid && (
+                <span className="tabular-nums">
+                  Tổng cộng{' '}
+                  <strong className="text-ink">{pageData.totalElements}</strong>{' '}
+                  giao dịch
+                </span>
+              )}
+            </div>
 
-          {isUrlBookingIdInvalid || isDateRangeInvalid ? (
-            <div className="p-8 text-center text-sm text-neutral-500">
-              Vui lòng điều chỉnh điều kiện lọc hợp lệ để tra cứu giao dịch.
-            </div>
-          ) : isListLoading ? (
-            <div className="flex items-center justify-center gap-2 py-14 text-sm text-neutral-500">
-              <Loader2
-                className="w-5 h-5 text-primary-500 animate-spin"
-                aria-hidden="true"
+            {isUrlBookingIdInvalid || isDateRangeInvalid ? (
+              <div className="p-8 text-center text-sm text-neutral-500">
+                Vui lòng điều chỉnh điều kiện lọc hợp lệ để tra cứu giao dịch.
+              </div>
+            ) : isListLoading ? (
+              <div className="flex items-center justify-center gap-2 py-14 text-sm text-neutral-500">
+                <Loader2
+                  className="w-5 h-5 text-primary-500 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Đang tải danh sách giao dịch...</span>
+              </div>
+            ) : listError ? (
+              <div className="p-10 text-center space-y-3">
+                <AlertCircle
+                  className="w-7 h-7 text-red-500 mx-auto"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-neutral-700">{listError}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleRefreshAll}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            ) : items.length === 0 ? (
+              <EmptyState
+                icon={Receipt}
+                title={
+                  hasActiveFilters
+                    ? 'Không tìm thấy giao dịch phù hợp với bộ lọc hiện tại'
+                    : 'Chưa có giao dịch thanh toán nào'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleResetFilters}
+                    >
+                      Đặt lại bộ lọc
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => navigate('/customer/bookings')}
+                    >
+                      Xem đơn đặt của tôi
+                    </Button>
+                  )
+                }
               />
-              <span>Đang tải danh sách giao dịch...</span>
-            </div>
-          ) : listError ? (
-            <div className="p-10 text-center space-y-3">
-              <AlertCircle
-                className="w-7 h-7 text-red-500 mx-auto"
-                aria-hidden="true"
-              />
-              <p className="text-sm text-neutral-700">{listError}</p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleRefreshAll}
-              >
-                Thử lại
-              </Button>
-            </div>
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={Receipt}
-              title={
-                hasActiveFilters
-                  ? 'Không tìm thấy giao dịch phù hợp với bộ lọc hiện tại'
-                  : 'Chưa có giao dịch thanh toán nào'
-              }
-              action={
-                hasActiveFilters ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleResetFilters}
-                  >
-                    Đặt lại bộ lọc
-                  </Button>
-                ) : null
-              }
-            />
-          ) : (
+            ) : (
             <>
               <div className="divide-y divide-neutral-100">
                 {items.map((item) => {
@@ -963,6 +974,7 @@ export const CustomerPaymentHistoryPage = () => {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   )

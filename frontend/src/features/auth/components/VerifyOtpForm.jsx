@@ -244,9 +244,9 @@ export const VerifyOtpForm = ({ initialData }) => {
         <p className="text-sm text-neutral-600">
           Mã xác thực gồm 6 chữ số đã được gửi đến email:
         </p>
-        <p className="font-semibold text-ink text-base mt-1 flex items-center justify-center gap-1.5 break-all">
+        <p className="font-semibold text-ink text-base mt-1 flex items-center justify-center gap-1.5 break-words min-w-0 max-w-full">
           <Mail className="w-4 h-4 text-primary-500 shrink-0" aria-hidden="true" />
-          <span>{email || 'Địa chỉ email của bạn'}</span>
+          <span className="min-w-0 break-words">{email || 'Địa chỉ email của bạn'}</span>
         </p>
       </div>
 
@@ -303,7 +303,7 @@ export const VerifyOtpForm = ({ initialData }) => {
           onClick={handleResend}
           disabled={countdown > 0 || isResending || isExpiredSession}
           className={`
-            inline-flex items-center gap-1.5 font-semibold transition-colors duration-150 cursor-pointer
+            inline-flex items-center gap-1.5 font-semibold tabular-nums transition-colors duration-150 cursor-pointer
             ${
               countdown > 0 || isResending || isExpiredSession
                 ? 'text-neutral-400 cursor-not-allowed'

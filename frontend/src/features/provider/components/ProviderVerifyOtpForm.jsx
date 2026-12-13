@@ -272,7 +272,7 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
           </div>
           <p className="text-sm text-neutral-600 leading-relaxed">
             Kết quả xét duyệt và thông tin đăng nhập sẽ được gửi tới email{' '}
-            <strong className="text-ink break-all">{email}</strong>.
+            <strong className="text-ink break-words">{email}</strong>.
           </p>
         </div>
 
@@ -287,7 +287,7 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
           )}
           <div className="py-3 flex items-center justify-between gap-4">
             <dt className="text-neutral-500 shrink-0">Email liên hệ</dt>
-            <dd className="font-medium text-ink text-right break-all">
+            <dd className="font-medium text-ink text-right break-words min-w-0">
               {email}
             </dd>
           </div>
@@ -364,7 +364,7 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
         {countdown > 0 ? (
           <p className="text-xs text-neutral-400 font-medium">
             Có thể yêu cầu gửi lại sau{' '}
-            <span className="text-ink font-semibold">{countdown}s</span>
+            <span className="text-ink font-semibold tabular-nums">{countdown}s</span>
           </p>
         ) : (
           <button

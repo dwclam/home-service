@@ -8,7 +8,6 @@ import {
   ArrowRight,
   CalendarCheck,
   ChevronRight,
-  ExternalLink,
   MessageCircle,
   LogIn,
 } from 'lucide-react'
@@ -40,6 +39,8 @@ export const ServiceDetailPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [authRequired, setAuthRequired] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const [failedImageUrls, setFailedImageUrls] = useState({})
+  const [failedProviderLogoUrl, setFailedProviderLogoUrl] = useState('')
   const [isOpeningChat, setIsOpeningChat] = useState(false)
 
   // Mốc thời gian hiện tại
@@ -282,10 +283,24 @@ export const ServiceDetailPage = () => {
     )
   }
 
-  const images = service.images?.length > 0
-    ? service.images
-    : [{ id: 1, imageUrl: service.image || 'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800&q=80' }]
-  const currentImage = images[selectedImageIndex] || images[0]
+  const rawImages =
+    Array.isArray(service.images) && service.images.length > 0
+      ? service.images.filter((img) => Boolean(img?.imageUrl))
+      : service.image
+        ? [{ id: 'primary', imageUrl: service.image }]
+        : []
+  const visibleImages = rawImages.filter(
+    (img) => !failedImageUrls[img.imageUrl]
+  )
+  const currentImage = visibleImages[selectedImageIndex] || visibleImages[0] || null
+  const providerLogoSrc =
+    service.providerLogoUrl || service.provider?.logoUrl || ''
+  const showProviderLogo =
+    Boolean(providerLogoSrc) && failedProviderLogoUrl !== providerLogoSrc
+  const providerInitial = (service.providerName || 'N')
+    .trim()
+    .charAt(0)
+    .toUpperCase()
 
   return (
     <div className="min-h-screen bg-neutral-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
@@ -314,37 +329,55 @@ export const ServiceDetailPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Cột trái (7 cols) — Chi tiết dịch vụ & NCC */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Gallery ảnh dịch vụ */}
-            <div className="bg-white p-4 rounded-md border border-neutral-200 shadow-xs space-y-3">
-              <div className="relative h-72 sm:h-96 rounded-md overflow-hidden bg-neutral-100">
-                <img
-                  src={currentImage.imageUrl}
-                  alt={service.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              {/* Thumbnails nếu có nhiều ảnh */}
-              {images.length > 1 && (
-                <div className="flex gap-2.5 overflow-x-auto pb-1">
-                  {images.map((img, idx) => (
-                    <button
-                      key={img.id || idx}
-                      type="button"
-                      onClick={() => setSelectedImageIndex(idx)}
-                      aria-label={`Xem ảnh ${idx + 1}`}
-                      className={`relative w-20 h-16 rounded-md overflow-hidden border-2 transition-opacity transition-colors shrink-0 cursor-pointer ${
-                        selectedImageIndex === idx
-                          ? 'border-primary-500 shadow-xs'
-                          : 'border-transparent opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <img src={img.imageUrl} alt="" className="w-full h-full object-cover" />
-                    </button>
-                  ))}
+            {/* Gallery ảnh dịch vụ (chỉ hiển thị khi có ảnh thật hợp lệ) */}
+            {currentImage && (
+              <div className="bg-white p-4 rounded-md border border-neutral-200 shadow-xs space-y-3">
+                <div className="relative h-72 sm:h-96 rounded-md overflow-hidden bg-neutral-100">
+                  <img
+                    src={currentImage.imageUrl}
+                    alt={service.title}
+                    onError={() =>
+                      setFailedImageUrls((prev) => ({
+                        ...prev,
+                        [currentImage.imageUrl]: true,
+                      }))
+                    }
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-              )}
-            </div>
+
+                {/* Thumbnails nếu có nhiều ảnh */}
+                {visibleImages.length > 1 && (
+                  <div className="flex gap-2.5 overflow-x-auto pb-1">
+                    {visibleImages.map((img, idx) => (
+                      <button
+                        key={img.id || idx}
+                        type="button"
+                        onClick={() => setSelectedImageIndex(idx)}
+                        aria-label={`Xem ảnh ${idx + 1}`}
+                        className={`relative w-20 h-16 rounded-md overflow-hidden border-2 transition-opacity transition-colors shrink-0 cursor-pointer ${
+                          selectedImageIndex === idx
+                            ? 'border-primary-500 shadow-xs'
+                            : 'border-transparent opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={img.imageUrl}
+                          alt=""
+                          onError={() =>
+                            setFailedImageUrls((prev) => ({
+                              ...prev,
+                              [img.imageUrl]: true,
+                            }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Thông tin tiêu đề & Thông số */}
             <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
@@ -352,12 +385,11 @@ export const ServiceDetailPage = () => {
                 <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink leading-tight">
                   {service.title}
                 </h1>
-                <div className="flex items-center gap-4 text-xs text-neutral-500 flex-wrap">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-500">
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-neutral-400" />
                     <span>Khu vực: <strong className="text-ink">{service.providerCity || 'Toàn quốc'}</strong></span>
                   </span>
-                  <span>•</span>
                   <span className="inline-flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-neutral-400" />
                     <span>Thời lượng ước tính: <strong className="text-ink tabular-nums">~{service.durationMinutes} phút</strong></span>
@@ -387,18 +419,33 @@ export const ServiceDetailPage = () => {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <h4 className="font-semibold text-ink text-base">
-                    {service.providerName}
-                  </h4>
-                  <p className="text-xs text-neutral-500">
-                    Khu vực hoạt động: <strong className="text-ink">{service.providerCity}</strong>
-                  </p>
-                  {service.providerBio && (
-                    <p className="text-xs text-neutral-600 line-clamp-2 max-w-lg leading-relaxed">
-                      {service.providerBio}
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-full overflow-hidden bg-primary-500 text-white font-display font-semibold text-base flex items-center justify-center shrink-0 border border-neutral-200">
+                    {showProviderLogo ? (
+                      <img
+                        src={providerLogoSrc}
+                        alt={service.providerName || 'Logo nhà cung cấp'}
+                        onError={() => setFailedProviderLogoUrl(providerLogoSrc)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      providerInitial
+                    )}
+                  </div>
+
+                  <div className="space-y-1 min-w-0">
+                    <h4 className="font-semibold text-ink text-base truncate">
+                      {service.providerName}
+                    </h4>
+                    <p className="text-xs text-neutral-500">
+                      Khu vực hoạt động: <strong className="text-ink">{service.providerCity}</strong>
                     </p>
-                  )}
+                    {service.providerBio && (
+                      <p className="text-xs text-neutral-600 line-clamp-2 max-w-lg leading-relaxed">
+                        {service.providerBio}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -418,7 +465,7 @@ export const ServiceDetailPage = () => {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    rightIcon={<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />}
+                    rightIcon={<ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />}
                     onClick={() => navigate(`/providers/${service.providerId}`)}
                   >
                     Xem hồ sơ NCC

@@ -66,6 +66,17 @@ export const CreateComplaintModal = ({
     }
   }, [isOpen, defaultBookingId, reset])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose?.()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isSubmitting, onClose])
+
   // Chọn lại đơn mặc định sau khi danh sách <option> đơn hàng đã mount xong vào DOM
   useEffect(() => {
     if (!isOpen || !defaultBookingId || recentBookings.length === 0) return
@@ -83,12 +94,17 @@ export const CreateComplaintModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-complaint-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) {
+          onClose?.()
+        }
+      }}
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden overscroll-contain">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
           <h3
             id="create-complaint-modal-title"
@@ -98,8 +114,9 @@ export const CreateComplaintModal = ({
           </h3>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
             aria-label="Đóng hộp thoại"
           >
             <X className="w-5 h-5" />

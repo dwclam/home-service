@@ -71,7 +71,7 @@ export const CancelBookingModal = ({
       aria-modal="true"
       aria-labelledby="cancel-booking-modal-title"
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden transition-all duration-200">
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden transition-colors duration-200">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
           <h3
             id="cancel-booking-modal-title"

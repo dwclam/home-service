@@ -623,8 +623,8 @@ export const ServiceSearchPage = () => {
                   )}
                 </div>
 
-                <div className="flex items-center justify-end gap-3 border-t border-neutral-100 pt-3 text-xs">
-                  {advancedFilterCount > 0 && (
+                {advancedFilterCount > 0 && (
+                  <div className="flex items-center justify-end border-t border-neutral-100 pt-3 text-xs">
                     <button
                       type="button"
                       onClick={handleClearAdvancedFilters}
@@ -632,15 +632,8 @@ export const ServiceSearchPage = () => {
                     >
                       Xóa lọc nâng cao
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowAdvancedFilters(false)}
-                    className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 font-medium text-ink transition-colors hover:bg-neutral-50 cursor-pointer"
-                  >
-                    Đóng
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
             )}
 

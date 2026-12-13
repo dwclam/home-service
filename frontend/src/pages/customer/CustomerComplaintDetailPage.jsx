@@ -206,9 +206,21 @@ export const CustomerComplaintDetailPage = () => {
             </div>
           </div>
 
-          <p className="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
-            {complaint.description}
-          </p>
+          {(() => {
+            const firstMessageBody = chatThread.messages?.[0]?.body?.trim()
+            const descriptionTrimmed = complaint.description?.trim()
+            if (
+              !descriptionTrimmed ||
+              (firstMessageBody && firstMessageBody === descriptionTrimmed)
+            ) {
+              return null
+            }
+            return (
+              <p className="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
+                {complaint.description}
+              </p>
+            )
+          })()}
 
           {complaint.booking && (
             <div className="border-t border-neutral-100 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">

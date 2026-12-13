@@ -6,7 +6,6 @@ import {
   Ban,
   Timer,
   Eye,
-  RefreshCw,
   AlertCircle,
   Star,
   CreditCard,
@@ -264,31 +263,19 @@ export const CustomerBookingsPage = () => {
             Đơn đặt của tôi
           </h1>
 
-          <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
-              onClick={loadBookings}
-              disabled={isLoading}
-            >
-              Làm mới
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
-              onClick={() => navigate('/booking/new')}
-            >
-              Đặt lịch mới
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+            onClick={() => navigate('/booking/new')}
+          >
+            Đặt lịch mới
+          </Button>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {PRIMARY_STATUS_TABS.map((tab) => {
               const active = statusFilter === tab.key
               return (

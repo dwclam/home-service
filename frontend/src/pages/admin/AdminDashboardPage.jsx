@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  RefreshCw,
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   Calendar,
   ChevronRight,
   X,
@@ -340,30 +338,13 @@ export const AdminDashboardPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/admin/reports">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}
-            >
-              Báo cáo chi tiết
-            </Button>
-          </Link>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            leftIcon={
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
-              />
-            }
-            onClick={triggerReload}
-            disabled={isLoading}
+          <Link
+            to="/admin/reports"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-neutral-200 bg-white text-xs font-medium text-ink hover:bg-neutral-50 transition-colors whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
           >
-            Làm mới
-          </Button>
+            <span>Báo cáo chi tiết</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
         </div>
       </header>
 
@@ -373,7 +354,7 @@ export const AdminDashboardPage = () => {
           <div
             role="group"
             aria-label="Chọn nhanh kỳ báo cáo"
-            className="inline-flex items-center gap-1 p-1 rounded-lg bg-neutral-100 border border-neutral-200/80 max-w-full overflow-x-auto"
+            className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-neutral-100 border border-neutral-200/80 max-w-full"
           >
             {PERIOD_PRESETS.map((preset) => {
               const isActive = activePreset === preset.key
@@ -870,7 +851,7 @@ export const AdminDashboardPage = () => {
                           {row.count}
                         </span>
                         <ChevronRight
-                          className="w-4 h-4 text-neutral-300 group-hover:text-neutral-600 group-hover:translate-x-0.5 transition-all"
+                          className="w-4 h-4 text-neutral-300 group-hover:text-neutral-600 group-hover:translate-x-0.5 transition-colors transition-transform"
                           aria-hidden="true"
                         />
                       </div>
