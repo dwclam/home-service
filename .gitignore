@@ -27,3 +27,7 @@ Thumbs.db
 # Local scripts & schemas
 start.sh
 /docs/schema-v1.sql
+
+# Local uploaded files
+/uploads/
+/backend/uploads/

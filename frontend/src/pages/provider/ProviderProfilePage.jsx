@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Building2,
   MapPin,
   Image as ImageIcon,
+  Upload,
+  Trash2,
   Save,
   RotateCcw,
   Loader2,
@@ -16,6 +18,7 @@ import { providerProfileSchema } from '../../features/provider/schemas'
 import {
   getMyProviderProfile,
   updateMyProviderProfile,
+  uploadProviderImage,
 } from '../../features/provider/api'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
@@ -27,12 +30,15 @@ export const ProviderProfilePage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
+  const logoFileInputRef = useRef(null)
 
   const {
     register,
     control,
     handleSubmit,
     reset,
+    setValue,
     setError,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
@@ -93,6 +99,39 @@ export const ProviderProfilePage = () => {
     setIsLoading(true)
     setLoadError('')
     setReloadTick((prev) => prev + 1)
+  }
+
+  const handleSelectLogoFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setIsUploadingLogo(true)
+    try {
+      const uploaded = await uploadProviderImage(file)
+      if (uploaded?.url) {
+        setValue('logoUrl', uploaded.url, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+        toast.success('Đã tải ảnh đại diện lên.')
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Tải ảnh đại diện thất bại.'
+      )
+    } finally {
+      setIsUploadingLogo(false)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setValue('logoUrl', '', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
   }
 
   const onSubmit = async (values) => {
@@ -212,16 +251,61 @@ export const ProviderProfilePage = () => {
             </FormField>
 
             <FormField
-              label="Đường dẫn ảnh đại diện"
-              htmlFor="logoUrl"
+              label="Ảnh đại diện"
+              htmlFor="logoFileInput"
               error={errors.logoUrl?.message}
             >
-              <Input
-                id="logoUrl"
-                placeholder="https://example.com/logo.jpg"
-                leftIcon={<ImageIcon className="w-4 h-4" />}
-                {...register('logoUrl')}
+              <input type="hidden" {...register('logoUrl')} />
+              <input
+                id="logoFileInput"
+                ref={logoFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handleSelectLogoFile}
               />
+
+              <div className="flex items-center gap-3.5">
+                {watchedLogoUrl ? (
+                  <img
+                    key={watchedLogoUrl}
+                    src={watchedLogoUrl}
+                    alt="Ảnh đại diện"
+                    className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-400 flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-5 h-5" />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={isUploadingLogo}
+                    disabled={isUploadingLogo || isSubmitting}
+                    onClick={() => logoFileInputRef.current?.click()}
+                    leftIcon={<Upload className="w-3.5 h-3.5" />}
+                  >
+                    {watchedLogoUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                  </Button>
+
+                  {watchedLogoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isUploadingLogo || isSubmitting}
+                      onClick={handleRemoveLogo}
+                      leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                    >
+                      Gỡ ảnh
+                    </Button>
+                  )}
+                </div>
+              </div>
             </FormField>
 
             <FormField
@@ -246,7 +330,7 @@ export const ProviderProfilePage = () => {
               <Button
                 type="button"
                 variant="secondary"
-                disabled={!isDirty || isSubmitting}
+                disabled={!isDirty || isSubmitting || isUploadingLogo}
                 onClick={() =>
                   reset({
                     businessName: profile?.businessName || '',
@@ -265,6 +349,7 @@ export const ProviderProfilePage = () => {
                 type="submit"
                 variant="primary"
                 isLoading={isSubmitting}
+                disabled={isUploadingLogo}
                 leftIcon={<Save className="w-4 h-4" />}
               >
                 Lưu hồ sơ
@@ -282,6 +367,7 @@ export const ProviderProfilePage = () => {
             <div className="flex items-center gap-3.5 mb-3">
               {watchedLogoUrl ? (
                 <img
+                  key={watchedLogoUrl}
                   src={watchedLogoUrl}
                   alt="Logo đơn vị"
                   className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"

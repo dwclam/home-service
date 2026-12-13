@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { SERVICE_STATUS } from '../../constants/status'
 
+const isSupportedImageUrl = (val) =>
+  /^(\/api(?:\/v1)?\/uploads\/[a-fA-F0-9-]{36}\.(jpg|png|webp|gif)|https?:\/\/\S+)$/i.test(
+    val
+  )
+
 /**
  * Schema ảnh của gói dịch vụ (khớp bảng service_images).
  */
@@ -9,11 +14,8 @@ export const serviceImageItemSchema = z.object({
   imageUrl: z
     .string()
     .trim()
-    .min(1, 'Đường dẫn ảnh không được để trống')
-    .refine(
-      (val) => /^https?:\/\/.+/i.test(val),
-      'Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://'
-    ),
+    .min(1, 'Vui lòng tải ảnh lên từ thiết bị')
+    .refine(isSupportedImageUrl, 'Đường dẫn ảnh không hợp lệ'),
   altText: z
     .string()
     .trim()
@@ -99,5 +101,5 @@ export const providerServiceSchema = z.object({
     }
   ),
 
-  images: z.array(serviceImageItemSchema).max(6, 'Tối đa 6 ảnh cho một gói dịch vụ').default([]),
+  images: z.array(serviceImageItemSchema).max(10, 'Tối đa 10 ảnh cho một gói dịch vụ').default([]),
 })

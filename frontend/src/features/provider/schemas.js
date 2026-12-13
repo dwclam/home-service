@@ -124,8 +124,12 @@ export const providerProfileSchema = z.object({
     .optional()
     .or(z.literal(''))
     .refine(
-      (val) => !val || /^https?:\/\/.+/i.test(val),
-      'Đường dẫn ảnh đại diện phải bắt đầu bằng http:// hoặc https://'
+      (val) =>
+        !val ||
+        /^(\/api(?:\/v1)?\/uploads\/[a-fA-F0-9-]{36}\.(jpg|png|webp|gif)|https?:\/\/\S+)$/i.test(
+          val
+        ),
+      'Đường dẫn ảnh đại diện không hợp lệ'
     ),
 })
 

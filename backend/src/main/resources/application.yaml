@@ -2,6 +2,11 @@ spring:
   application:
     name: home-service
 
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_FILE_SIZE:5MB}
+      max-request-size: ${MAX_UPLOAD_REQUEST_SIZE:15MB}
+
   config:
     import:
       - optional:file:.env[.properties]
@@ -75,6 +80,8 @@ app:
   security:
     allowed-origins: ${FRONTEND_ORIGINS:http://localhost:5173}
     secure-cookies: ${COOKIE_SECURE:false}
+  storage:
+    upload-dir: ${APP_UPLOAD_DIR:uploads}
   booking:
     expiration:
       enabled: ${BOOKING_EXPIRATION_ENABLED:true}

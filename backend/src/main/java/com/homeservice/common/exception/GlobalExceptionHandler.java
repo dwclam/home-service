@@ -94,6 +94,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case 400 -> new ApiError("BAD_REQUEST", "Yêu cầu không hợp lệ.");
             case 404 -> new ApiError("NOT_FOUND", "Không tìm thấy tài nguyên.");
             case 405 -> new ApiError("METHOD_NOT_ALLOWED", "Phương thức HTTP không được hỗ trợ.");
+            case 413 -> new ApiError("FILE_TOO_LARGE", "Kích thước tệp tải lên vượt quá giới hạn 5MB.");
             case 415 -> new ApiError("UNSUPPORTED_MEDIA_TYPE", "Định dạng dữ liệu không được hỗ trợ.");
             default -> new ApiError("REQUEST_FAILED", "Không thể xử lý yêu cầu.");
         };

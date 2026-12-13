@@ -63,6 +63,40 @@ export const resendProviderVerification = async ({ email, registrationToken }) =
 }
 
 /* ============================================================================
+ * TẢI ẢNH LÊN TỪ THIẾT BỊ (DÙNG CHUNG CHO UC18 & UC19)
+ * ========================================================================== */
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+])
+const MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024
+
+export const uploadProviderImage = async (file) => {
+  if (!file) {
+    throw new Error('Vui lòng chọn tệp ảnh từ thiết bị.')
+  }
+
+  const hasValidMime = ALLOWED_IMAGE_TYPES.has(file.type)
+  const hasValidExt = /\.(jpe?g|png|webp|gif)$/i.test(file.name || '')
+  if (!hasValidMime && !hasValidExt) {
+    throw new Error('Chỉ hỗ trợ tệp ảnh JPG, PNG, WEBP hoặc GIF.')
+  }
+
+  if (file.size > MAX_UPLOAD_IMAGE_BYTES) {
+    throw new Error('Kích thước ảnh vượt quá giới hạn 5MB.')
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const response = await http.post('/v1/provider/uploads/images', formData)
+  return unwrapResponse(response.data)
+}
+
+/* ============================================================================
  * QUẢN LÝ HỒ SƠ CÔNG KHAI NHÀ CUNG CẤP (UC18)
  * ========================================================================== */
 

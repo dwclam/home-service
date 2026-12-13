@@ -32,11 +32,11 @@ public class ProviderProfileService {
     public ProviderProfileResponse updateMine(Long accountId, UpdateProviderProfileRequest req) {
         providerAccountGuard.requireActive(accountId);
         ProviderProfile profile = find(accountId);
-        profile.setBusinessName(req.getBusinessName());
-        profile.setBio(req.getBio());
-        profile.setCity(req.getCity());
-        profile.setAddress(req.getAddress());
-        profile.setLogoUrl(req.getLogoUrl());
+        profile.setBusinessName(req.getBusinessName().trim());
+        profile.setBio(req.getBio() != null && !req.getBio().isBlank() ? req.getBio().trim() : null);
+        profile.setCity(req.getCity().trim());
+        profile.setAddress(req.getAddress() != null && !req.getAddress().isBlank() ? req.getAddress().trim() : null);
+        profile.setLogoUrl(req.getLogoUrl() != null && !req.getLogoUrl().isBlank() ? req.getLogoUrl().trim() : null);
         return mapper.toResponse(profile); // @Transactional tự lưu thay đổi
     }
 

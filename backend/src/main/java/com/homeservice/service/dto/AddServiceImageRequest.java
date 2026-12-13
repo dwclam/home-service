@@ -11,11 +11,11 @@ import lombok.Setter;
 @Setter
 public class AddServiceImageRequest {
 
-    // Đường dẫn ảnh đã tải lên Cloudinary (không upload tệp), phải là https
+    // Đường dẫn ảnh đã tải lên máy chủ (/api/uploads/...) hoặc URL http/https hợp lệ
     @NotBlank(message = "Đường dẫn ảnh không được để trống")
     @Size(max = 2000, message = "Đường dẫn ảnh tối đa 2000 ký tự")
-    @Pattern(regexp = "^https://res\\.cloudinary\\.com/\\S+$",
-            message = "Ảnh phải được tải lên từ hệ thống lưu trữ Cloudinary (https://res.cloudinary.com/...)")
+    @Pattern(regexp = "^(/api(?:/v1)?/uploads/[a-fA-F0-9-]{36}\\.(jpg|png|webp|gif)|https?://\\S+)$",
+            message = "Đường dẫn ảnh không hợp lệ")
     private String imageUrl;
 
     // Mô tả ảnh, không bắt buộc

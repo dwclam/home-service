@@ -84,6 +84,9 @@ services:
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-https://ngdinhthuy.duckdns.org/api/payments/vnpay/return}
       VNPAY_IPN_URL: ${VNPAY_IPN_URL:-https://ngdinhthuy.duckdns.org/api/payments/vnpay/ipn}
       VNPAY_FRONTEND_RESULT_URL: ${VNPAY_FRONTEND_RESULT_URL:-https://ngdinhthuy.duckdns.org/payments/result}
+      APP_UPLOAD_DIR: /app/uploads
+    volumes:
+      - nestify_uploads:/app/uploads
     networks:
       - nestify-internal
     logging:
@@ -121,6 +124,7 @@ services:
 
 volumes:
   nestify_pg_data:
+  nestify_uploads:
 
 networks:
   nestify-internal:

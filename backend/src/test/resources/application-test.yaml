@@ -26,6 +26,8 @@ app:
   security:
     allowed-origins: http://localhost:5173
     secure-cookies: false
+  storage:
+    upload-dir: ${java.io.tmpdir}/nestify-test-uploads
   booking:
     expiration:
       enabled: false

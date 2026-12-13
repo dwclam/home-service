@@ -36,7 +36,8 @@ COPY --from=builder --chown=nestify:nestify /workspace/extracted/application/ ./
 # Tiện ích nội bộ cấp tài khoản Admin trên VPS (đọc ADMIN_EMAIL & ADMIN_PASS từ biến môi trường)
 RUN printf '#!/bin/sh\nset -eu\nexec java -cp "/app/BOOT-INF/classes:/app/BOOT-INF/lib/*" com.homeservice.admin.tool.CreateAdmin\n' > /app/create-admin.sh && \
     chmod +x /app/create-admin.sh && \
-    chown nestify:nestify /app/create-admin.sh
+    mkdir -p /app/uploads && \
+    chown -R nestify:nestify /app/create-admin.sh /app/uploads
 
 USER nestify
 

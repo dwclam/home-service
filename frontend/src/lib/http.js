@@ -135,6 +135,14 @@ http.interceptors.request.use(
       }
     }
 
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      if (config.headers?.delete) {
+        config.headers.delete('Content-Type')
+      } else if (config.headers) {
+        delete config.headers['Content-Type']
+      }
+    }
+
     return config
   },
   (error) => Promise.reject(error)

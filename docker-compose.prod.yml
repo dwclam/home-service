@@ -68,7 +68,10 @@ services:
       SMTP_AUTH: ${SMTP_AUTH:-true}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       MAIL_FROM: ${MAIL_FROM:-no-reply@nestify.local}
+      APP_UPLOAD_DIR: /app/uploads
       JAVA_OPTS: ${JAVA_OPTS:--Xms128m -Xmx512m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC}
+    volumes:
+      - uploads_data:/app/uploads
     networks:
       - nestify-internal
     logging:
@@ -110,5 +113,6 @@ networks:
 
 volumes:
   postgres_data:
+  uploads_data:
   caddy_data:
   caddy_config:
