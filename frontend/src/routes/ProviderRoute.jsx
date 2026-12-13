@@ -36,7 +36,7 @@ export const ProviderRoute = ({ children }) => {
     return <Navigate to="/provider/login" replace state={{ from: location }} />
   }
 
-  // Đã đăng nhập nhưng không phải tài khoản PROVIDER
+  // Đã đăng nhập nhưng không phải tài khoản PROVIDER -> về đúng trang mặc định của vai trò đó
   if (isNotProvider) {
     return <Navigate to={ROLE_DEFAULT_ROUTES[account.accountType] || '/'} replace />
   }

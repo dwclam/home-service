@@ -16,12 +16,15 @@ import com.homeservice.common.dto.PageResponse;
 import com.homeservice.common.dto.StandardResponse;
 import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.security.CurrentAccount;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,6 +42,11 @@ public class AdminBookingController {
     private final BookingExpirationService expirationService;
     private final AdminBookingService adminBookingService;
     private final AccountRepository accountRepository;
+
+    @ModelAttribute
+    void preventCaching(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+    }
 
     /**
      * Tra cứu danh sách đơn đặt lịch toàn hệ thống kèm lọc đa tiêu chí và phân trang (UC 31).
@@ -65,8 +73,8 @@ public class AdminBookingController {
             Authentication authentication,
             @PathVariable("id") Long bookingId
     ) {
-        resolveAdminId(authentication);
-        AdminBookingDetailResponse response = adminBookingService.getBookingDetail(bookingId);
+        Long adminId = resolveAdminId(authentication);
+        AdminBookingDetailResponse response = adminBookingService.getBookingDetail(adminId, bookingId);
         return StandardResponse.success("Lấy chi tiết đơn đặt lịch thành công", response);
     }
 

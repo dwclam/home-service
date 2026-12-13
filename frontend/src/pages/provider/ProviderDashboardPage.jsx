@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Wrench,
   CalendarClock,
+  Wallet,
   Star,
   MessageSquare,
   Store,
@@ -135,6 +136,11 @@ export const ProviderDashboardPage = () => {
             to: '/provider/availability',
             label: 'Lịch làm việc',
             icon: CalendarClock,
+          },
+          {
+            to: '/provider/earnings',
+            label: 'Thu nhập',
+            icon: Wallet,
           },
           {
             to: '/provider/reviews',

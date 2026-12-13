@@ -112,6 +112,12 @@ class RefundWorkflowIntegrationTests {
         pendingPayments().andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.items[0].refundBankAccountSubmitted").value(true));
         adminGet(ADMIN + "/payments/10").andExpect(jsonPath("$.data.customerRefundBankAccount.accountNumber").value(NUMBER));
+        adminGet(ADMIN + "/bookings/10")
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.customerRefundBankAccount.accountNumber").value(NUMBER))
+                .andExpect(jsonPath("$.data.customerRefundBankAccount.maskedAccountNumber").value("******4321"))
+                .andExpect(jsonPath("$.data.customerRefundBankAccount.accountHolderName").value("NGUYEN VAN DAT"));
         var pending = data(write(createPath(10), Map.of("note", "Đã đối chiếu " + NUMBER))
                 .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.data.amountVnd").value(expectedAmount))

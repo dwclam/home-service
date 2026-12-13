@@ -263,28 +263,28 @@ export const COMPLAINT_STATUS_CONFIG = {
 
 export const PAYMENT_STATUS_CONFIG = {
   CREATED: {
-    label: 'Khởi tạo',
+    label: 'Mới tạo',
     textClass: 'text-neutral-600',
     iconClass: 'text-neutral-500',
     iconName: 'Clock',
     spin: false,
   },
   PENDING: {
-    label: 'Đang xử lý',
+    label: 'Chờ thanh toán',
     textClass: 'text-amber-700',
     iconClass: 'text-amber-600',
     iconName: 'Clock',
     spin: false,
   },
   UNKNOWN: {
-    label: 'Chờ đối soát cổng',
+    label: 'Chưa rõ kết quả',
     textClass: 'text-amber-700',
     iconClass: 'text-amber-600',
     iconName: 'AlertTriangle',
     spin: false,
   },
   SUCCEEDED: {
-    label: 'Thành công',
+    label: 'Đã thu tiền',
     textClass: 'text-emerald-700',
     iconClass: 'text-emerald-600',
     iconName: 'CheckCircle2',
@@ -306,6 +306,167 @@ export const PAYMENT_STATUS_CONFIG = {
   },
 }
 
+export const PAYMENT_KIND_LABELS = {
+  DEPOSIT: 'Tiền cọc (30%)',
+  BALANCE: 'Phần còn lại (70%)',
+}
+
+export const PAYMENT_ALLOCATION_CONFIG = {
+  APPLIED: {
+    label: 'Đã ghi nhận vào đơn',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  RETURN_REQUIRED: {
+    label: 'Cần hoàn lại',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  UNRESOLVED: {
+    label: 'Chờ kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+}
+
+/**
+ * 8 trạng thái hiển thị thống nhất gộp từ (status, allocationStatus) của giao dịch thanh toán.
+ * Ràng buộc DB đảm bảo allocationStatus chỉ khác null khi status === 'SUCCEEDED'.
+ */
+export const PAYMENT_DISPLAY_STATUS_CONFIG = {
+  CREATED: PAYMENT_STATUS_CONFIG.CREATED,
+  PENDING: PAYMENT_STATUS_CONFIG.PENDING,
+  UNKNOWN: PAYMENT_STATUS_CONFIG.UNKNOWN,
+  SUCCEEDED_APPLIED: {
+    label: 'Đã thu tiền',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  SUCCEEDED_RETURN_REQUIRED: {
+    label: 'Đã thu · Cần hoàn lại',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED_UNRESOLVED: {
+    label: 'Đã thu · Chờ kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  FAILED: PAYMENT_STATUS_CONFIG.FAILED,
+  EXPIRED: PAYMENT_STATUS_CONFIG.EXPIRED,
+}
+
+export const getPaymentDisplayStatus = (status, allocationStatus) => {
+  if (status === 'SUCCEEDED') {
+    if (allocationStatus === 'RETURN_REQUIRED') return 'SUCCEEDED_RETURN_REQUIRED'
+    if (allocationStatus === 'UNRESOLVED') return 'SUCCEEDED_UNRESOLVED'
+    return 'SUCCEEDED_APPLIED'
+  }
+  return status
+}
+
+export const parseAdminPaymentStatusFilter = (displayStatus) => {
+  if (!displayStatus || displayStatus === 'ALL') {
+    return { status: 'ALL', allocationStatus: 'ALL' }
+  }
+  if (displayStatus === 'SUCCEEDED_APPLIED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'APPLIED' }
+  }
+  if (displayStatus === 'SUCCEEDED_RETURN_REQUIRED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'RETURN_REQUIRED' }
+  }
+  if (displayStatus === 'SUCCEEDED_UNRESOLVED') {
+    return { status: 'SUCCEEDED', allocationStatus: 'UNRESOLVED' }
+  }
+  return { status: displayStatus, allocationStatus: 'ALL' }
+}
+
+export const REFUND_REASON_LABELS = {
+  CANCEL_POLICY: 'Hoàn do hủy đơn',
+  DUPLICATE: 'Thanh toán trùng',
+  AMOUNT_MISMATCH: 'Sai lệch số tiền',
+  LATE_AFTER_EXPIRY: 'Thanh toán sau khi hết hạn',
+  INVALID_PHASE: 'Đơn không còn hợp lệ để thu',
+}
+
+export const REFUND_STATUS_CONFIG = {
+  PENDING: {
+    label: 'Đang chờ hoàn',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  UNKNOWN: {
+    label: 'Đang đối soát hoàn',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED: {
+    label: 'Đã hoàn tiền',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  FAILED: {
+    label: 'Hoàn thất bại',
+    textClass: 'text-red-600',
+    iconClass: 'text-red-600',
+    iconName: 'XCircle',
+    spin: false,
+  },
+}
+
+export const REFUND_FAILURE_CODE_LABELS = {
+  INVALID_BANK_ACCOUNT: 'Sai số tài khoản hoặc ngân hàng',
+  HOLDER_NAME_MISMATCH: 'Tên chủ tài khoản không khớp',
+  BANK_REJECTED: 'Ngân hàng từ chối giao dịch',
+  CANCELLED_BY_ADMIN: 'Tạm hủy để đối soát',
+}
+
+export const GATEWAY_EVENT_TYPE_LABELS = {
+  PAYMENT: 'Thu tiền',
+  REFUND: 'Hoàn tiền',
+}
+
+export const GATEWAY_EVENT_STATUS_CONFIG = {
+  RECEIVED: {
+    label: 'Đã tiếp nhận',
+    textClass: 'text-sky-700',
+    iconClass: 'text-sky-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  APPLIED: {
+    label: 'Đã xử lý',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  NEEDS_REVIEW: {
+    label: 'Cần kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+}
 export const ALL_STATUS_CONFIG = {
   ...BOOKING_STATUS_CONFIG,
   ...SERVICE_STATUS_CONFIG,

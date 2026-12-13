@@ -104,3 +104,54 @@ export const firstPasswordChangeSchema = z
       })
     }
   })
+
+/**
+ * Schema xác thực form yêu cầu gửi mã đặt lại mật khẩu.
+ */
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Email không được để trống')
+    .email('Địa chỉ email không đúng định dạng')
+    .max(254, 'Email tối đa 254 ký tự'),
+})
+
+/**
+ * Schema xác thực form đặt lại mật khẩu bằng mã OTP 6 chữ số (8..72 ký tự, tối đa 72 byte UTF-8).
+ */
+export const resetPasswordSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập đủ 6 chữ số mã xác thực')
+      .length(6, 'Mã xác thực phải gồm đúng 6 chữ số')
+      .regex(/^\d{6}$/, 'Mã xác thực chỉ chứa các chữ số từ 0 đến 9'),
+
+    newPassword: z
+      .string()
+      .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
+      .max(72, 'Mật khẩu mới không được vượt quá 72 ký tự')
+      .refine(
+        (val) => getUtf8ByteLength(val) <= 72,
+        'Mật khẩu mới không được vượt quá 72 byte UTF-8'
+      ),
+
+    confirmPassword: z
+      .string()
+      .min(1, 'Vui lòng xác nhận lại mật khẩu mới'),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.newPassword &&
+      data.confirmPassword &&
+      data.newPassword !== data.confirmPassword
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Mật khẩu xác nhận không khớp',
+      })
+    }
+  })

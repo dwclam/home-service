@@ -15,6 +15,10 @@ import {
   ShieldAlert,
   RefreshCw,
   AlertCircle,
+  Landmark,
+  Copy,
+  Check,
+  ArrowRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -30,9 +34,10 @@ import {
   SETTLEMENT_STATUS,
   SETTLEMENT_STATUS_CONFIG,
   BANK_VERIFICATION_CONFIG,
-  PAYMENT_STATUS_CONFIG,
+  PAYMENT_DISPLAY_STATUS_CONFIG,
   ACTOR_TYPE_LABELS,
   TERMINATION_REASON_LABELS,
+  getPaymentDisplayStatus,
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
@@ -60,6 +65,19 @@ export const AdminBookingDetailPage = () => {
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
   const [actionMode, setActionMode] = useState(null)
+  const [copiedAccount, setCopiedAccount] = useState(false)
+
+  const handleCopyAccountNumber = async (accountNumber) => {
+    if (!accountNumber) return
+    try {
+      await navigator.clipboard.writeText(String(accountNumber))
+      setCopiedAccount(true)
+      toast.success('Đã sao chép số tài khoản nhận hoàn.')
+      setTimeout(() => setCopiedAccount(false), 1800)
+    } catch {
+      toast.error('Không thể sao chép số tài khoản.')
+    }
+  }
 
   const loadDetail = () => {
     setIsLoading(true)
@@ -185,6 +203,15 @@ export const AdminBookingDetailPage = () => {
     booking.address?.ward,
     booking.address?.city,
   ].filter(Boolean)
+
+  const refundablePayment = Array.isArray(booking.paymentTransactions)
+    ? booking.paymentTransactions.find(
+        (tx) => tx.refundDueVnd != null && Number(tx.refundDueVnd) > 0
+      )
+    : null
+  const showRefundBankSection = Boolean(
+    booking.customerRefundBankAccount || refundablePayment
+  )
 
   return (
     <div className="space-y-6 font-sans">
@@ -524,6 +551,91 @@ export const AdminBookingDetailPage = () => {
         </section>
       </div>
 
+      {/* Tài khoản nhận hoàn của khách hàng (UC50) */}
+      {showRefundBankSection && (
+        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-primary-600" />
+              <h2 className="text-sm font-semibold text-ink">
+                Tài khoản ngân hàng nhận hoàn của khách hàng
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {booking.customerRefundBankAccount?.updatedAt && (
+                <span className="text-xs text-neutral-500 tabular-nums">
+                  Cập nhật:{' '}
+                  {formatDateTimeVi(booking.customerRefundBankAccount.updatedAt)}
+                </span>
+              )}
+              {refundablePayment?.id && (
+                <Link to={`/admin/payments/${refundablePayment.id}`}>
+                  <Button
+                    type="button"
+                    variant={
+                      booking.customerRefundBankAccount ? 'primary' : 'secondary'
+                    }
+                    size="sm"
+                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                  >
+                    Xử lý hoàn tiền
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {booking.customerRefundBankAccount ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+              <div>
+                <p className="text-xs text-neutral-500">Ngân hàng</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {booking.customerRefundBankAccount.bankName}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Số tài khoản</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="font-mono font-semibold text-ink tabular-nums break-all">
+                    {booking.customerRefundBankAccount.accountNumber ||
+                      booking.customerRefundBankAccount.maskedAccountNumber}
+                  </span>
+                  {booking.customerRefundBankAccount.accountNumber && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyAccountNumber(
+                          booking.customerRefundBankAccount.accountNumber
+                        )
+                      }
+                      aria-label="Sao chép số tài khoản"
+                      className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0"
+                    >
+                      {copiedAccount ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500">Chủ tài khoản</p>
+                <p className="font-semibold text-ink mt-0.5">
+                  {booking.customerRefundBankAccount.accountHolderName}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-neutral-500">
+              Khách hàng chưa cung cấp thông tin tài khoản nhận hoàn cho đơn hàng
+              này.
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Giao dịch thanh toán */}
       <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
         <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
@@ -551,6 +663,7 @@ export const AdminBookingDetailPage = () => {
                   </th>
                   <th className="px-4 py-3 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3 font-semibold">Thời gian</th>
+                  <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -560,25 +673,51 @@ export const AdminBookingDetailPage = () => {
                       {PAYMENT_KIND_LABELS[tx.kind] || tx.kind}
                     </td>
                     <td className="px-4 py-3 text-neutral-600 tabular-nums">
-                      {tx.merchantReference || '—'}
+                      {tx.id ? (
+                        <Link
+                          to={`/admin/payments/${tx.id}`}
+                          className="font-mono font-medium text-primary-600 hover:underline"
+                        >
+                          {tx.merchantReference || `#${tx.id}`}
+                        </Link>
+                      ) : (
+                        tx.merchantReference || '—'
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatVnd(tx.expectedAmountVnd)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums font-medium text-ink">
-                      {formatVnd(tx.receivedAmountVnd)}
+                      {tx.receivedAmountVnd == null
+                        ? '—'
+                        : formatVnd(tx.receivedAmountVnd)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-red-600">
                       {tx.refundDueVnd ? formatVnd(tx.refundDueVnd) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge
-                        status={tx.status}
-                        configMap={PAYMENT_STATUS_CONFIG}
+                        status={getPaymentDisplayStatus(
+                          tx.status,
+                          tx.allocationStatus
+                        )}
+                        configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
                       />
                     </td>
                     <td className="px-4 py-3 text-neutral-500 tabular-nums">
                       {formatDateTimeVi(tx.succeededAt || tx.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {tx.id ? (
+                        <Link
+                          to={`/admin/payments/${tx.id}`}
+                          className="font-medium text-primary-600 hover:underline"
+                        >
+                          {tx.refundDueVnd > 0 ? 'Xử lý hoàn tiền' : 'Chi tiết'}
+                        </Link>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                   </tr>
                 ))}

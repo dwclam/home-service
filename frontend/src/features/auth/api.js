@@ -121,3 +121,35 @@ export const resendVerification = async ({ email, registrationToken }) => {
   const response = await http.post('/auth/resend-verification', body)
   return response.data
 }
+
+/**
+ * Yêu cầu gửi mã OTP đặt lại mật khẩu qua email.
+ * Endpoint: POST /api/auth/forgot-password
+ */
+export const forgotPassword = async ({ email }) => {
+  const body = {
+    email: email.trim(),
+  }
+
+  const response = await http.post('/auth/forgot-password', body, {
+    _skipRefresh: true,
+  })
+  return response.data
+}
+
+/**
+ * Xác thực mã OTP và đặt lại mật khẩu mới.
+ * Endpoint: POST /api/auth/reset-password
+ */
+export const resetPassword = async ({ email, code, newPassword }) => {
+  const body = {
+    email: email.trim(),
+    code: code.trim(),
+    newPassword,
+  }
+
+  const response = await http.post('/auth/reset-password', body, {
+    _skipRefresh: true,
+  })
+  return response.data
+}

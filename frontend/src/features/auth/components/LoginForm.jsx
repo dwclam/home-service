@@ -161,6 +161,16 @@ export const LoginForm = () => {
         />
       </FormField>
 
+      <div className="flex justify-end -mt-1">
+        <Link
+          to="/forgot-password"
+          state={{ source: 'customer' }}
+          className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 transition-colors"
+        >
+          Quên mật khẩu?
+        </Link>
+      </div>
+
       <div className="pt-2">
         <Button
           type="submit"

@@ -36,7 +36,7 @@ export const AdminRoute = ({ children }) => {
     return <Navigate to="/admin/login" replace state={{ from: location }} />
   }
 
-  // Đã đăng nhập nhưng không phải tài khoản ADMIN
+  // Đã đăng nhập nhưng không phải tài khoản ADMIN -> về đúng trang mặc định của vai trò đó
   if (isNotAdmin) {
     return <Navigate to={ROLE_DEFAULT_ROUTES[account.accountType] || '/'} replace />
   }
