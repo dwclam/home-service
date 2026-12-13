@@ -318,7 +318,7 @@ export const AdminCategoriesPage = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h1 className="text-2xl font-display font-bold text-ink">
-            Quản Lý Danh Mục Dịch Vụ
+            Quản lý danh mục dịch vụ
           </h1>
 
           <div className="flex items-center gap-2.5">

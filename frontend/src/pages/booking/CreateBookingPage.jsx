@@ -8,13 +8,13 @@ import {
   MapPin,
   User,
   Phone,
-  Info,
   ArrowLeft,
   Loader2,
   AlertCircle,
-  Wrench,
   Plus,
   Star,
+  Search,
+  X,
 } from 'lucide-react'
 
 import {
@@ -148,6 +148,18 @@ export const CreateBookingPage = () => {
 
   const [services, setServices] = useState([])
   const [selectedServiceId, setSelectedServiceId] = useState(queryServiceId)
+  const [isServicePickerOpen, setIsServicePickerOpen] = useState(
+    () => !queryServiceId
+  )
+  const [prevQueryServiceId, setPrevQueryServiceId] = useState(queryServiceId)
+  if (queryServiceId !== prevQueryServiceId) {
+    setPrevQueryServiceId(queryServiceId)
+    setSelectedServiceId(queryServiceId)
+    setIsServicePickerOpen(!queryServiceId)
+  }
+
+  const [serviceSearch, setServiceSearch] = useState('')
+  const [selectedServiceCategory, setSelectedServiceCategory] = useState('')
   const [isLoadingServices, setIsLoadingServices] = useState(true)
   const [servicesError, setServicesError] = useState('')
   const [servicesReloadTick, setServicesReloadTick] = useState(0)
@@ -283,12 +295,17 @@ export const CreateBookingPage = () => {
         setServicesError('')
 
         if (list.length > 0) {
+          const hasMatchingQuery = Boolean(
+            queryServiceId &&
+              list.some((s) => Number(s.id) === Number(queryServiceId))
+          )
           setSelectedServiceId((prev) => {
             if (prev && list.some((s) => Number(s.id) === Number(prev))) {
               return prev
             }
             return list[0].id
           })
+          setIsServicePickerOpen(!hasMatchingQuery)
         }
       } catch (error) {
         if (!isMounted) return
@@ -314,6 +331,38 @@ export const CreateBookingPage = () => {
       services[0]
     )
   }, [services, selectedServiceId])
+
+  const serviceCategories = useMemo(() => {
+    const names = new Set()
+    services.forEach((s) => {
+      const catName = (s.categoryName || '').trim()
+      if (catName) names.add(catName)
+    })
+    return Array.from(names)
+  }, [services])
+
+  const filteredServices = useMemo(() => {
+    const kw = serviceSearch.trim().toLowerCase()
+    return services.filter((s) => {
+      const matchesCat =
+        !selectedServiceCategory ||
+        (s.categoryName || '').trim() === selectedServiceCategory
+      if (!matchesCat) return false
+      if (!kw) return true
+      return (
+        (s.title || '').toLowerCase().includes(kw) ||
+        (s.providerName || '').toLowerCase().includes(kw) ||
+        (s.categoryName || '').toLowerCase().includes(kw)
+      )
+    })
+  }, [services, serviceSearch, selectedServiceCategory])
+
+  const hasAddressFieldError = ADDRESS_FORM_FIELDS.some((field) =>
+    Boolean(errors[field])
+  )
+  const hasSavedAddresses = savedAddresses.length > 0
+  const showManualAddressFields =
+    !hasSavedAddresses || selectedAddressId === null || hasAddressFieldError
 
   const activeServiceId = selectedService?.id ?? null
   const selectedServiceDuration = selectedService?.durationMinutes || 60
@@ -645,59 +694,188 @@ export const CreateBookingPage = () => {
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-6">
-              {/* Bước 1: Chọn gói dịch vụ từ dữ liệu thật */}
+              {/* Bước 1: Chọn gói dịch vụ */}
               <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-                <h2 className="font-display font-bold text-lg text-ink border-b border-neutral-100 pb-3">
-                  Chọn gói dịch vụ
-                </h2>
+                <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+                  <h2 className="font-display font-bold text-lg text-ink">
+                    Gói dịch vụ
+                  </h2>
+                  {services.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsServicePickerOpen((prev) => !prev)}
+                      aria-expanded={isServicePickerOpen}
+                      className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded"
+                    >
+                      {isServicePickerOpen ? 'Thu gọn' : 'Đổi dịch vụ'}
+                    </button>
+                  )}
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
-                  {services.map((service) => {
-                    const isSelected = Number(selectedService.id) === Number(service.id)
-                    const coverImage = service.images?.[0]?.imageUrl
-                    return (
-                      <button
-                        key={service.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedServiceId(service.id)
-                          setValue('bookingTime', '')
-                        }}
-                        className={`flex gap-3 p-3 text-left rounded-md border transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'border-primary-500 bg-primary-50/40 ring-1 ring-primary-500 shadow-xs'
-                            : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                {!isServicePickerOpen ? (
+                  <div className="flex items-start justify-between gap-3 min-w-0">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-semibold text-ink leading-snug break-words">
+                        {selectedService.title}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {selectedService.providerName || 'Nhà cung cấp'}
+                        {selectedService.categoryName
+                          ? ` · ${selectedService.categoryName}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 space-y-0.5 tabular-nums">
+                      <p className="text-sm font-bold text-ink whitespace-nowrap">
+                        {formatVnd(selectedService.basePriceVnd)}
+                      </p>
+                      <p className="text-xs text-neutral-500 whitespace-nowrap">
+                        {selectedService.durationMinutes} phút
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="relative">
+                      <Search
+                        className="w-4 h-4 text-neutral-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={serviceSearch}
+                        onChange={(e) => setServiceSearch(e.target.value)}
+                        placeholder="Tìm theo tên dịch vụ hoặc nhà cung cấp..."
+                        aria-label="Tìm theo tên dịch vụ hoặc nhà cung cấp"
+                        className="w-full h-10 rounded-md border border-neutral-300 bg-white pl-9 pr-8 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                      />
+                      {serviceSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setServiceSearch('')}
+                          aria-label="Xóa từ khóa tìm dịch vụ"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink cursor-pointer p-0.5"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+
+                    {serviceCategories.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedServiceCategory('')}
+                          aria-pressed={selectedServiceCategory === ''}
+                          className={`h-8 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                            selectedServiceCategory === ''
+                              ? 'bg-primary-500 border-primary-500 text-white font-semibold'
+                              : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                          }`}
+                        >
+                          Tất cả
+                        </button>
+                        {serviceCategories.map((catName) => {
+                          const isActive = selectedServiceCategory === catName
+                          return (
+                            <button
+                              key={catName}
+                              type="button"
+                              onClick={() =>
+                                setSelectedServiceCategory(
+                                  isActive ? '' : catName
+                                )
+                              }
+                              aria-pressed={isActive}
+                              className={`h-8 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                                isActive
+                                  ? 'bg-primary-500 border-primary-500 text-white font-semibold'
+                                  : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                              }`}
+                            >
+                              {catName}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {filteredServices.length > 0 ? (
+                      <div
+                        className={`divide-y divide-neutral-100 border border-neutral-200 rounded-md overflow-hidden ${
+                          filteredServices.length > 5
+                            ? 'max-h-80 overflow-y-auto overscroll-contain'
+                            : ''
                         }`}
                       >
-                        {coverImage ? (
-                          <img
-                            src={coverImage}
-                            alt=""
-                            className="w-14 h-14 rounded-md object-cover shrink-0 bg-neutral-100"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
-                            <Wrench className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-semibold text-primary-600 uppercase truncate">
-                            {service.categoryName || 'Dịch vụ'}
-                          </p>
-                          <h3 className="text-xs font-semibold text-ink line-clamp-1 mt-0.5">
-                            {service.title}
-                          </h3>
-                          <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
-                            {service.providerName || 'Nhà cung cấp'}
-                          </p>
-                          <p className="text-xs font-bold text-primary-600 mt-1 tabular-nums">
-                            {formatVnd(service.basePriceVnd)} · {service.durationMinutes} phút
-                          </p>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
+                        {filteredServices.map((service) => {
+                          const isSelected =
+                            Number(selectedService.id) === Number(service.id)
+                          const coverImage = service.images?.[0]?.imageUrl
+                          return (
+                            <button
+                              key={service.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedServiceId(service.id)
+                                setValue('bookingTime', '')
+                                setIsServicePickerOpen(false)
+                              }}
+                              className={`w-full flex items-start gap-3 p-3.5 text-left transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/30 ${
+                                isSelected
+                                  ? 'bg-primary-50/40'
+                                  : 'bg-white hover:bg-neutral-50'
+                              }`}
+                            >
+                              {coverImage && (
+                                <img
+                                  src={coverImage}
+                                  alt=""
+                                  className="w-12 h-12 rounded-md object-cover shrink-0 bg-neutral-100"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <p className="text-sm font-semibold text-ink leading-snug break-words">
+                                  {service.title}
+                                </p>
+                                <p className="text-xs text-neutral-500 truncate">
+                                  {service.providerName || 'Nhà cung cấp'}
+                                  {service.categoryName
+                                    ? ` · ${service.categoryName}`
+                                    : ''}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right space-y-0.5 tabular-nums">
+                                <p className="text-sm font-bold text-ink whitespace-nowrap">
+                                  {formatVnd(service.basePriceVnd)}
+                                </p>
+                                <p className="text-xs text-neutral-500 whitespace-nowrap">
+                                  {service.durationMinutes} phút
+                                </p>
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <div className="py-4 text-center space-y-1.5 border border-neutral-200 rounded-md">
+                        <p className="text-xs text-neutral-500">
+                          Không tìm thấy gói dịch vụ phù hợp.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setServiceSearch('')
+                            setSelectedServiceCategory('')
+                          }}
+                          className="text-xs font-medium text-primary-600 hover:underline cursor-pointer"
+                        >
+                          Xóa bộ lọc tìm kiếm
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Bước 2: Chọn Ngày & Giờ hẹn theo lịch rảnh thật (UC38) */}
@@ -744,7 +922,7 @@ export const CreateBookingPage = () => {
                       </div>
                     </div>
 
-                    {selectedDateRangesText && (
+                    {selectedDateRangesText ? (
                       <p className="text-xs text-neutral-600 tabular-nums">
                         Lịch rảnh ngày{' '}
                         <strong className="font-semibold text-ink">
@@ -752,36 +930,9 @@ export const CreateBookingPage = () => {
                         </strong>
                         : {selectedDateRangesText}
                       </p>
-                    )}
-
-                    {availableTimesForSelectedDate.length > 0 ? (
-                      <div className="space-y-1.5">
-                        <span className="block text-xs font-medium text-neutral-600">
-                          Khung giờ rảnh khả dụng
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {availableTimesForSelectedDate.map((slot) => {
-                            const isSelected = watchTime === slot
-                            return (
-                              <button
-                                key={slot}
-                                type="button"
-                                onClick={() => handleBookingTimeChange(slot)}
-                                aria-pressed={isSelected}
-                                className={`h-9 px-3 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
-                                  isSelected
-                                    ? 'bg-primary-500 border-primary-500 text-white font-semibold shadow-xs'
-                                    : 'bg-white border-neutral-200 text-ink hover:border-primary-300 hover:bg-neutral-50'
-                                }`}
-                              >
-                                {slot}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
                     ) : (
-                      watchDate && (
+                      watchDate &&
+                      availableTimesForSelectedDate.length === 0 && (
                         <p className="text-xs text-neutral-500">
                           Không có khung giờ rảnh khả dụng trong ngày{' '}
                           <span className="font-medium text-neutral-700 tabular-nums">
@@ -910,6 +1061,11 @@ export const CreateBookingPage = () => {
                             <p className="text-xs text-neutral-500 truncate">
                               {fullAddress}
                             </p>
+                            {addr.instructions && (
+                              <p className="text-xs text-neutral-400 truncate">
+                                {addr.instructions}
+                              </p>
+                            )}
                           </button>
                         )
                       })}
@@ -931,102 +1087,106 @@ export const CreateBookingPage = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    label="Họ và tên người nhận"
-                    htmlFor="recipientName"
-                    required
-                    error={errors.recipientName?.message}
-                  >
-                    <Input
-                      {...register('recipientName', {
-                        onChange: handleAddressFieldManualChange,
-                      })}
-                      id="recipientName"
-                      autoComplete="name"
-                      placeholder="Nguyễn Văn An"
-                      leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
-                    />
-                  </FormField>
+                {showManualAddressFields && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField
+                        label="Họ và tên người nhận"
+                        htmlFor="recipientName"
+                        required
+                        error={errors.recipientName?.message}
+                      >
+                        <Input
+                          {...register('recipientName', {
+                            onChange: handleAddressFieldManualChange,
+                          })}
+                          id="recipientName"
+                          autoComplete="name"
+                          placeholder="Nguyễn Văn An"
+                          leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
+                        />
+                      </FormField>
 
-                  <FormField
-                    label="Số điện thoại người nhận"
-                    htmlFor="recipientPhone"
-                    required
-                    error={errors.recipientPhone?.message}
-                  >
-                    <Input
-                      {...register('recipientPhone', {
-                        onChange: handleAddressFieldManualChange,
-                      })}
-                      id="recipientPhone"
-                      type="tel"
-                      autoComplete="tel"
-                      leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
-                    />
-                  </FormField>
-                </div>
+                      <FormField
+                        label="Số điện thoại người nhận"
+                        htmlFor="recipientPhone"
+                        required
+                        error={errors.recipientPhone?.message}
+                      >
+                        <Input
+                          {...register('recipientPhone', {
+                            onChange: handleAddressFieldManualChange,
+                          })}
+                          id="recipientPhone"
+                          type="tel"
+                          autoComplete="tel"
+                          leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
+                        />
+                      </FormField>
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    label="Tỉnh / Thành phố"
-                    htmlFor="city"
-                    required
-                    error={errors.city?.message}
-                  >
-                    <Input
-                      {...register('city', {
-                        onChange: handleAddressFieldManualChange,
-                      })}
-                      id="city"
-                      placeholder="Hà Nội"
-                      leftIcon={<MapPin className="w-4 h-4" aria-hidden="true" />}
-                    />
-                  </FormField>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField
+                        label="Tỉnh / Thành phố"
+                        htmlFor="city"
+                        required
+                        error={errors.city?.message}
+                      >
+                        <Input
+                          {...register('city', {
+                            onChange: handleAddressFieldManualChange,
+                          })}
+                          id="city"
+                          placeholder="Hà Nội"
+                          leftIcon={<MapPin className="w-4 h-4" aria-hidden="true" />}
+                        />
+                      </FormField>
 
-                  <FormField
-                    label="Phường / Xã"
-                    htmlFor="ward"
-                    error={errors.ward?.message}
-                  >
-                    <Input
-                      {...register('ward', {
-                        onChange: handleAddressFieldManualChange,
-                      })}
-                      id="ward"
-                      placeholder="Dịch Vọng"
-                    />
-                  </FormField>
-                </div>
+                      <FormField
+                        label="Phường / Xã"
+                        htmlFor="ward"
+                        error={errors.ward?.message}
+                      >
+                        <Input
+                          {...register('ward', {
+                            onChange: handleAddressFieldManualChange,
+                          })}
+                          id="ward"
+                          placeholder="Dịch Vọng"
+                        />
+                      </FormField>
+                    </div>
 
-                <FormField
-                  label="Địa chỉ chi tiết"
-                  htmlFor="addressLine"
-                  required
-                  error={errors.addressLine?.message}
-                >
-                  <Input
-                    {...register('addressLine', {
-                      onChange: handleAddressFieldManualChange,
-                    })}
-                    id="addressLine"
-                    placeholder="Số nhà, ngõ, tên đường"
-                  />
-                </FormField>
+                    <FormField
+                      label="Địa chỉ chi tiết"
+                      htmlFor="addressLine"
+                      required
+                      error={errors.addressLine?.message}
+                    >
+                      <Input
+                        {...register('addressLine', {
+                          onChange: handleAddressFieldManualChange,
+                        })}
+                        id="addressLine"
+                        placeholder="Số nhà, ngõ, tên đường"
+                      />
+                    </FormField>
 
-                <FormField
-                  label="Chỉ dẫn đường đi"
-                  htmlFor="addressInstructions"
-                  error={errors.addressInstructions?.message}
-                >
-                  <Input
-                    {...register('addressInstructions', {
-                      onChange: handleAddressFieldManualChange,
-                    })}
-                    id="addressInstructions"
-                    placeholder="Ví dụ: Gửi xe tầng hầm B1, bấm chuông phòng 1204"
-                  />
-                </FormField>
+                    <FormField
+                      label="Chỉ dẫn đường đi"
+                      htmlFor="addressInstructions"
+                      error={errors.addressInstructions?.message}
+                    >
+                      <Input
+                        {...register('addressInstructions', {
+                          onChange: handleAddressFieldManualChange,
+                        })}
+                        id="addressInstructions"
+                        placeholder="Ví dụ: Gửi xe tầng hầm B1, bấm chuông phòng 1204"
+                      />
+                    </FormField>
+                  </div>
+                )}
 
                 <FormField
                   label="Ghi chú cho thợ"
@@ -1052,9 +1212,9 @@ export const CreateBookingPage = () => {
                 </h3>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] font-semibold text-primary-600 uppercase">
+                  <p className="text-xs text-neutral-500">
                     {selectedService.categoryName || 'Dịch vụ'}
-                  </span>
+                  </p>
                   <h4 className="font-semibold text-ink text-sm leading-snug">
                     {selectedService.title}
                   </h4>
@@ -1066,7 +1226,7 @@ export const CreateBookingPage = () => {
                         'Nhà cung cấp'}
                     </strong>
                   </p>
-                  <p className="text-xs text-neutral-400 tabular-nums">
+                  <p className="text-xs text-neutral-500 tabular-nums">
                     Thời lượng dự kiến: {effectiveDuration} phút
                   </p>
                 </div>
@@ -1075,7 +1235,7 @@ export const CreateBookingPage = () => {
                   <div className="border-t border-neutral-100 pt-4 text-xs space-y-1.5">
                     <div className="flex items-center gap-1.5 text-neutral-700">
                       <Clock
-                        className="w-3.5 h-3.5 text-primary-500 shrink-0"
+                        className="w-3.5 h-3.5 text-neutral-400 shrink-0"
                         aria-hidden="true"
                       />
                       <span className="text-neutral-500">Bắt đầu:</span>
@@ -1093,26 +1253,23 @@ export const CreateBookingPage = () => {
                 )}
 
                 <div className="border-t border-neutral-100 pt-4 space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between text-neutral-600">
+                  <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Tổng giá dịch vụ</span>
-                    <span className="font-semibold text-ink text-base tabular-nums">
+                    <span className="font-semibold text-ink text-base tabular-nums whitespace-nowrap shrink-0">
                       {formatVnd(pricing.total)}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-neutral-600">
-                    <span className="flex items-center gap-1">
-                      <span>Tiền cọc giữ lịch</span>
-                      <Info className="w-3.5 h-3.5 text-neutral-400" />
-                    </span>
-                    <span className="font-bold text-amber-600 tabular-nums">
+                  <div className="flex items-center justify-between gap-3 text-neutral-600">
+                    <span>Tiền cọc giữ lịch (30%)</span>
+                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                       {formatVnd(pricing.deposit)}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-neutral-600">
+                  <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Phần còn lại khi hoàn thành</span>
-                    <span className="font-semibold text-ink tabular-nums">
+                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                       {formatVnd(pricing.balance)}
                     </span>
                   </div>

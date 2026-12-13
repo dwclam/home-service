@@ -148,6 +148,7 @@ export const RegisterForm = () => {
           {...register('phone')}
           type="tel"
           autoComplete="tel"
+          placeholder="09xx xxx xxx"
           leftIcon={<Phone className="w-4 h-4" />}
         />
       </FormField>

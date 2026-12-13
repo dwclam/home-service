@@ -661,23 +661,19 @@ export const BookingDetailPage = () => {
 
             {/* Countdown timer for PENDING_PROVIDER */}
             {isPending && (
-              <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-amber-900">
-                      Thời gian còn lại để thợ phản hồi:
-                    </p>
-                    <p className="text-sm text-amber-800">
-                      Nếu thợ không phản hồi trước thời hạn, đơn sẽ tự động hủy và hoàn cọc 100%.
-                    </p>
-                  </div>
+              <div className="border-t border-neutral-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" aria-hidden="true" />
+                    <span>Thời gian còn lại để thợ phản hồi</span>
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    Nếu thợ không phản hồi trước thời hạn, đơn sẽ tự động hủy và hoàn cọc 100%.
+                  </p>
                 </div>
 
-                <div className="text-right">
-                  <span className="font-mono text-2xl font-bold text-amber-700 tabular-nums">
+                <div className="sm:text-right shrink-0">
+                  <span className="font-mono text-xl font-bold text-ink tabular-nums whitespace-nowrap">
                     {countdownFormatted}
                   </span>
                 </div>
@@ -721,13 +717,13 @@ export const BookingDetailPage = () => {
                     Thanh toán tiền cọc 30%
                   </h2>
                   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <p className="text-2xl font-display font-bold text-primary-600 tabular-nums">
+                    <p className="text-2xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
                       {formatVnd(booking.depositAmountVnd)}
                     </p>
                     {booking.depositDueAt && (
                       <span
                         className={`inline-flex items-center gap-1.5 text-sm font-medium tabular-nums ${
-                          isDepositExpired ? 'text-red-600' : 'text-amber-700'
+                          isDepositExpired ? 'text-red-600' : 'text-neutral-600'
                         }`}
                       >
                         <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -773,7 +769,7 @@ export const BookingDetailPage = () => {
                   >
                     Thanh toán 70% còn lại
                   </h2>
-                  <p className="text-2xl font-display font-bold text-primary-600 tabular-nums">
+                  <p className="text-2xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
                     {formatVnd(booking.balanceAmountVnd)}
                   </p>
                   {booking.balanceDueAt &&
@@ -837,35 +833,41 @@ export const BookingDetailPage = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 text-neutral-700">
-                  <Building className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span className="text-neutral-500">Nhà cung cấp:</span>
+                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
+                  <Building className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
+                    Nhà cung cấp:
+                  </span>
                   {booking.providerId ? (
                     <Link
                       to={`/providers/${booking.providerId}`}
-                      className="font-semibold text-primary-600 hover:underline truncate"
+                      className="font-semibold text-primary-600 hover:underline min-w-0 break-words"
                     >
                       {booking.providerName || 'Xem hồ sơ nhà cung cấp'}
                     </Link>
                   ) : (
-                    <span className="font-semibold text-ink">
+                    <span className="font-semibold text-ink min-w-0 break-words">
                       {booking.providerName || '—'}
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 text-neutral-700">
+                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
                   <Calendar className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span className="text-neutral-500">Giờ bắt đầu:</span>
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
+                    Giờ bắt đầu:
+                  </span>
+                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
                     {formatDateTime(booking.startsAt)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-neutral-700">
+                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
                   <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span className="text-neutral-500">Dự kiến kết thúc:</span>
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
+                    Dự kiến kết thúc:
+                  </span>
+                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
                     {formatDateTime(booking.endsAt)}
                   </span>
                 </div>
@@ -879,23 +881,31 @@ export const BookingDetailPage = () => {
               </h2>
 
               <div className="space-y-3 text-sm">
-                <div className="flex items-center gap-2 text-neutral-700">
-                  <User className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span className="text-neutral-500">Người nhận:</span>
-                  <span className="font-semibold text-ink">{booking.recipientName}</span>
+                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
+                  <User className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
+                    Người nhận:
+                  </span>
+                  <span className="font-semibold text-ink min-w-0 break-words">
+                    {booking.recipientName}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-neutral-700">
+                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
                   <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span className="text-neutral-500">Số điện thoại:</span>
-                  <span className="font-semibold text-ink tabular-nums">{booking.recipientPhone}</span>
+                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
+                    Số điện thoại:
+                  </span>
+                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
+                    {booking.recipientPhone}
+                  </span>
                 </div>
 
-                <div className="flex items-start gap-2 text-neutral-700">
+                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
                   <MapPin className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-neutral-500">Địa chỉ: </span>
-                    <span className="font-medium text-ink">
+                  <div className="min-w-0 flex-1">
+                    <span className="text-neutral-500 whitespace-nowrap">Địa chỉ: </span>
+                    <span className="font-medium text-ink break-words">
                       {booking.addressLine}
                       {booking.ward ? `, ${booking.ward}` : ''}
                       {booking.city ? `, ${booking.city}` : ''}
@@ -941,72 +951,48 @@ export const BookingDetailPage = () => {
             </div>
 
             <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between text-neutral-600">
-                <span>Tổng giá dịch vụ:</span>
-                <span className="font-semibold text-ink text-base tabular-nums">
+              <div className="flex items-center justify-between gap-3 text-neutral-600">
+                <span>Tổng giá dịch vụ</span>
+                <span className="font-semibold text-ink text-base tabular-nums whitespace-nowrap shrink-0">
                   {formatVnd(booking.totalAmountVnd)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-neutral-600">
-                <span>Tiền cọc giữ lịch ({booking.depositPercent || 30}%):</span>
-                <span className="font-bold text-amber-600 text-base tabular-nums">
+              <div className="flex items-center justify-between gap-3 text-neutral-600">
+                <span>Cọc giữ lịch ({booking.depositPercent || 30}%)</span>
+                <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                   {formatVnd(booking.depositAmountVnd)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-neutral-600 border-t border-neutral-100 pt-2.5">
-                <span>Số tiền còn lại thanh toán khi hoàn thành:</span>
-                <span className="font-semibold text-ink tabular-nums">
+              <div className="flex items-center justify-between gap-3 text-neutral-600 border-t border-neutral-100 pt-2.5">
+                <span>Phần còn lại ({100 - (booking.depositPercent || 30)}%)</span>
+                <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                   {formatVnd(booking.balanceAmountVnd)}
                 </span>
               </div>
 
               {booking.paymentSummary && (
                 <div className="border-t border-neutral-100 pt-3 mt-2 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-neutral-600">
-                    <span>Tổng tiền đã thanh toán:</span>
-                    <span className="font-semibold text-emerald-700 tabular-nums">
+                  <div className="flex items-center justify-between gap-3 text-neutral-600">
+                    <span>Đã thanh toán</span>
+                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                       {formatVnd(booking.paymentSummary.paidAmountVnd)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-neutral-600">
-                    <span>Trạng thái cọc:</span>
-                    <span className="font-medium text-ink">
-                      {booking.paymentSummary.depositPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-neutral-600">
-                    <span>Trạng thái phần còn lại:</span>
-                    <span className="font-medium text-ink">
-                      {booking.paymentSummary.balancePaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
-                    </span>
-                  </div>
-                  {canPayBalance && booking.balanceDueAt && (
-                    <div className="flex items-center justify-between text-neutral-600">
-                      <span>Hạn thanh toán phần còn lại:</span>
-                      <span
-                        className={`font-medium tabular-nums ${
-                          isBalanceOverdue ? 'text-red-600' : 'text-ink'
-                        }`}
-                      >
-                        {formatDateTime(booking.balanceDueAt)}
-                      </span>
-                    </div>
-                  )}
                   {booking.paymentSummary.refundDueVnd === null ? (
-                    <div className="flex items-center justify-between text-neutral-600">
-                      <span>Khoản cần hoàn:</span>
-                      <span className="font-medium text-amber-700">
+                    <div className="flex items-center justify-between gap-3 text-neutral-600">
+                      <span>Khoản cần hoàn</span>
+                      <span className="font-medium text-neutral-600 whitespace-nowrap shrink-0">
                         Đang xác minh giao dịch
                       </span>
                     </div>
                   ) : (
                     booking.paymentSummary.refundDueVnd > 0 && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-neutral-600">
-                          <span>Khoản cần hoàn:</span>
-                          <span className="font-semibold text-emerald-700 tabular-nums">
+                        <div className="flex items-center justify-between gap-3 text-neutral-600">
+                          <span>Khoản cần hoàn</span>
+                          <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                             {formatVnd(booking.paymentSummary.refundDueVnd)}
                           </span>
                         </div>
@@ -1026,7 +1012,7 @@ export const BookingDetailPage = () => {
                                       block: 'center',
                                     })
                                 }}
-                                className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline underline-offset-4 cursor-pointer"
+                                className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 cursor-pointer"
                               >
                                 Cung cấp tài khoản ngân hàng nhận hoàn →
                               </button>
@@ -1096,15 +1082,6 @@ export const BookingDetailPage = () => {
           {/* Actions Footer */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => navigate('/customer/bookings')}
-              >
-                Danh sách đơn của tôi
-              </Button>
-
               {booking.providerId && (
                 <Button
                   type="button"

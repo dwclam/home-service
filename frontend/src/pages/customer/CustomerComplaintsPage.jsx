@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, MessageSquare, RefreshCw, AlertCircle, Calendar } from 'lucide-react'
+import { Plus, MessageSquare, AlertCircle, Calendar } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
@@ -118,27 +118,15 @@ export const CustomerComplaintsPage = () => {
             Hỗ trợ & Khiếu nại
           </h1>
 
-          <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              leftIcon={<RefreshCw className="w-4 h-4" />}
-              onClick={loadComplaints}
-              disabled={isLoading}
-            >
-              Làm mới
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              leftIcon={<Plus className="w-4 h-4" />}
-              onClick={() => setCreateModalOpen(true)}
-            >
-              Tạo yêu cầu
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            leftIcon={<Plus className="w-4 h-4" />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Tạo yêu cầu
+          </Button>
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">

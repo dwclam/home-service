@@ -322,9 +322,6 @@ export const ServiceDetailPage = () => {
                   alt={service.title}
                   className="w-full h-full object-cover"
                 />
-                <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/95 backdrop-blur text-xs font-semibold text-primary-700 shadow-xs">
-                  {service.categoryName}
-                </span>
               </div>
 
               {/* Thumbnails nếu có nhiều ảnh */}
@@ -371,7 +368,7 @@ export const ServiceDetailPage = () => {
               {/* Mô tả dịch vụ */}
               <div className="border-t border-neutral-100 pt-4 space-y-2">
                 <h2 className="font-display font-bold text-base text-ink">
-                  Mô tả chi tiết & Cam kết chất lượng
+                  Mô tả dịch vụ
                 </h2>
                 <p className="text-sm text-neutral-600 leading-relaxed whitespace-pre-line">
                   {service.description}
@@ -381,9 +378,9 @@ export const ServiceDetailPage = () => {
 
             {/* Thẻ Hồ sơ Nhà cung cấp công khai (UC07 + UC13 link) */}
             <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
+              <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
                 <h3 className="font-display font-bold text-base text-ink flex items-center gap-2">
-                  <Building className="w-4 h-4 text-primary-600" />
+                  <Building className="w-4 h-4 text-neutral-400 shrink-0" />
                   <span>Đơn vị cung cấp dịch vụ</span>
                 </h3>
                 <StatusText icon={ShieldCheck} label="Đối tác xác thực" tone="success" />
@@ -440,7 +437,7 @@ export const ServiceDetailPage = () => {
                   Giá dịch vụ
                 </p>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-display font-bold text-primary-600 tabular-nums">
+                  <span className="text-3xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
                     {formatVnd(pricing.total)}
                   </span>
                   <span className="text-xs text-neutral-500">/ gói</span>
@@ -448,13 +445,17 @@ export const ServiceDetailPage = () => {
 
                 {/* Financial breakdown */}
                 <div className="pt-2 text-xs text-neutral-500 space-y-1">
-                  <div className="flex justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span>Đặt cọc giữ chỗ (30%):</span>
-                    <strong className="text-amber-700 tabular-nums">{formatVnd(pricing.deposit)}</strong>
+                    <strong className="text-ink tabular-nums whitespace-nowrap shrink-0">
+                      {formatVnd(pricing.deposit)}
+                    </strong>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span>Thanh toán khi hoàn thành (70%):</span>
-                    <strong className="text-ink tabular-nums">{formatVnd(pricing.balance)}</strong>
+                    <strong className="text-ink tabular-nums whitespace-nowrap shrink-0">
+                      {formatVnd(pricing.balance)}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -463,7 +464,7 @@ export const ServiceDetailPage = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="font-display font-bold text-sm text-ink flex items-center gap-1.5">
-                    <CalendarCheck className="w-4 h-4 text-primary-500" />
+                    <CalendarCheck className="w-4 h-4 text-neutral-500 shrink-0" />
                     <span>Lịch rảnh của thợ trong tuần</span>
                   </h4>
                   <span className="text-[11px] text-neutral-400">7 ngày tới</span>
@@ -501,7 +502,7 @@ export const ServiceDetailPage = () => {
                               }`}
                             >
                               <p className="text-[11px] uppercase">{dayName}</p>
-                              <p className="text-xs mt-0.5">{dayDate}</p>
+                              <p className="text-xs mt-0.5 tabular-nums">{dayDate}</p>
                             </button>
                           )
                         })}
@@ -519,7 +520,7 @@ export const ServiceDetailPage = () => {
                           Không còn khung giờ trống phù hợp trong ngày này.
                         </p>
                       ) : (
-                        <div className="grid grid-cols-4 gap-1.5 max-h-40 overflow-y-auto p-1 bg-neutral-50/50 rounded-md border border-neutral-100">
+                        <div className="grid grid-cols-4 gap-1.5 p-1.5 pb-2 bg-neutral-50/50 rounded-md border border-neutral-100">
                           {validStartTimesForSelectedDate.map((timeStr) => {
                             const isTimeSelected = selectedTime === timeStr
                             return (
@@ -527,7 +528,7 @@ export const ServiceDetailPage = () => {
                                 key={timeStr}
                                 type="button"
                                 onClick={() => setSelectedTime(timeStr)}
-                                className={`py-2 px-1 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                                className={`py-2 px-1 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
                                   isTimeSelected
                                     ? 'bg-primary-500 border-primary-500 text-white font-bold shadow-xs'
                                     : 'bg-white border-neutral-200 text-ink hover:border-neutral-300'

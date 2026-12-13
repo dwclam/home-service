@@ -26,7 +26,6 @@ import { ScrollToTop } from '../components/ui/ScrollToTop'
 const navLinks = [
   { label: 'Dịch vụ', to: '/services' },
   { label: 'Cách hoạt động', href: '/#how-it-works' },
-  { label: 'Về chúng tôi', href: '/#footer' },
 ]
 
 const footerGroups = [
@@ -286,18 +285,28 @@ function Header() {
 }
 
 function Footer() {
+  const { isAuthenticated, account } = useAuthStore()
+  const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
+  const visibleFooterGroups = isCustomer
+    ? footerGroups.filter((group) => group.title !== 'Đối tác')
+    : footerGroups
+
   return (
     <footer id="footer" className="border-t border-neutral-200 bg-neutral-50 font-sans">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
-          <div className="col-span-2">
+        <div
+          className={`grid gap-8 ${
+            isCustomer ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-4'
+          }`}
+        >
+          <div className={isCustomer ? 'sm:col-span-2' : 'col-span-2'}>
             <BrandLogo size="md" />
             <p className="mb-5 mt-4 max-w-xs text-sm leading-relaxed text-neutral-500">
               Nền tảng kết nối khách hàng với nhà cung cấp dịch vụ gia đình uy tín hàng đầu Việt Nam.
             </p>
           </div>
 
-          {footerGroups.map((group) => (
+          {visibleFooterGroups.map((group) => (
             <div key={group.title}>
               <h3 className="mb-4 text-sm font-semibold text-ink">{group.title}</h3>
               <ul className="space-y-3">
@@ -362,7 +371,7 @@ export const PublicLayout = ({ children }) => {
     <div className="min-h-screen flex flex-col bg-white">
       <ScrollToTop />
       <Header />
-      <main className="flex-1">{children || <Outlet />}</main>
+      <main className="flex-1 flex flex-col">{children || <Outlet />}</main>
       <Footer />
     </div>
   )

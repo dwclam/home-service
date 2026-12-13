@@ -69,6 +69,11 @@ export const DateInputVi = ({
   onChange,
   onBlur,
   min = '',
+  max = '',
+  allowClear = false,
+  size = 'md',
+  popoverAlign = 'left',
+  dialogLabel = 'Chọn ngày thực hiện',
   highlightedDates,
   hasError = false,
   error = false,
@@ -101,6 +106,7 @@ export const DateInputVi = ({
   }, [highlightedDates])
 
   const minParts = useMemo(() => parseIsoParts(min), [min])
+  const maxParts = useMemo(() => parseIsoParts(max), [max])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -143,12 +149,20 @@ export const DateInputVi = ({
     }
   }
 
+  const isWithinBounds = (isoDate) =>
+    (!min || isoDate >= min) && (!max || isoDate <= max)
+
   const handleInputChange = (event) => {
     const raw = event.target.value
     setInputText(raw)
 
+    if (allowClear && raw.trim() === '') {
+      onChange?.('')
+      return
+    }
+
     const parsedIso = parseViToIso(raw)
-    if (parsedIso && (!min || parsedIso >= min)) {
+    if (parsedIso && isWithinBounds(parsedIso)) {
       const parts = parseIsoParts(parsedIso)
       if (parts) {
         setViewMonth({ year: parts.year, month: parts.month - 1 })
@@ -158,8 +172,16 @@ export const DateInputVi = ({
   }
 
   const handleInputBlur = (event) => {
+    if (allowClear && inputText.trim() === '') {
+      if (value !== '') {
+        onChange?.('')
+      }
+      onBlur?.(event)
+      return
+    }
+
     const parsedIso = parseViToIso(inputText)
-    if (parsedIso && (!min || parsedIso >= min)) {
+    if (parsedIso && isWithinBounds(parsedIso)) {
       setInputText(formatIsoToVi(parsedIso))
       if (parsedIso !== value) {
         onChange?.(parsedIso)
@@ -171,7 +193,7 @@ export const DateInputVi = ({
   }
 
   const handleSelectDay = (isoDate) => {
-    if (disabled || (min && isoDate < min)) return
+    if (disabled || !isWithinBounds(isoDate)) return
     setInputText(formatIsoToVi(isoDate))
     onChange?.(isoDate)
     onBlur?.()
@@ -184,6 +206,12 @@ export const DateInputVi = ({
     return viewMonth.year === minParts.year && viewMonth.month > minParts.month - 1
   }, [minParts, viewMonth])
 
+  const canGoNextMonth = useMemo(() => {
+    if (!maxParts) return true
+    if (viewMonth.year < maxParts.year) return true
+    return viewMonth.year === maxParts.year && viewMonth.month < maxParts.month - 1
+  }, [maxParts, viewMonth])
+
   const handlePrevMonth = () => {
     if (!canGoPrevMonth) return
     setViewMonth((prev) =>
@@ -194,6 +222,7 @@ export const DateInputVi = ({
   }
 
   const handleNextMonth = () => {
+    if (!canGoNextMonth) return
     setViewMonth((prev) =>
       prev.month === 11
         ? { year: prev.year + 1, month: 0 }
@@ -222,6 +251,11 @@ export const DateInputVi = ({
     ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
     : 'border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
 
+  const sizeClasses =
+    size === 'sm' ? 'h-9 text-sm pl-3 pr-9' : 'h-10 text-[15px] pl-3 pr-10'
+
+  const popoverAlignClass = popoverAlign === 'right' ? 'right-0' : 'left-0'
+
   return (
     <div ref={containerRef} className={`relative w-full font-sans ${className}`.trim()}>
       <div className="relative flex items-center w-full">
@@ -239,7 +273,7 @@ export const DateInputVi = ({
           onClick={openPopover}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
-          className={`w-full h-10 pl-3 pr-10 text-[15px] font-sans tabular-nums text-ink bg-white rounded-md border outline-none transition-colors duration-150 placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed ${stateClasses}`}
+          className={`w-full font-sans tabular-nums text-ink bg-white rounded-md border outline-none transition-colors duration-150 placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed ${sizeClasses} ${stateClasses}`}
         />
 
         <button
@@ -249,7 +283,7 @@ export const DateInputVi = ({
           aria-label="Mở lịch chọn ngày"
           aria-expanded={isOpen}
           aria-haspopup="dialog"
-          className="absolute right-2 flex h-7 w-7 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-ink transition-colors cursor-pointer disabled:text-neutral-300 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+          className="absolute right-1.5 flex h-7 w-7 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-ink transition-colors cursor-pointer disabled:text-neutral-300 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
         >
           <Calendar className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -258,8 +292,8 @@ export const DateInputVi = ({
       {isOpen && !disabled && (
         <div
           role="dialog"
-          aria-label="Chọn ngày thực hiện"
-          className="absolute left-0 top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-lg border border-neutral-200 shadow-lg p-3"
+          aria-label={dialogLabel}
+          className={`absolute ${popoverAlignClass} top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-lg border border-neutral-200 shadow-lg p-3`}
         >
           <div className="flex items-center justify-between mb-2.5">
             <button
@@ -278,9 +312,10 @@ export const DateInputVi = ({
 
             <button
               type="button"
+              disabled={!canGoNextMonth}
               onClick={handleNextMonth}
               aria-label="Tháng sau"
-              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-ink transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-ink transition-colors cursor-pointer disabled:text-neutral-300 disabled:hover:bg-transparent disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -303,7 +338,9 @@ export const DateInputVi = ({
                 return <span key={cell.key} aria-hidden="true" />
               }
 
-              const isDayDisabled = Boolean(min && cell.iso < min)
+              const isDayDisabled = Boolean(
+                (min && cell.iso < min) || (max && cell.iso > max)
+              )
               const isSelected = value === cell.iso
               const isHighlighted =
                 !isDayDisabled && highlightedSet.has(cell.iso)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
   RefreshCw,
@@ -41,10 +41,23 @@ const STATUS_TABS = [
   { key: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
 ]
 
+const VALID_STATUS_KEYS = new Set(STATUS_TABS.map((t) => t.key))
+const VALID_SETTLEMENT_KEYS = new Set(['ALL', ...Object.values(SETTLEMENT_STATUS)])
+
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
 export const AdminBookingsPage = () => {
+  const [searchParams] = useSearchParams()
+  const initialStatus = VALID_STATUS_KEYS.has(searchParams.get('status'))
+    ? searchParams.get('status')
+    : 'ALL'
+  const initialSettlement = VALID_SETTLEMENT_KEYS.has(
+    searchParams.get('settlementStatus')
+  )
+    ? searchParams.get('settlementStatus')
+    : 'ALL'
+
   const [pageData, setPageData] = useState({
     items: [],
     page: 0,
@@ -52,8 +65,8 @@ export const AdminBookingsPage = () => {
     totalElements: 0,
     totalPages: 1,
   })
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [settlementFilter, setSettlementFilter] = useState('ALL')
+  const [statusFilter, setStatusFilter] = useState(initialStatus)
+  const [settlementFilter, setSettlementFilter] = useState(initialSettlement)
   const [bookingCodeInput, setBookingCodeInput] = useState('')
   const [appliedBookingCode, setAppliedBookingCode] = useState('')
   const [sortOption, setSortOption] = useState('createdAt:DESC')

@@ -206,9 +206,6 @@ export const CustomerProfilePage = () => {
                       />
                     )}
                   </div>
-                  <p className="text-sm text-neutral-500 break-all">
-                    {profile.email}
-                  </p>
                 </div>
               </div>
 

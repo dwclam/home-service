@@ -347,8 +347,9 @@ export const AdminUsersPage = () => {
     {
       key: 'user',
       title: 'Người dùng',
+      headerClassName: 'whitespace-nowrap',
       render: (row) => (
-        <div className="min-w-0 max-w-[240px]">
+        <div className="min-w-0 max-w-[260px]">
           <p className="font-semibold text-ink truncate">
             {row.displayName || '—'}
           </p>
@@ -359,6 +360,8 @@ export const AdminUsersPage = () => {
     {
       key: 'accountType',
       title: 'Vai trò',
+      headerClassName: 'whitespace-nowrap',
+      className: 'whitespace-nowrap',
       render: (row) => (
         <span className="text-xs font-medium text-neutral-700 whitespace-nowrap">
           {ROLE_LABELS[row.accountType] || 'Không xác định'}
@@ -366,14 +369,10 @@ export const AdminUsersPage = () => {
       ),
     },
     {
-      key: 'phone',
-      title: 'Số điện thoại',
-      className: 'tabular-nums whitespace-nowrap',
-      render: (row) => row.phone || '—',
-    },
-    {
       key: 'status',
       title: 'Trạng thái',
+      headerClassName: 'whitespace-nowrap',
+      className: 'whitespace-nowrap',
       render: (row) => {
         const meta = ACCOUNT_STATUS_META[row.status] || {
           label: 'Chưa xác định',
@@ -390,15 +389,9 @@ export const AdminUsersPage = () => {
       },
     },
     {
-      key: 'lastLoginAt',
-      title: 'Đăng nhập gần nhất',
-      className: 'tabular-nums whitespace-nowrap text-xs text-neutral-600',
-      render: (row) =>
-        row.lastLoginAt ? formatDateTime(row.lastLoginAt) : 'Chưa đăng nhập',
-    },
-    {
       key: 'createdAt',
       title: 'Ngày tạo',
+      headerClassName: 'whitespace-nowrap',
       className: 'tabular-nums whitespace-nowrap text-xs text-neutral-600',
       render: (row) => formatDateTime(row.createdAt),
     },
@@ -406,6 +399,8 @@ export const AdminUsersPage = () => {
       key: 'actions',
       title: 'Thao tác',
       align: 'right',
+      headerClassName: 'whitespace-nowrap',
+      className: 'whitespace-nowrap',
       render: (row) => (
         <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
           <Button
@@ -413,6 +408,7 @@ export const AdminUsersPage = () => {
             variant="ghost"
             size="sm"
             onClick={() => handleOpenDetail(row)}
+            className="whitespace-nowrap"
           >
             Chi tiết
           </Button>
@@ -422,7 +418,7 @@ export const AdminUsersPage = () => {
               variant="ghost"
               size="sm"
               onClick={() => handleOpenSuspendModal(row)}
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+              className="whitespace-nowrap text-neutral-700 hover:bg-red-50 hover:text-red-600"
             >
               Khóa
             </Button>
@@ -433,7 +429,7 @@ export const AdminUsersPage = () => {
               variant="ghost"
               size="sm"
               onClick={() => handleOpenUnsuspendModal(row)}
-              className="text-emerald-700 hover:bg-neutral-100 hover:text-emerald-800"
+              className="whitespace-nowrap text-neutral-700 hover:bg-neutral-100 hover:text-ink"
             >
               Mở khóa
             </Button>

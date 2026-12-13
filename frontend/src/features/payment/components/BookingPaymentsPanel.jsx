@@ -29,21 +29,29 @@ const formatVndExact = (amount) => {
 
 const renderRemainingRefund = (amount) => {
   if (amount === null || amount === undefined) {
-    return <span className="text-amber-700 font-medium">Chưa xác định</span>
+    return (
+      <span className="text-neutral-600 font-medium whitespace-nowrap">
+        Chưa xác định
+      </span>
+    )
   }
   const num = Number(amount)
   if (Number.isNaN(num)) {
-    return <span className="text-amber-700 font-medium">Chưa xác định</span>
+    return (
+      <span className="text-neutral-600 font-medium whitespace-nowrap">
+        Chưa xác định
+      </span>
+    )
   }
   if (num < 0) {
     return (
-      <span className="text-amber-700 font-semibold tabular-nums">
+      <span className="text-red-600 font-semibold tabular-nums whitespace-nowrap">
         {formatVndExact(num)} · Hoàn vượt nghĩa vụ
       </span>
     )
   }
   return (
-    <span className="text-ink font-semibold tabular-nums">
+    <span className="text-ink font-semibold tabular-nums whitespace-nowrap">
       {formatVndExact(num)}
     </span>
   )
@@ -58,6 +66,19 @@ export const BookingPaymentsPanel = ({
   showHistoryLink = false,
 }) => {
   const payments = Array.isArray(data?.payments) ? data.payments : []
+  const hasRefundActivity = Boolean(
+    data &&
+      (data.totalRefundDueVnd === null ||
+        data.totalRefundedVnd === null ||
+        data.remainingRefundVnd === null ||
+        Number(data.totalRefundDueVnd) !== 0 ||
+        Number(data.totalRefundedVnd) !== 0 ||
+        Number(data.remainingRefundVnd) !== 0 ||
+        data.hasPendingRefund ||
+        data.refundBankAccount ||
+        data.canSubmitRefundBankAccount ||
+        payments.some((p) => Array.isArray(p.refunds) && p.refunds.length > 0))
+  )
 
   return (
     <section
@@ -98,7 +119,7 @@ export const BookingPaymentsPanel = ({
           {showHistoryLink && data?.bookingId && (
             <Link
               to={`/customer/payments?bookingId=${data.bookingId}`}
-              className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4"
+              className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 whitespace-nowrap"
             >
               Xem toàn bộ lịch sử thanh toán
             </Link>
@@ -153,52 +174,62 @@ export const BookingPaymentsPanel = ({
       ) : data ? (
         <>
           {/* Tổng hợp tài chính đơn (hairline list, không lồng card KPI) */}
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5 text-sm border-b border-neutral-100 pb-4">
-            <div className="flex items-center justify-between gap-2">
+          <dl
+            className={`text-sm border-b border-neutral-100 pb-4 ${
+              hasRefundActivity
+                ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5'
+                : 'space-y-2.5'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
               <dt className="text-neutral-500">Tổng thực thu</dt>
-              <dd className="font-semibold text-emerald-700 tabular-nums">
+              <dd className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
                 {formatVndExact(data.totalPaidVnd)}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-neutral-500">Nghĩa vụ hoàn</dt>
-              <dd
-                className={`tabular-nums ${
-                  data.totalRefundDueVnd === null
-                    ? 'text-amber-700 font-medium'
-                    : 'text-ink font-semibold'
-                }`}
-              >
-                {formatVndExact(data.totalRefundDueVnd)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-neutral-500">Đã thực hoàn</dt>
-              <dd className="font-semibold text-ink tabular-nums">
-                {formatVndExact(data.totalRefundedVnd)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-neutral-500">Còn phải hoàn</dt>
-              <dd className="text-right">
-                {renderRemainingRefund(data.remainingRefundVnd)}
-              </dd>
-            </div>
+            {hasRefundActivity && (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-neutral-500">Nghĩa vụ hoàn</dt>
+                  <dd
+                    className={`tabular-nums whitespace-nowrap shrink-0 ${
+                      data.totalRefundDueVnd === null
+                        ? 'text-neutral-600 font-medium'
+                        : 'text-ink font-semibold'
+                    }`}
+                  >
+                    {formatVndExact(data.totalRefundDueVnd)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-neutral-500">Đã thực hoàn</dt>
+                  <dd className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
+                    {formatVndExact(data.totalRefundedVnd)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-neutral-500">Còn phải hoàn</dt>
+                  <dd className="text-right shrink-0">
+                    {renderRemainingRefund(data.remainingRefundVnd)}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
 
           {/* Cờ trạng thái đang chờ xử lý */}
           {(data.hasOpenPayment || data.hasPendingRefund) && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium text-amber-700">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium text-neutral-700">
               {data.hasOpenPayment && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
                   <span>Đang có lượt thanh toán chờ xác minh</span>
                 </span>
               )}
               {data.hasPendingRefund && (
                 <span className="inline-flex items-center gap-1.5">
                   <AlertTriangle
-                    className="w-3.5 h-3.5 shrink-0"
+                    className="w-3.5 h-3.5 text-amber-600 shrink-0"
                     aria-hidden="true"
                   />
                   <span>Đang có yêu cầu hoàn tiền chờ xử lý</span>
@@ -240,14 +271,11 @@ export const BookingPaymentsPanel = ({
 
                 return (
                   <div key={payment.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
-                    {/* Hàng tiêu đề lượt thanh toán */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                    {/* Hàng chính: Loại giao dịch, trạng thái, số tiền thực thu & xem chi tiết */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                         <span className="text-sm font-semibold text-ink">
                           {PAYMENT_KIND_LABELS[payment.kind] || 'Thanh toán'}
-                        </span>
-                        <span className="font-mono text-xs text-neutral-500 tabular-nums break-all">
-                          {payment.merchantReference}
                         </span>
                         <StatusBadge
                           status={getPaymentDisplayStatus(
@@ -258,29 +286,47 @@ export const BookingPaymentsPanel = ({
                         />
                       </div>
 
-                      <Link
-                        to={`/payments/result?paymentId=${payment.id}`}
-                        className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 shrink-0"
-                      >
-                        Xem chi tiết
-                      </Link>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {payment.receivedAmountVnd !== null &&
+                          payment.receivedAmountVnd !== undefined && (
+                            <span className="text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
+                              {formatVndExact(payment.receivedAmountVnd)}
+                            </span>
+                          )}
+                        <Link
+                          to={`/payments/result?paymentId=${payment.id}`}
+                          className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 whitespace-nowrap"
+                        >
+                          Xem chi tiết
+                        </Link>
+                      </div>
                     </div>
+
+                    {/* Hàng phụ: Mã tham chiếu kỹ thuật */}
+                    {payment.merchantReference && (
+                      <p className="text-xs text-neutral-500">
+                        Mã tham chiếu:{' '}
+                        <span className="font-mono text-neutral-500 tabular-nums break-all">
+                          {payment.merchantReference}
+                        </span>
+                      </p>
+                    )}
 
                     {/* Số tiền & mốc thời gian */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1 text-xs text-neutral-600">
                       <div>
                         <span className="text-neutral-500">Yêu cầu: </span>
-                        <span className="font-medium text-ink tabular-nums">
+                        <span className="font-medium text-ink tabular-nums whitespace-nowrap">
                           {formatVndExact(payment.expectedAmountVnd)}
                         </span>
                       </div>
                       <div>
                         <span className="text-neutral-500">Thực thu: </span>
                         <span
-                          className={`tabular-nums ${
+                          className={`tabular-nums whitespace-nowrap ${
                             payment.receivedAmountVnd === null
                               ? 'text-neutral-500'
-                              : 'font-semibold text-emerald-700'
+                              : 'font-semibold text-ink'
                           }`}
                         >
                           {formatVndExact(payment.receivedAmountVnd)}
@@ -288,14 +334,14 @@ export const BookingPaymentsPanel = ({
                       </div>
                       <div>
                         <span className="text-neutral-500">Tạo lúc: </span>
-                        <span className="text-ink tabular-nums">
+                        <span className="text-ink tabular-nums whitespace-nowrap">
                           {formatDateTimeVi(payment.createdAt)}
                         </span>
                       </div>
                       {confirmedAt && (
                         <div>
                           <span className="text-neutral-500">Xác nhận: </span>
-                          <span className="text-ink tabular-nums">
+                          <span className="text-ink tabular-nums whitespace-nowrap">
                             {formatDateTimeVi(confirmedAt)}
                           </span>
                         </div>
@@ -307,7 +353,7 @@ export const BookingPaymentsPanel = ({
                       <p
                         className={`text-xs leading-relaxed ${
                           payment.status === 'UNKNOWN'
-                            ? 'text-amber-700'
+                            ? 'text-neutral-600'
                             : 'text-red-600'
                         }`}
                       >
@@ -321,18 +367,18 @@ export const BookingPaymentsPanel = ({
                         <span>
                           Nghĩa vụ hoàn:{' '}
                           {payment.refundDueVnd === null ? (
-                            <span className="text-amber-700 font-medium">
+                            <span className="text-neutral-600 font-medium whitespace-nowrap">
                               Chưa xác định
                             </span>
                           ) : (
-                            <strong className="text-ink tabular-nums">
+                            <strong className="text-ink tabular-nums whitespace-nowrap">
                               {formatVndExact(payment.refundDueVnd)}
                             </strong>
                           )}
                         </span>
                         <span>
                           Đã hoàn:{' '}
-                          <strong className="text-ink tabular-nums">
+                          <strong className="text-ink tabular-nums whitespace-nowrap">
                             {formatVndExact(payment.refundedAmountVnd)}
                           </strong>
                         </span>
@@ -360,7 +406,7 @@ export const BookingPaymentsPanel = ({
                         {refunds.map((refund) => (
                           <div key={refund.id} className="space-y-1 text-xs">
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="font-mono font-medium text-ink tabular-nums">
+                              <span className="font-mono font-medium text-neutral-600 tabular-nums break-all">
                                 {refund.merchantRefundReference}
                               </span>
                               <StatusBadge
@@ -371,26 +417,26 @@ export const BookingPaymentsPanel = ({
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-neutral-600">
                               <span>
                                 Yêu cầu hoàn:{' '}
-                                <strong className="text-ink tabular-nums">
+                                <strong className="text-ink tabular-nums whitespace-nowrap">
                                   {formatVndExact(refund.amountVnd)}
                                 </strong>
                               </span>
                               <span>
                                 Thực hoàn:{' '}
                                 <strong
-                                  className={`tabular-nums ${
+                                  className={`tabular-nums whitespace-nowrap ${
                                     refund.settledAmountVnd === null
                                       ? 'text-neutral-500 font-normal'
-                                      : 'text-emerald-700'
+                                      : 'text-ink'
                                   }`}
                                 >
                                   {formatVndExact(refund.settledAmountVnd)}
                                 </strong>
                               </span>
-                              <span className="tabular-nums">
+                              <span className="tabular-nums whitespace-nowrap">
                                 Yêu cầu lúc: {formatDateTimeVi(refund.requestedAt)}
                               </span>
-                              <span className="tabular-nums">
+                              <span className="tabular-nums whitespace-nowrap">
                                 Hoàn thành:{' '}
                                 {refund.settledAt
                                   ? formatDateTimeVi(refund.settledAt)
@@ -432,7 +478,7 @@ export const BookingPaymentsPanel = ({
                               <p
                                 className={
                                   refund.status === 'UNKNOWN'
-                                    ? 'text-amber-700'
+                                    ? 'text-neutral-600'
                                     : 'text-red-600'
                                 }
                               >
