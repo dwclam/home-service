@@ -1,8 +1,12 @@
 package com.homeservice.provider.repository;
 
 import com.homeservice.provider.entity.ProviderProfile;
+import com.homeservice.provider.enums.BankVerificationStatus;
 import com.homeservice.provider.enums.ProviderApplicationStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -21,6 +25,21 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     @Query("SELECT p FROM ProviderProfile p JOIN FETCH p.account WHERE p.accountId = :accountId")
     Optional<ProviderProfile> findByAccountIdWithAccount(@Param("accountId") Long accountId);
+
+    // The composite email identity join otherwise triggers a secondary SELECT per account.
+    @EntityGraph(attributePaths = {"account", "account.emailIdentity"})
+    @Query("""
+            SELECT p FROM ProviderProfile p JOIN p.account a
+            WHERE (:status IS NULL OR p.bankVerificationStatus = :status)
+              AND (:hasKeyword = false
+                   OR LOWER(p.businessName) LIKE :pattern ESCAPE '\\'
+                   OR LOWER(a.email) LIKE :pattern ESCAPE '\\'
+                   OR LOWER(a.displayName) LIKE :pattern ESCAPE '\\'
+                   OR LOWER(COALESCE(p.bankCode, '')) LIKE :pattern ESCAPE '\\')
+            """)
+    Page<ProviderProfile> searchBankAccounts(@Param("status") BankVerificationStatus status,
+                                            @Param("hasKeyword") boolean hasKeyword,
+                                            @Param("pattern") String pattern, Pageable pageable);
 
     Optional<ProviderProfile> findByApplicationId(Long applicationId);
 
