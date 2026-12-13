@@ -29,6 +29,8 @@ import { AdminPaymentsPage } from '../pages/admin/AdminPaymentsPage'
 import { AdminPaymentDetailPage } from '../pages/admin/AdminPaymentDetailPage'
 import { AdminRefundsPage } from '../pages/admin/AdminRefundsPage'
 import { AdminRefundDetailPage } from '../pages/admin/AdminRefundDetailPage'
+import { AdminPayoutsPage } from '../pages/admin/AdminPayoutsPage'
+import { AdminPayoutDetailPage } from '../pages/admin/AdminPayoutDetailPage'
 import { AdminComplaintsPage } from '../pages/admin/AdminComplaintsPage'
 import { AdminComplaintDetailPage } from '../pages/admin/AdminComplaintDetailPage'
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage'
@@ -301,6 +303,14 @@ export const router = createBrowserRouter([
       {
         path: 'refunds/:refundId',
         element: <AdminRefundDetailPage />,
+      },
+      {
+        path: 'payouts',
+        element: <AdminPayoutsPage />,
+      },
+      {
+        path: 'payouts/:payoutId',
+        element: <AdminPayoutDetailPage />,
       },
       {
         path: 'complaints',

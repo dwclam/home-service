@@ -339,9 +339,9 @@ export const ProviderBookingsPage = () => {
             return (
               <article
                 key={booking.id}
-                className="bg-white border border-neutral-200 rounded-md p-5 space-y-4"
+                className="bg-white border border-neutral-200 rounded-md p-5 space-y-3.5"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-neutral-100 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span className="text-xs font-semibold text-neutral-500 tabular-nums">
@@ -352,47 +352,27 @@ export const ProviderBookingsPage = () => {
                     <h2 className="text-base font-bold text-ink">
                       {booking.serviceTitle}
                     </h2>
-                    <p className="text-xs text-neutral-500">
-                      Khách hàng: {booking.recipientName || '—'}
-                      {booking.city ? ` · ${booking.city}` : ''}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600 pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <Calendar className="w-3.5 h-3.5 text-primary-600 shrink-0" />
+                        {formatDateTimeVi(booking.startsAt)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                        {booking.recipientName || '—'}
+                        {booking.city ? ` · ${booking.city}` : ''}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="sm:text-right shrink-0">
-                    <p className="text-xs text-neutral-500">Tổng giá trị đơn</p>
                     <p className="text-lg font-bold text-primary-600 tabular-nums">
                       {formatVnd(booking.totalAmountVnd)}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-neutral-600">
-                  <div className="flex items-start gap-2">
-                    <Calendar className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold text-ink">
-                        {formatDateTimeVi(booking.startsAt)}
-                      </p>
-                      <p className="text-neutral-500">
-                        Kết thúc dự kiến: {formatDateTimeVi(booking.endsAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <MapPin className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-ink">
-                        {booking.recipientName || '—'}
-                      </p>
-                      <p className="text-neutral-500">
-                        {booking.city || 'Xem chi tiết địa chỉ bên trong'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-2 border-t border-neutral-100">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 border-t border-neutral-100">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {requestCountdown && (
                       <span
@@ -414,12 +394,6 @@ export const ProviderBookingsPage = () => {
                           Chờ tới giờ hẹn để bắt đầu
                         </span>
                       )}
-
-                    {booking.status === BOOKING_STATUS.IN_PROGRESS && (
-                      <span className="inline-flex items-center gap-1.5 text-neutral-500">
-                        Nếu gặp sự cố khi đang thi công, vui lòng liên hệ quản trị viên hỗ trợ.
-                      </span>
-                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">

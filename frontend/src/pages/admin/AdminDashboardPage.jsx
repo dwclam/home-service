@@ -17,7 +17,6 @@ import {
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
-import { formatDateTimeVi } from '../../lib/date'
 
 const STATUS_ORDER = [
   BOOKING_STATUS.PENDING_PROVIDER,
@@ -99,6 +98,10 @@ export const AdminDashboardPage = () => {
     (sum, status) => sum + Number(dashboard?.bookingsByStatus?.[status] || 0),
     0
   )
+
+  const customerUnpaidTotalVnd =
+    Number(dashboard?.customerOwedInTermVnd || 0) +
+    Number(dashboard?.customerOwedOverdueVnd || 0)
 
   return (
     <div className="space-y-6 font-sans">
@@ -201,8 +204,8 @@ export const AdminDashboardPage = () => {
           </Button>
         </div>
       ) : isLoading || !dashboard ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, idx) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
               className="h-24 bg-white border border-neutral-200 rounded-md animate-pulse"
@@ -211,7 +214,6 @@ export const AdminDashboardPage = () => {
         </div>
       ) : (
         <>
-          {/* Cảnh báo mục cần kiểm tra nếu > 0 */}
           {dashboard.needsReviewCount > 0 && (
             <div className="bg-amber-50 border border-amber-200 rounded-md p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-2.5 text-sm text-amber-900">
@@ -242,48 +244,33 @@ export const AdminDashboardPage = () => {
             </div>
           )}
 
-          {/* Chỉ số tài chính theo kỳ */}
+          {/* Chỉ số tài chính chính */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-ink">
-                Tài chính theo kỳ lọc
-              </h2>
-              <span className="text-xs text-neutral-500 tabular-nums">
-                Cập nhật: {formatDateTimeVi(dashboard.generatedAt)}
-              </span>
-            </div>
+            <h2 className="text-base font-semibold text-ink">
+              Tài chính theo kỳ
+            </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                {
-                  label: 'Giá trị đơn hoàn thành',
-                  value: formatVnd(dashboard.completedValueVnd),
-                  tone: 'text-ink',
-                },
                 {
                   label: 'Tổng tiền thực thu',
                   value: formatVnd(dashboard.collectedVnd),
                   tone: 'text-emerald-700',
                 },
                 {
-                  label: 'Tổng tiền đã hoàn',
+                  label: 'Đã hoàn trả khách',
                   value: formatVnd(dashboard.refundedVnd),
                   tone: 'text-red-600',
                 },
                 {
-                  label: 'Hoa hồng nền tảng đã chốt',
+                  label: 'Hoa hồng nền tảng',
                   value: formatVnd(dashboard.platformFeeVnd),
                   tone: 'text-primary-600',
                 },
                 {
-                  label: 'Phần nhà cung cấp đã chốt',
-                  value: formatVnd(dashboard.providerDueVnd),
-                  tone: 'text-ink',
-                },
-                {
-                  label: 'Đã chi trả nhà cung cấp',
+                  label: 'Đã chi trả NCC',
                   value: formatVnd(dashboard.providerPaidVnd),
-                  tone: 'text-emerald-700',
+                  tone: 'text-ink',
                 },
               ].map((card) => (
                 <div
@@ -295,6 +282,40 @@ export const AdminDashboardPage = () => {
                     className={`text-xl font-bold tabular-nums ${card.tone}`}
                   >
                     {card.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Công nợ & nghĩa vụ hiện tại */}
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold text-ink">
+              Nghĩa vụ hiện tại
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                {
+                  label: 'Khách còn chưa thanh toán',
+                  value: formatVnd(customerUnpaidTotalVnd),
+                },
+                {
+                  label: 'Còn phải chi trả NCC',
+                  value: formatVnd(dashboard.providerOutstandingVnd),
+                },
+                {
+                  label: 'Mục cần kiểm tra',
+                  value: `${dashboard.needsReviewCount ?? 0} mục`,
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="bg-white border border-neutral-200 rounded-md p-4 space-y-1.5"
+                >
+                  <p className="text-xs text-neutral-500">{item.label}</p>
+                  <p className="text-lg font-bold text-ink tabular-nums">
+                    {item.value}
                   </p>
                 </div>
               ))}
@@ -316,61 +337,15 @@ export const AdminDashboardPage = () => {
               {STATUS_ORDER.map((status) => (
                 <div
                   key={status}
-                  className="p-3.5 rounded-md bg-neutral-50 border border-neutral-200 flex flex-col justify-between gap-2"
+                  className="p-3 rounded-md bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-2"
                 >
                   <StatusBadge
                     status={status}
                     configMap={BOOKING_STATUS_CONFIG}
                   />
-                  <p className="text-xl font-bold text-ink tabular-nums">
+                  <span className="text-base font-bold text-ink tabular-nums">
                     {dashboard.bookingsByStatus?.[status] ?? 0}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Công nợ hiện tại (toàn hệ thống) */}
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold text-ink">
-              Công nợ & nghĩa vụ hiện tại
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[
-                {
-                  label: 'Khách còn phải trả (trong hạn)',
-                  value: formatVnd(dashboard.customerOwedInTermVnd),
-                },
-                {
-                  label: 'Khách còn phải trả (quá hạn)',
-                  value: formatVnd(dashboard.customerOwedOverdueVnd),
-                },
-                {
-                  label: 'Còn phải chi trả nhà cung cấp',
-                  value: formatVnd(dashboard.providerOutstandingVnd),
-                },
-                {
-                  label: 'Đang chuyển cho nhà cung cấp',
-                  value: formatVnd(dashboard.providerInTransitVnd),
-                },
-                {
-                  label: 'Chưa lập lệnh chi nhà cung cấp',
-                  value: formatVnd(dashboard.providerNotYetRequestedVnd),
-                },
-                {
-                  label: 'Mục cần kiểm tra',
-                  value: String(dashboard.needsReviewCount ?? 0),
-                },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="bg-white border border-neutral-200 rounded-md p-4 space-y-1.5"
-                >
-                  <p className="text-xs text-neutral-500">{item.label}</p>
-                  <p className="text-lg font-bold text-ink tabular-nums">
-                    {item.value}
-                  </p>
+                  </span>
                 </div>
               ))}
             </div>

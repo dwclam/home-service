@@ -16,7 +16,6 @@ import {
   reprocessAdminGatewayEvent,
 } from '../../features/admin/paymentReconciliationApi'
 import {
-  BOOKING_STATUS_CONFIG,
   PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
   REFUND_REASON_LABELS,
@@ -65,15 +64,6 @@ const PAYMENT_STATUS_OPTIONS = [
   },
   { value: 'FAILED', label: PAYMENT_DISPLAY_STATUS_CONFIG.FAILED.label },
   { value: 'EXPIRED', label: PAYMENT_DISPLAY_STATUS_CONFIG.EXPIRED.label },
-]
-
-const REFUND_REASON_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả lý do hoàn' },
-  { value: 'CANCEL_POLICY', label: REFUND_REASON_LABELS.CANCEL_POLICY },
-  { value: 'DUPLICATE', label: REFUND_REASON_LABELS.DUPLICATE },
-  { value: 'AMOUNT_MISMATCH', label: REFUND_REASON_LABELS.AMOUNT_MISMATCH },
-  { value: 'LATE_AFTER_EXPIRY', label: REFUND_REASON_LABELS.LATE_AFTER_EXPIRY },
-  { value: 'INVALID_PHASE', label: REFUND_REASON_LABELS.INVALID_PHASE },
 ]
 
 const EVENT_STATUS_OPTIONS = [
@@ -424,31 +414,27 @@ export const AdminPaymentsPage = () => {
   const paymentColumns = [
     {
       key: 'reference',
-      title: 'Giao dịch & Đơn hàng',
+      title: 'Đơn hàng & Giao dịch',
       render: (row) => (
-        <div className="space-y-1 min-w-[200px]">
-          <Link
-            to={`/admin/payments/${row.id}`}
-            className="font-mono text-xs font-semibold text-primary-600 hover:underline break-all block"
-          >
-            {row.merchantReference}
-          </Link>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <div className="space-y-1 min-w-[190px]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
             <Link
               to={`/admin/bookings/${row.bookingId}`}
-              className="font-medium text-ink hover:text-primary-600 hover:underline tabular-nums"
+              className="font-semibold text-ink hover:text-primary-600 hover:underline tabular-nums"
             >
               {row.bookingCode}
             </Link>
             <span className="text-neutral-300">·</span>
             <span className="text-neutral-600">
-              {PAYMENT_KIND_LABELS[row.kind] || row.kind}
+              {PAYMENT_KIND_LABELS[row.kind] || 'Thanh toán'}
             </span>
           </div>
-          <StatusBadge
-            status={row.bookingStatus}
-            configMap={BOOKING_STATUS_CONFIG}
-          />
+          <Link
+            to={`/admin/payments/${row.id}`}
+            className="font-mono text-xs text-primary-600 hover:underline break-all block"
+          >
+            {row.merchantReference}
+          </Link>
         </div>
       ),
     },
@@ -833,31 +819,6 @@ export const AdminPaymentsPage = () => {
                 </Select>
               </div>
 
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="payment-refund-reason"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
-                >
-                  Lý do phát sinh hoàn
-                </label>
-                <Select
-                  id="payment-refund-reason"
-                  value={paymentDraft.refundReason}
-                  onChange={(e) =>
-                    setPaymentDraft((prev) => ({
-                      ...prev,
-                      refundReason: e.target.value,
-                    }))
-                  }
-                >
-                  {REFUND_REASON_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
               <div>
                 <label
                   htmlFor="payment-created-from"
@@ -1012,30 +973,6 @@ export const AdminPaymentsPage = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-payment-id"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
-                >
-                  Mã số giao dịch
-                </label>
-                <Input
-                  id="event-payment-id"
-                  type="text"
-                  inputMode="numeric"
-                  disabled={eventDraft.orphanOnly}
-                  value={eventDraft.paymentTransactionId}
-                  onChange={(e) =>
-                    setEventDraft((prev) => ({
-                      ...prev,
-                      paymentTransactionId: e.target.value,
-                      orphanOnly: e.target.value.trim() ? false : prev.orphanOnly,
-                    }))
-                  }
-                  placeholder="Nhập số mã giao dịch..."
-                />
               </div>
 
               <div>

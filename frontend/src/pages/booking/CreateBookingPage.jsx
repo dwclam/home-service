@@ -15,6 +15,9 @@ import {
   Wrench,
   Plus,
   Star,
+  Search,
+  X,
+  CheckCircle2,
 } from 'lucide-react'
 
 import {
@@ -151,6 +154,12 @@ export const CreateBookingPage = () => {
   const [isLoadingServices, setIsLoadingServices] = useState(true)
   const [servicesError, setServicesError] = useState('')
   const [servicesReloadTick, setServicesReloadTick] = useState(0)
+  const [serviceQuery, setServiceQuery] = useState('')
+  const [isSearchingServices, setIsSearchingServices] = useState(false)
+  const [remoteSearchState, setRemoteSearchState] = useState({
+    query: '',
+    items: [],
+  })
 
   const [slotsState, setSlotsState] = useState({
     serviceId: null,
@@ -314,6 +323,82 @@ export const CreateBookingPage = () => {
       services[0]
     )
   }, [services, selectedServiceId])
+
+  const trimmedServiceQuery = serviceQuery.trim()
+
+  useEffect(() => {
+    if (!trimmedServiceQuery) return undefined
+    let isActive = true
+
+    const timer = setTimeout(() => {
+      if (!isActive) return
+      setIsSearchingServices(true)
+      searchCustomerServices({
+        keyword: trimmedServiceQuery,
+        page: 0,
+        size: 10,
+      })
+        .then((res) => {
+          if (!isActive) return
+          setRemoteSearchState({
+            query: trimmedServiceQuery,
+            items: res.items || [],
+          })
+        })
+        .catch(() => {
+          if (!isActive) return
+          setRemoteSearchState({
+            query: trimmedServiceQuery,
+            items: [],
+          })
+        })
+        .finally(() => {
+          if (isActive) setIsSearchingServices(false)
+        })
+    }, 250)
+
+    return () => {
+      isActive = false
+      clearTimeout(timer)
+    }
+  }, [trimmedServiceQuery])
+
+  const matchingServices = useMemo(() => {
+    if (!trimmedServiceQuery) return []
+    const kw = trimmedServiceQuery.toLowerCase()
+    const localMatches = services.filter(
+      (svc) =>
+        svc.title?.toLowerCase().includes(kw) ||
+        svc.categoryName?.toLowerCase().includes(kw) ||
+        svc.providerName?.toLowerCase().includes(kw)
+    )
+    const remoteItems =
+      remoteSearchState.query === trimmedServiceQuery
+        ? remoteSearchState.items
+        : []
+
+    const merged = []
+    const seenIds = new Set()
+    for (const item of [...remoteItems, ...localMatches]) {
+      const numId = Number(item?.id)
+      if (!numId || seenIds.has(numId)) continue
+      seenIds.add(numId)
+      merged.push(item)
+    }
+    return merged.slice(0, 8)
+  }, [trimmedServiceQuery, services, remoteSearchState])
+
+  const handleSelectSearchedService = (service) => {
+    if (!service?.id) return
+    setServices((prev) =>
+      prev.some((item) => Number(item.id) === Number(service.id))
+        ? prev
+        : [service, ...prev]
+    )
+    setSelectedServiceId(service.id)
+    setValue('bookingTime', '')
+    setServiceQuery('')
+  }
 
   const activeServiceId = selectedService?.id ?? null
   const selectedServiceDuration = selectedService?.durationMinutes || 60
@@ -645,58 +730,139 @@ export const CreateBookingPage = () => {
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-6">
-              {/* Bước 1: Chọn gói dịch vụ từ dữ liệu thật */}
+              {/* Bước 1: Chọn gói dịch vụ (chỉ hiện gói đang chọn + 1 ô tìm kiếm để đổi gói khác) */}
               <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
                 <h2 className="font-display font-bold text-lg text-ink border-b border-neutral-100 pb-3">
                   Chọn gói dịch vụ
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
-                  {services.map((service) => {
-                    const isSelected = Number(selectedService.id) === Number(service.id)
-                    const coverImage = service.images?.[0]?.imageUrl
-                    return (
-                      <button
-                        key={service.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedServiceId(service.id)
-                          setValue('bookingTime', '')
-                        }}
-                        className={`flex gap-3 p-3 text-left rounded-md border transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'border-primary-500 bg-primary-50/40 ring-1 ring-primary-500 shadow-xs'
-                            : 'border-neutral-200 hover:border-neutral-300 bg-white'
-                        }`}
-                      >
-                        {coverImage ? (
-                          <img
-                            src={coverImage}
-                            alt=""
-                            className="w-14 h-14 rounded-md object-cover shrink-0 bg-neutral-100"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
-                            <Wrench className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-semibold text-primary-600 uppercase truncate">
-                            {service.categoryName || 'Dịch vụ'}
-                          </p>
-                          <h3 className="text-xs font-semibold text-ink line-clamp-1 mt-0.5">
-                            {service.title}
-                          </h3>
-                          <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
-                            {service.providerName || 'Nhà cung cấp'}
-                          </p>
-                          <p className="text-xs font-bold text-primary-600 mt-1 tabular-nums">
-                            {formatVnd(service.basePriceVnd)} · {service.durationMinutes} phút
-                          </p>
+                {/* Gói dịch vụ đang chọn */}
+                {(() => {
+                  const selectedCover = selectedService.images?.[0]?.imageUrl
+                  return (
+                    <div className="flex gap-3.5 p-3.5 rounded-md border border-primary-500 bg-primary-50/40 ring-1 ring-primary-500 shadow-xs">
+                      {selectedCover ? (
+                        <img
+                          src={selectedCover}
+                          alt=""
+                          className="w-16 h-16 rounded-md object-cover shrink-0 bg-neutral-100"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
+                          <Wrench className="w-5 h-5" />
                         </div>
-                      </button>
-                    )
-                  })}
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold text-primary-600 uppercase truncate">
+                            {selectedService.categoryName || 'Dịch vụ'}
+                          </p>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            Đang chọn
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-ink line-clamp-1 mt-0.5">
+                          {selectedService.title}
+                        </h3>
+                        <p className="text-xs text-neutral-500 mt-0.5 truncate">
+                          {selectedService.providerName || 'Nhà cung cấp'}
+                        </p>
+                        <p className="text-xs font-bold text-primary-600 mt-1 tabular-nums">
+                          {formatVnd(selectedService.basePriceVnd)} ·{' '}
+                          {selectedService.durationMinutes} phút
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })()}
+
+                {/* Ô tìm kiếm để đổi sang gói dịch vụ khác */}
+                <div className="space-y-2">
+                  <Input
+                    id="serviceSearchInput"
+                    value={serviceQuery}
+                    onChange={(e) => setServiceQuery(e.target.value)}
+                    placeholder="Tìm gói dịch vụ khác theo tên, danh mục hoặc nhà cung cấp..."
+                    leftIcon={<Search className="w-4 h-4" />}
+                    rightIcon={
+                      serviceQuery ? (
+                        <button
+                          type="button"
+                          onClick={() => setServiceQuery('')}
+                          aria-label="Xóa từ khóa tìm dịch vụ"
+                          className="text-neutral-400 hover:text-ink cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      ) : null
+                    }
+                  />
+
+                  {trimmedServiceQuery && (
+                    <div className="border border-neutral-200 rounded-md divide-y divide-neutral-100 max-h-64 overflow-y-auto bg-white shadow-xs">
+                      {isSearchingServices && matchingServices.length === 0 ? (
+                        <div className="p-3.5 flex items-center gap-2 text-xs text-neutral-500">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-500" />
+                          <span>Đang tìm gói dịch vụ...</span>
+                        </div>
+                      ) : matchingServices.length === 0 ? (
+                        <p className="p-3.5 text-xs text-neutral-500">
+                          Không tìm thấy gói dịch vụ phù hợp với &ldquo;
+                          {trimmedServiceQuery}&rdquo;.
+                        </p>
+                      ) : (
+                        matchingServices.map((service) => {
+                          const isCurrent =
+                            Number(selectedService.id) === Number(service.id)
+                          const coverImage = service.images?.[0]?.imageUrl
+                          return (
+                            <button
+                              key={service.id}
+                              type="button"
+                              onClick={() =>
+                                handleSelectSearchedService(service)
+                              }
+                              className={`w-full flex items-center gap-3 p-3 text-left transition-colors cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-primary-50/40'
+                                  : 'hover:bg-neutral-50'
+                              }`}
+                            >
+                              {coverImage ? (
+                                <img
+                                  src={coverImage}
+                                  alt=""
+                                  className="w-11 h-11 rounded-md object-cover shrink-0 bg-neutral-100"
+                                />
+                              ) : (
+                                <div className="w-11 h-11 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
+                                  <Wrench className="w-4 h-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-ink line-clamp-1">
+                                  {service.title}
+                                </p>
+                                <p className="text-[11px] text-neutral-500 truncate mt-0.5">
+                                  {service.categoryName || 'Dịch vụ'} ·{' '}
+                                  {service.providerName || 'Nhà cung cấp'}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p className="text-xs font-bold text-primary-600 tabular-nums">
+                                  {formatVnd(service.basePriceVnd)}
+                                </p>
+                                <p className="text-[11px] text-neutral-500 tabular-nums">
+                                  {service.durationMinutes} phút
+                                </p>
+                              </div>
+                            </button>
+                          )
+                        })
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

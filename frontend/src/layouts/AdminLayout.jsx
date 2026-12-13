@@ -5,6 +5,7 @@ import {
   ClipboardList,
   CreditCard,
   RotateCcw,
+  Wallet,
   LifeBuoy,
   FileBarChart2,
   Layers,
@@ -62,6 +63,11 @@ export const AdminLayout = () => {
       to: '/admin/refunds',
       label: 'Hoàn tiền khách hàng',
       icon: RotateCcw,
+    },
+    {
+      to: '/admin/payouts',
+      label: 'Chi trả Nhà cung cấp',
+      icon: Wallet,
     },
     {
       to: '/admin/complaints',

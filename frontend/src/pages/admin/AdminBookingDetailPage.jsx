@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import {
   ArrowLeft,
   Calendar,
@@ -19,6 +21,9 @@ import {
   Copy,
   Check,
   ArrowRight,
+  ShieldCheck,
+  RotateCcw,
+  X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -28,6 +33,14 @@ import {
   adminHoldSettlement,
   adminReleaseSettlement,
 } from '../../features/booking/api'
+import {
+  getAdminBookingSettlement,
+  finalizeAdminBookingSettlement,
+  reopenAdminBookingSettlement,
+  createAdminPayout,
+  finalizeSettlementSchema,
+  reopenSettlementSchema,
+} from '../../features/admin/settlementAndPayoutApi'
 import {
   BOOKING_STATUS,
   BOOKING_STATUS_CONFIG,
@@ -41,11 +54,29 @@ import {
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
+import { FormField } from '../../components/ui/FormField'
 import { AdminBookingActionModal } from '../../features/booking/components/AdminBookingActionModal'
 import { formatDateTimeVi } from '../../lib/date'
 
 const AUDIT_ACTION_LABELS = {
   ADMIN_CANCEL_BOOKING: 'Can thiệp hủy đơn',
+  HOLD_SETTLEMENT: 'Tạm giữ đối soát',
+  RELEASE_SETTLEMENT: 'Mở lại đối soát',
+  FINALIZE_SETTLEMENT: 'Chốt đối soát đơn hàng',
+  ADMIN_FINALIZE_SETTLEMENT: 'Chốt đối soát đơn hàng',
+  REOPEN_SETTLEMENT: 'Thu hồi chốt đối soát',
+  ADMIN_REOPEN_SETTLEMENT: 'Thu hồi chốt đối soát',
+  CREATE_PAYOUT: 'Lập phiếu chi trả Nhà cung cấp',
+  ADMIN_CREATE_PAYOUT: 'Lập phiếu chi trả Nhà cung cấp',
+  CONFIRM_PAYOUT_SUCCEEDED: 'Xác nhận đã chuyển tiền chi trả',
+  ADMIN_CONFIRM_PAYOUT_SUCCEEDED: 'Xác nhận đã chuyển tiền chi trả',
+  MARK_PAYOUT_FAILED: 'Đánh dấu phiếu chi trả thất bại',
+  ADMIN_MARK_PAYOUT_FAILED: 'Đánh dấu phiếu chi trả thất bại',
+}
+
+const HISTORY_STATUS_LABELS = {
+  FINALIZE_SETTLEMENT: 'Đã chốt đối soát',
+  REOPEN_SETTLEMENT: 'Thu hồi về chờ đối soát',
   HOLD_SETTLEMENT: 'Tạm giữ đối soát',
   RELEASE_SETTLEMENT: 'Mở lại đối soát',
 }
@@ -55,16 +86,242 @@ const PAYMENT_KIND_LABELS = {
   BALANCE: 'Thanh toán phần còn lại',
 }
 
+const TERMINAL_BOOKING_STATUSES = [
+  BOOKING_STATUS.COMPLETED,
+  BOOKING_STATUS.CANCELLED,
+  BOOKING_STATUS.REJECTED,
+  BOOKING_STATUS.EXPIRED,
+]
+
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
+const getHistoryStatusLabel = (code) =>
+  BOOKING_STATUS_CONFIG[code]?.label ||
+  SETTLEMENT_STATUS_CONFIG[code]?.label ||
+  HISTORY_STATUS_LABELS[code] ||
+  'Cập nhật trạng thái'
+
+const getAuditActionLabel = (action) =>
+  AUDIT_ACTION_LABELS[action] || 'Thao tác quản trị'
+
+const FinalizeSettlementModal = ({
+  bookingCode,
+  settlementInfo,
+  onClose,
+  onConfirm,
+}) => {
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(finalizeSettlementSchema),
+    defaultValues: { note: '' },
+  })
+
+  const noteVal = useWatch({ control, name: 'note' }) || ''
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="finalize-settlement-title"
+    >
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+          <h3
+            id="finalize-settlement-title"
+            className="text-[17px] font-semibold text-ink"
+          >
+            Chốt đối soát đơn {bookingCode}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+            aria-label="Đóng hộp thoại"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit(onConfirm)} className="p-6 space-y-4">
+          <div className="p-4 rounded-md bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
+            <div className="flex justify-between gap-2">
+              <span className="text-neutral-500">Đã thu thực tế</span>
+              <span className="font-semibold text-emerald-700 tabular-nums">
+                {formatVnd(settlementInfo?.computedGrossCollectedVnd)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-neutral-500">Đã hoàn khách</span>
+              <span className="font-semibold text-red-600 tabular-nums">
+                {formatVnd(settlementInfo?.computedRefundedVnd)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-neutral-500">
+                Phí nền tảng ({settlementInfo?.platformFeePercent ?? 20}%)
+              </span>
+              <span className="font-semibold text-ink tabular-nums">
+                {formatVnd(settlementInfo?.computedPlatformFeeVnd)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2 pt-2 border-t border-neutral-200 text-sm">
+              <span className="font-semibold text-ink">
+                Nghĩa vụ trả Nhà cung cấp
+              </span>
+              <span className="font-bold text-primary-600 tabular-nums">
+                {formatVnd(settlementInfo?.computedProviderDueVnd)}
+              </span>
+            </div>
+          </div>
+
+          <FormField
+            label="Ghi chú đối soát (tùy chọn)"
+            htmlFor="finalize-settlement-note"
+            error={errors.note?.message}
+          >
+            <textarea
+              id="finalize-settlement-note"
+              rows={2}
+              {...register('note')}
+              placeholder="Ghi chú xác nhận chốt số liệu đối soát..."
+              className="w-full rounded-md border border-neutral-200 px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
+            />
+            <div className="mt-1 flex justify-end text-[11px] text-neutral-400 tabular-nums">
+              {noteVal.trim().length}/500
+            </div>
+          </FormField>
+
+          <div className="pt-2 flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              isLoading={isSubmitting}
+            >
+              Xác nhận chốt đối soát
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+const ReopenSettlementModal = ({ bookingCode, onClose, onConfirm }) => {
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(reopenSettlementSchema),
+    defaultValues: { reason: '' },
+  })
+
+  const reasonVal = useWatch({ control, name: 'reason' }) || ''
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reopen-settlement-title"
+    >
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+          <h3
+            id="reopen-settlement-title"
+            className="text-[17px] font-semibold text-ink"
+          >
+            Thu hồi chốt đối soát {bookingCode}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+            aria-label="Đóng hộp thoại"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit(onConfirm)} className="p-6 space-y-4">
+          <p className="text-xs text-neutral-600 leading-relaxed">
+            Đơn hàng sẽ quay về trạng thái chờ đối soát để kiểm tra lại giao dịch
+            hoặc xử lý hoàn tiền bổ sung.
+          </p>
+
+          <FormField
+            label="Lý do thu hồi chốt đối soát"
+            htmlFor="reopen-settlement-reason"
+            required
+            error={errors.reason?.message}
+          >
+            <textarea
+              id="reopen-settlement-reason"
+              rows={3}
+              {...register('reason')}
+              placeholder="Nhập lý do thu hồi bản chốt đối soát..."
+              className="w-full rounded-md border border-neutral-200 px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
+            />
+            <div className="mt-1 flex justify-end text-[11px] text-neutral-400 tabular-nums">
+              {reasonVal.trim().length}/500
+            </div>
+          </FormField>
+
+          <div className="pt-2 flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
+              Đóng
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              size="md"
+              isLoading={isSubmitting}
+            >
+              Xác nhận thu hồi
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 export const AdminBookingDetailPage = () => {
   const { bookingId } = useParams()
+  const navigate = useNavigate()
   const [booking, setBooking] = useState(null)
+  const [settlementInfo, setSettlementInfo] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
   const [actionMode, setActionMode] = useState(null)
+  const [settlementModal, setSettlementModal] = useState(null)
+  const [isCreatingPayout, setIsCreatingPayout] = useState(false)
   const [copiedAccount, setCopiedAccount] = useState(false)
 
   const handleCopyAccountNumber = async (accountNumber) => {
@@ -89,9 +346,13 @@ export const AdminBookingDetailPage = () => {
     let isMounted = true
     const fetchDetail = async () => {
       try {
-        const data = await getAdminBookingDetail(bookingId)
+        const [detailData, settlementData] = await Promise.all([
+          getAdminBookingDetail(bookingId),
+          getAdminBookingSettlement(bookingId).catch(() => null),
+        ])
         if (!isMounted) return
-        setBooking(data)
+        setBooking(detailData)
+        setSettlementInfo(settlementData)
         setErrorMessage('')
       } catch (error) {
         if (!isMounted) return
@@ -132,6 +393,10 @@ export const AdminBookingDetailPage = () => {
       setBooking(res.data)
       setActionMode(null)
       toast.success(res.message)
+      const latestSettlement = await getAdminBookingSettlement(booking.id).catch(
+        () => null
+      )
+      if (latestSettlement) setSettlementInfo(latestSettlement)
     } catch (error) {
       const status = error?.response?.status
       const apiErr = error?.response?.data
@@ -141,10 +406,76 @@ export const AdminBookingDetailPage = () => {
             'Đơn hàng vừa được cập nhật. Đang tải lại dữ liệu...'
         )
         setActionMode(null)
-        await loadDetail()
+        loadDetail()
         return
       }
       toast.error(apiErr?.message || 'Không thể thực hiện thao tác quản trị.')
+    }
+  }
+
+  const handleFinalizeSettlement = async (values) => {
+    if (!booking?.id) return
+    try {
+      const res = await finalizeAdminBookingSettlement(booking.id, {
+        note: values.note,
+      })
+      setSettlementModal(null)
+      toast.success(res.message)
+      loadDetail()
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Chưa thể chốt đối soát đơn hàng lúc này.'
+      )
+      if (error?.response?.status === 409) {
+        setSettlementModal(null)
+        loadDetail()
+      }
+    }
+  }
+
+  const handleReopenSettlement = async (values) => {
+    if (!booking?.id) return
+    try {
+      const res = await reopenAdminBookingSettlement(booking.id, {
+        reason: values.reason,
+      })
+      setSettlementModal(null)
+      toast.success(res.message)
+      loadDetail()
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể thu hồi bản chốt đối soát lúc này.'
+      )
+      if (error?.response?.status === 409) {
+        setSettlementModal(null)
+        loadDetail()
+      }
+    }
+  }
+
+  const handleCreatePayout = async () => {
+    if (!booking?.id) return
+    setIsCreatingPayout(true)
+    try {
+      const res = await createAdminPayout(booking.id)
+      toast.success(res.message)
+      if (res.data?.id) {
+        navigate(`/admin/payouts/${res.data.id}`)
+      } else {
+        loadDetail()
+      }
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể lập phiếu chi trả cho Nhà cung cấp lúc này.'
+      )
+      if (error?.response?.status === 409) {
+        loadDetail()
+      }
+    } finally {
+      setIsCreatingPayout(false)
     }
   }
 
@@ -188,11 +519,12 @@ export const AdminBookingDetailPage = () => {
     BOOKING_STATUS.IN_PROGRESS,
   ].includes(booking.status)
 
-  const settlementStatus = booking.settlement?.settlementStatus
+  const settlementStatus =
+    settlementInfo?.settlementStatus || booking.settlement?.settlementStatus
   const canHoldSettlement =
     (booking.status === BOOKING_STATUS.COMPLETED ||
       booking.status === BOOKING_STATUS.CANCELLED) &&
-    settlementStatus !== SETTLEMENT_STATUS.ON_HOLD
+    settlementStatus === SETTLEMENT_STATUS.DRAFT
 
   const canReleaseSettlement =
     settlementStatus === SETTLEMENT_STATUS.ON_HOLD &&
@@ -212,6 +544,38 @@ export const AdminBookingDetailPage = () => {
   const showRefundBankSection = Boolean(
     booking.customerRefundBankAccount || refundablePayment
   )
+
+  const livePaidSum = Array.isArray(booking.paymentTransactions)
+    ? booking.paymentTransactions.reduce(
+        (sum, tx) =>
+          tx.status === 'SUCCEEDED'
+            ? sum + Number(tx.receivedAmountVnd ?? 0)
+            : sum,
+        0
+      )
+    : 0
+
+  const actualCollectedVnd =
+    booking.grossCollectedVnd != null
+      ? Number(booking.grossCollectedVnd)
+      : Number(settlementInfo?.computedGrossCollectedVnd ?? livePaidSum)
+
+  const actualRefundedVnd = Number(
+    settlementInfo?.computedRefundedVnd ?? booking.refundedVnd ?? 0
+  )
+
+  const remainingRefundVnd =
+    settlementInfo?.computedRemainingRefundVnd != null
+      ? Number(settlementInfo.computedRemainingRefundVnd)
+      : 0
+
+  const isTerminalBooking = TERMINAL_BOOKING_STATUSES.includes(booking.status)
+  const blockingReasons = Array.isArray(settlementInfo?.blockingReasons)
+    ? settlementInfo.blockingReasons
+    : []
+
+  const hasAuditLogs =
+    Array.isArray(booking.adminAuditLogs) && booking.adminAuditLogs.length > 0
 
   return (
     <div className="space-y-6 font-sans">
@@ -299,27 +663,15 @@ export const AdminBookingDetailPage = () => {
           </p>
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Thời lượng dự kiến</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {booking.durationMinutesSnapshot} phút
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Giờ hẹn bắt đầu</dt>
+              <dt className="text-neutral-500">Giờ hẹn</dt>
               <dd className="font-medium text-ink tabular-nums">
                 {formatDateTimeVi(booking.startsAt)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Giờ hẹn kết thúc</dt>
+              <dt className="text-neutral-500">Thời lượng</dt>
               <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(booking.endsAt)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Tạo lúc</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(booking.createdAt)}
+                {booking.durationMinutesSnapshot} phút
               </dd>
             </div>
             {booking.startedAt && (
@@ -357,9 +709,11 @@ export const AdminBookingDetailPage = () => {
               {booking.customer?.displayName || '—'}
             </p>
             <p className="text-neutral-600">{booking.customer?.email || '—'}</p>
-            <p className="text-neutral-600 tabular-nums">
-              {booking.customer?.phone || '—'}
-            </p>
+            {booking.customer?.phone && (
+              <p className="text-neutral-600 tabular-nums">
+                {booking.customer.phone}
+              </p>
+            )}
           </div>
           <div className="pt-2 border-t border-neutral-100 space-y-1 text-xs">
             <p className="font-medium text-ink flex items-center gap-1.5">
@@ -390,33 +744,55 @@ export const AdminBookingDetailPage = () => {
               {booking.provider?.businessName || '—'}
             </p>
             <p className="text-neutral-600">{booking.provider?.email || '—'}</p>
-            <p className="text-neutral-600 tabular-nums">
-              {booking.provider?.phone || '—'}
-            </p>
-            {booking.provider?.city && (
-              <p className="text-neutral-500">{booking.provider.city}</p>
+            {booking.provider?.phone && (
+              <p className="text-neutral-600 tabular-nums">
+                {booking.provider.phone}
+              </p>
             )}
           </div>
           {booking.provider?.bankVerificationStatus && (
-            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-xs">
-              <span className="text-neutral-500">Xác minh ngân hàng</span>
-              <StatusBadge
-                status={booking.provider.bankVerificationStatus}
-                configMap={BANK_VERIFICATION_CONFIG}
-              />
+            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2 text-xs">
+              <span className="text-neutral-500">Tài khoản nhận tiền</span>
+              <div className="flex items-center gap-2">
+                <StatusBadge
+                  status={booking.provider.bankVerificationStatus}
+                  configMap={BANK_VERIFICATION_CONFIG}
+                />
+                {booking.provider.bankVerificationStatus !== 'VERIFIED' && (
+                  <Link
+                    to="/admin/payouts?tab=banks"
+                    className="font-semibold text-primary-600 hover:underline"
+                  >
+                    Kiểm tra
+                  </Link>
+                )}
+              </div>
             </div>
           )}
         </section>
       </div>
 
-      {/* Tài chính & Đối soát + Kết thúc đơn */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-primary-600" />
-            <span>Tài chính & Đối soát</span>
-          </h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+      {/* Tài chính & Đối soát (+ Thông tin hủy/kết thúc chỉ hiện khi có) */}
+      <div
+        className={`grid grid-cols-1 ${
+          booking.termination ? 'lg:grid-cols-2' : ''
+        } gap-4`}
+      >
+        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-primary-600" />
+              <span>Tài chính & Đối soát</span>
+            </h2>
+            {settlementStatus && (
+              <StatusBadge
+                status={settlementStatus}
+                configMap={SETTLEMENT_STATUS_CONFIG}
+              />
+            )}
+          </div>
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
             <div className="flex justify-between gap-2">
               <dt className="text-neutral-500">Tổng giá trị đơn</dt>
               <dd className="font-semibold text-ink tabular-nums">
@@ -424,52 +800,69 @@ export const AdminBookingDetailPage = () => {
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Tiền cọc</dt>
+              <dt className="text-neutral-500">Cọc / Phần còn lại</dt>
               <dd className="font-medium text-ink tabular-nums">
-                {formatVnd(booking.depositAmountVnd)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-neutral-500">Phần còn lại</dt>
-              <dd className="font-medium text-ink tabular-nums">
+                {formatVnd(booking.depositAmountVnd)} /{' '}
                 {formatVnd(booking.balanceAmountVnd)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-neutral-500">Đã thu thực tế</dt>
-              <dd className="font-medium text-emerald-700 tabular-nums">
-                {formatVnd(booking.grossCollectedVnd)}
+              <dd className="font-semibold text-emerald-700 tabular-nums">
+                {formatVnd(actualCollectedVnd)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-neutral-500">Đã hoàn khách</dt>
               <dd className="font-medium text-red-600 tabular-nums">
-                {formatVnd(booking.refundedVnd)}
+                {formatVnd(actualRefundedVnd)}
               </dd>
             </div>
+
+            {remainingRefundVnd > 0 && (
+              <div className="flex justify-between gap-2 sm:col-span-2">
+                <dt className="text-amber-800 font-medium">
+                  Còn phải hoàn khách
+                </dt>
+                <dd className="font-semibold text-amber-800 tabular-nums">
+                  {formatVnd(remainingRefundVnd)}
+                </dd>
+              </div>
+            )}
+
             <div className="flex justify-between gap-2">
               <dt className="text-neutral-500">Phí nền tảng</dt>
               <dd className="font-medium text-ink tabular-nums">
-                {formatVnd(booking.platformFeeVnd)}
+                {booking.platformFeeVnd != null ? (
+                  formatVnd(booking.platformFeeVnd)
+                ) : (
+                  <span className="text-neutral-500 font-normal">
+                    Chưa chốt đối soát
+                  </span>
+                )}
               </dd>
             </div>
-            <div className="flex justify-between gap-2 col-span-2 pt-2 border-t border-neutral-100">
-              <dt className="font-semibold text-ink">Nghĩa vụ trả nhà cung cấp</dt>
+
+            <div className="flex justify-between gap-2 sm:col-span-2 pt-2.5 border-t border-neutral-100">
+              <dt className="font-semibold text-ink">
+                Nghĩa vụ trả nhà cung cấp
+              </dt>
               <dd className="font-bold text-primary-600 tabular-nums">
-                {formatVnd(booking.providerDueVnd)}
+                {booking.providerDueVnd != null ? (
+                  formatVnd(booking.providerDueVnd)
+                ) : (
+                  <span className="text-neutral-500 font-normal">
+                    Chưa chốt đối soát
+                  </span>
+                )}
               </dd>
             </div>
           </dl>
 
-          {booking.settlement && (
-            <div className="pt-3 border-t border-neutral-100 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-500">Trạng thái đối soát</span>
-                <StatusBadge
-                  status={booking.settlement.settlementStatus}
-                  configMap={SETTLEMENT_STATUS_CONFIG}
-                />
-              </div>
+          {/* Ghi chú & mốc chốt */}
+          {(booking.settlement?.settlementNote ||
+            booking.settlement?.settledAt) && (
+            <div className="pt-2.5 border-t border-neutral-100 space-y-1 text-xs">
               {booking.settlement.settlementNote && (
                 <p className="text-neutral-600">
                   Ghi chú: {booking.settlement.settlementNote}
@@ -485,14 +878,83 @@ export const AdminBookingDetailPage = () => {
               )}
             </div>
           )}
+
+          {/* Lý do chặn chốt đối soát trên đơn đã kết thúc */}
+          {isTerminalBooking &&
+            settlementStatus === SETTLEMENT_STATUS.DRAFT &&
+            !settlementInfo?.canFinalize &&
+            blockingReasons.length > 0 && (
+              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                <p className="font-semibold">Chưa đủ điều kiện chốt đối soát:</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {blockingReasons.map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+          {/* Thao tác chốt đối soát & chi trả NCC */}
+          {(settlementInfo?.canFinalize ||
+            settlementInfo?.canReopen ||
+            settlementStatus === SETTLEMENT_STATUS.FINALIZED ||
+            settlementInfo?.hasPayout) && (
+            <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-end gap-2">
+              {settlementInfo?.hasPayout && (
+                <Link to={`/admin/payouts?bookingId=${booking.id}`}>
+                  <Button type="button" variant="secondary" size="sm">
+                    Xem phiếu chi trả
+                  </Button>
+                </Link>
+              )}
+
+              {settlementInfo?.canReopen && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                  onClick={() => setSettlementModal('reopen')}
+                >
+                  Thu hồi chốt đối soát
+                </Button>
+              )}
+
+              {settlementInfo?.canFinalize && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+                  onClick={() => setSettlementModal('finalize')}
+                >
+                  Chốt đối soát
+                </Button>
+              )}
+
+              {settlementStatus === SETTLEMENT_STATUS.FINALIZED &&
+                Number(booking.providerDueVnd ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    leftIcon={<Landmark className="w-3.5 h-3.5" />}
+                    isLoading={isCreatingPayout}
+                    onClick={handleCreatePayout}
+                  >
+                    Lập phiếu chi trả NCC
+                  </Button>
+                )}
+            </div>
+          )}
         </section>
 
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-primary-600" />
-            <span>Thông tin hủy / kết thúc</span>
-          </h2>
-          {booking.termination ? (
+        {booking.termination && (
+          <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-primary-600" />
+              <span>Thông tin hủy / kết thúc</span>
+            </h2>
             <dl className="space-y-2 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-neutral-500">Nguyên nhân</dt>
@@ -518,40 +980,31 @@ export const AdminBookingDetailPage = () => {
                   {formatDateTimeVi(booking.termination.terminatedAt)}
                 </dd>
               </div>
-              {booking.termination.refundPercent != null && (
-                <div className="flex justify-between gap-2">
-                  <dt className="text-neutral-500">Tỷ lệ hoàn cọc</dt>
-                  <dd className="font-semibold text-ink tabular-nums">
-                    {booking.termination.refundPercent}%
-                  </dd>
-                </div>
-              )}
               {booking.termination.estimatedRefundAmountVnd != null && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-neutral-500">Tiền hoàn dự kiến</dt>
                   <dd className="font-semibold text-ink tabular-nums">
                     {formatVnd(booking.termination.estimatedRefundAmountVnd)}
+                    {booking.termination.refundPercent != null
+                      ? ` (${booking.termination.refundPercent}%)`
+                      : ''}
                   </dd>
                 </div>
               )}
               {booking.termination.terminationReason && (
                 <div className="pt-2 border-t border-neutral-100">
-                  <dt className="text-neutral-500 mb-0.5">Diễn giải chi tiết</dt>
+                  <dt className="text-neutral-500 mb-0.5">Chi tiết</dt>
                   <dd className="text-ink">
                     {booking.termination.terminationReason}
                   </dd>
                 </div>
               )}
             </dl>
-          ) : (
-            <p className="text-xs text-neutral-500">
-              Đơn hàng không có thông tin hủy hoặc từ chối.
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
 
-      {/* Tài khoản nhận hoàn của khách hàng (UC50) */}
+      {/* Tài khoản nhận hoàn của khách hàng */}
       {showRefundBankSection && (
         <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
@@ -561,28 +1014,20 @@ export const AdminBookingDetailPage = () => {
                 Tài khoản ngân hàng nhận hoàn của khách hàng
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {booking.customerRefundBankAccount?.updatedAt && (
-                <span className="text-xs text-neutral-500 tabular-nums">
-                  Cập nhật:{' '}
-                  {formatDateTimeVi(booking.customerRefundBankAccount.updatedAt)}
-                </span>
-              )}
-              {refundablePayment?.id && (
-                <Link to={`/admin/payments/${refundablePayment.id}`}>
-                  <Button
-                    type="button"
-                    variant={
-                      booking.customerRefundBankAccount ? 'primary' : 'secondary'
-                    }
-                    size="sm"
-                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                  >
-                    Xử lý hoàn tiền
-                  </Button>
-                </Link>
-              )}
-            </div>
+            {refundablePayment?.id && (
+              <Link to={`/admin/payments/${refundablePayment.id}`}>
+                <Button
+                  type="button"
+                  variant={
+                    booking.customerRefundBankAccount ? 'primary' : 'secondary'
+                  }
+                  size="sm"
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  Xử lý hoàn tiền
+                </Button>
+              </Link>
+            )}
           </div>
 
           {booking.customerRefundBankAccount ? (
@@ -670,7 +1115,7 @@ export const AdminBookingDetailPage = () => {
                 {booking.paymentTransactions.map((tx) => (
                   <tr key={tx.id}>
                     <td className="px-4 py-3 font-medium text-ink">
-                      {PAYMENT_KIND_LABELS[tx.kind] || tx.kind}
+                      {PAYMENT_KIND_LABELS[tx.kind] || 'Thanh toán'}
                     </td>
                     <td className="px-4 py-3 text-neutral-600 tabular-nums">
                       {tx.id ? (
@@ -731,8 +1176,12 @@ export const AdminBookingDetailPage = () => {
         )}
       </section>
 
-      {/* Lịch sử trạng thái & Nhật ký can thiệp quản trị */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Lịch sử trạng thái & Nhật ký can thiệp quản trị (chỉ hiện nhật ký khi có) */}
+      <div
+        className={`grid grid-cols-1 ${
+          hasAuditLogs ? 'lg:grid-cols-2' : ''
+        } gap-4`}
+      >
         <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
           <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
             <History className="w-4 h-4 text-primary-600" />
@@ -751,10 +1200,9 @@ export const AdminBookingDetailPage = () => {
                   <div className="space-y-0.5">
                     <p className="font-medium text-ink">
                       {item.fromStatus
-                        ? `${BOOKING_STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus} → `
+                        ? `${getHistoryStatusLabel(item.fromStatus)} → `
                         : ''}
-                      {BOOKING_STATUS_CONFIG[item.toStatus]?.label ||
-                        item.toStatus}
+                      {getHistoryStatusLabel(item.toStatus)}
                     </p>
                     {item.note && (
                       <p className="text-neutral-600">{item.note}</p>
@@ -779,15 +1227,14 @@ export const AdminBookingDetailPage = () => {
           )}
         </section>
 
-        <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-primary-600" />
-            <h2 className="text-sm font-semibold text-ink">
-              Nhật ký can thiệp quản trị
-            </h2>
-          </div>
-          {Array.isArray(booking.adminAuditLogs) &&
-          booking.adminAuditLogs.length > 0 ? (
+        {hasAuditLogs && (
+          <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-primary-600" />
+              <h2 className="text-sm font-semibold text-ink">
+                Nhật ký can thiệp quản trị
+              </h2>
+            </div>
             <div className="divide-y divide-neutral-100">
               {booking.adminAuditLogs.map((log) => (
                 <div
@@ -796,7 +1243,7 @@ export const AdminBookingDetailPage = () => {
                 >
                   <div className="space-y-0.5">
                     <p className="font-semibold text-ink">
-                      {AUDIT_ACTION_LABELS[log.action] || log.action}
+                      {getAuditActionLabel(log.action)}
                     </p>
                     {log.reason && (
                       <p className="text-neutral-600">{log.reason}</p>
@@ -811,12 +1258,8 @@ export const AdminBookingDetailPage = () => {
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="p-5 text-xs text-neutral-500">
-              Chưa có thao tác can thiệp quản trị nào trên đơn này.
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
 
       <AdminBookingActionModal
@@ -826,6 +1269,25 @@ export const AdminBookingDetailPage = () => {
         onClose={() => setActionMode(null)}
         onConfirm={handleConfirmAction}
       />
+
+      {settlementModal === 'finalize' && (
+        <FinalizeSettlementModal
+          key={`finalize-${booking.id}`}
+          bookingCode={booking.bookingCode}
+          settlementInfo={settlementInfo}
+          onClose={() => setSettlementModal(null)}
+          onConfirm={handleFinalizeSettlement}
+        />
+      )}
+
+      {settlementModal === 'reopen' && (
+        <ReopenSettlementModal
+          key={`reopen-${booking.id}`}
+          bookingCode={booking.bookingCode}
+          onClose={() => setSettlementModal(null)}
+          onConfirm={handleReopenSettlement}
+        />
+      )}
     </div>
   )
 }

@@ -604,17 +604,14 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               </dd>
             </div>
 
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Cổng thanh toán</dt>
-              <dd className="font-medium text-ink">{payment.processor || '—'}</dd>
-            </div>
-
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Mã giao dịch phía cổng</dt>
-              <dd className="font-mono text-xs font-medium text-ink break-all">
-                {payment.externalTransactionId || '—'}
-              </dd>
-            </div>
+            {payment.externalTransactionId && (
+              <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                <dt className="text-neutral-500">Mã giao dịch phía cổng</dt>
+                <dd className="font-mono text-xs font-medium text-ink break-all">
+                  {payment.externalTransactionId}
+                </dd>
+              </div>
+            )}
 
             <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <dt className="text-neutral-500">Khách hàng</dt>
@@ -637,33 +634,14 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               </dd>
             </div>
 
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Hạn thanh toán</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(payment.expiresAt)}
-              </dd>
-            </div>
-
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Cổng báo thu lúc</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(payment.gatewayPaidAt)}
-              </dd>
-            </div>
-
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Hệ thống ghi nhận thành công</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(payment.succeededAt)}
-              </dd>
-            </div>
-
-            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-neutral-500">Cập nhật lần cuối</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(payment.updatedAt)}
-              </dd>
-            </div>
+            {payment.succeededAt && (
+              <div className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                <dt className="text-neutral-500">Thời điểm thu thành công</dt>
+                <dd className="font-medium text-ink tabular-nums">
+                  {formatDateTimeVi(payment.succeededAt)}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
@@ -697,19 +675,14 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               </dd>
             </div>
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Phí xử lý cổng</dt>
-              <dd
-                className={`tabular-nums ${
-                  payment.processingFeeVnd === null ||
-                  payment.processingFeeVnd === undefined
-                    ? 'text-neutral-400'
-                    : 'font-medium text-ink'
-                }`}
-              >
-                {formatVndOrUnknown(payment.processingFeeVnd)}
-              </dd>
-            </div>
+            {payment.processingFeeVnd != null && payment.processingFeeVnd > 0 && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Phí xử lý cổng</dt>
+                <dd className="tabular-nums font-medium text-ink">
+                  {formatVnd(payment.processingFeeVnd)}
+                </dd>
+              </div>
+            )}
 
             <div className="py-2.5 flex items-center justify-between gap-3">
               <dt className="text-neutral-500">Tổng nghĩa vụ hoàn</dt>
@@ -777,7 +750,9 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         </section>
       </div>
 
-      {/* Các lần hoàn tiền đã ghi nhận */}
+      {/* Các lần hoàn tiền đã ghi nhận (chỉ hiện khi có nghĩa vụ hoàn hoặc có lịch sử hoàn) */}
+      {((Array.isArray(payment.refunds) && payment.refunds.length > 0) ||
+        Number(payment.refundDueVnd || 0) > 0) && (
       <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
           <h2 className="text-base font-semibold text-ink">
@@ -902,24 +877,24 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
           </div>
         )}
       </section>
+      )}
 
-      {/* Bằng chứng sự kiện cổng liên quan */}
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+      {/* Bằng chứng sự kiện cổng liên quan (ẩn khi rỗng, thu gọn khi đã xử lý xong) */}
+      {Array.isArray(payment.gatewayEvents) && payment.gatewayEvents.length > 0 && (
+      <details
+        open={payment.gatewayEvents.some((ev) => ev.processingStatus !== 'APPLIED')}
+        className="bg-white border border-neutral-200 rounded-md p-5 group"
+      >
+        <summary className="flex items-center justify-between gap-2 cursor-pointer list-none select-none">
           <h2 className="text-base font-semibold text-ink">
-            Sự kiện cổng liên quan
+            Sự kiện cổng thanh toán
           </h2>
-          <span className="text-xs text-neutral-500 tabular-nums">
-            {payment.gatewayEvents?.length || 0} sự kiện
+          <span className="text-xs font-medium text-primary-600 tabular-nums">
+            {payment.gatewayEvents.length} sự kiện
           </span>
-        </div>
+        </summary>
 
-        {!payment.gatewayEvents || payment.gatewayEvents.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            Chưa có sự kiện phản hồi nào từ cổng thanh toán cho giao dịch này.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
+        <div className="mt-4 pt-3 border-t border-neutral-100 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs text-neutral-500 uppercase">
@@ -1006,11 +981,12 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
-      </section>
+        </div>
+      </details>
+      )}
 
-      {/* Nhật ký đối soát quản trị */}
+      {/* Nhật ký đối soát quản trị (chỉ hiện khi có) */}
+      {Array.isArray(payment.auditLogs) && payment.auditLogs.length > 0 && (
       <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <History className="w-4 h-4 text-primary-600" />
@@ -1019,12 +995,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
           </h2>
         </div>
 
-        {!payment.auditLogs || payment.auditLogs.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            Chưa có thao tác đối soát quản trị nào trên giao dịch này.
-          </p>
-        ) : (
-          <div className="divide-y divide-neutral-100">
+        <div className="divide-y divide-neutral-100">
             {payment.auditLogs.map((log) => {
               const changes =
                 log.changes && typeof log.changes === 'object' ? log.changes : null
@@ -1104,8 +1075,8 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
               )
             })}
           </div>
-        )}
       </section>
+      )}
 
       <GatewayEventPayloadModal
         event={selectedPayloadEvent}

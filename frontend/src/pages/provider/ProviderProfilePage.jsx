@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Building2,
@@ -30,7 +30,6 @@ export const ProviderProfilePage = () => {
 
   const {
     register,
-    control,
     handleSubmit,
     reset,
     setError,
@@ -45,11 +44,6 @@ export const ProviderProfilePage = () => {
       logoUrl: '',
     },
   })
-
-  const watchedBusinessName = useWatch({ control, name: 'businessName' })
-  const watchedCity = useWatch({ control, name: 'city' })
-  const watchedBio = useWatch({ control, name: 'bio' })
-  const watchedLogoUrl = useWatch({ control, name: 'logoUrl' })
 
   useEffect(() => {
     let isMounted = true
@@ -155,7 +149,7 @@ export const ProviderProfilePage = () => {
   const isVisibleProfile = Boolean(profile?.visible ?? profile?.isVisible ?? true)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-3xl">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold text-ink">
           Hồ sơ nhà cung cấp
@@ -166,153 +160,110 @@ export const ProviderProfilePage = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <FormField
-                label="Tên cơ sở"
-                htmlFor="businessName"
-                required
-                error={errors.businessName?.message}
-              >
-                <Input
-                  id="businessName"
-                  placeholder="Điện Lạnh Bách Khoa 247"
-                  leftIcon={<Building2 className="w-4 h-4" />}
-                  {...register('businessName')}
-                />
-              </FormField>
-
-              <FormField
-                label="Thành phố"
-                htmlFor="city"
-                required
-                error={errors.city?.message}
-              >
-                <Input
-                  id="city"
-                  placeholder="Hà Nội"
-                  leftIcon={<MapPin className="w-4 h-4" />}
-                  {...register('city')}
-                />
-              </FormField>
-            </div>
-
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <FormField
-              label="Địa chỉ"
-              htmlFor="address"
-              error={errors.address?.message}
+              label="Tên cơ sở"
+              htmlFor="businessName"
+              required
+              error={errors.businessName?.message}
             >
               <Input
-                id="address"
-                placeholder="Số nhà, đường, phường/xã, quận/huyện"
-                {...register('address')}
+                id="businessName"
+                placeholder="Điện Lạnh Bách Khoa 247"
+                leftIcon={<Building2 className="w-4 h-4" />}
+                {...register('businessName')}
               />
             </FormField>
 
             <FormField
-              label="Đường dẫn ảnh đại diện"
-              htmlFor="logoUrl"
-              error={errors.logoUrl?.message}
+              label="Thành phố"
+              htmlFor="city"
+              required
+              error={errors.city?.message}
             >
               <Input
-                id="logoUrl"
-                placeholder="https://example.com/logo.jpg"
-                leftIcon={<ImageIcon className="w-4 h-4" />}
-                {...register('logoUrl')}
+                id="city"
+                placeholder="Hà Nội"
+                leftIcon={<MapPin className="w-4 h-4" />}
+                {...register('city')}
               />
             </FormField>
-
-            <FormField
-              label="Giới thiệu"
-              htmlFor="bio"
-              error={errors.bio?.message}
-            >
-              <textarea
-                id="bio"
-                rows={4}
-                placeholder="Giới thiệu về kinh nghiệm và dịch vụ cung cấp..."
-                className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
-                  errors.bio
-                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                    : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-                }`}
-                {...register('bio')}
-              />
-            </FormField>
-
-            <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!isDirty || isSubmitting}
-                onClick={() =>
-                  reset({
-                    businessName: profile?.businessName || '',
-                    city: profile?.city || '',
-                    address: profile?.address || '',
-                    bio: profile?.bio || '',
-                    logoUrl: profile?.logoUrl || '',
-                  })
-                }
-                leftIcon={<RotateCcw className="w-4 h-4" />}
-              >
-                Hoàn tác
-              </Button>
-
-              <Button
-                type="submit"
-                variant="primary"
-                isLoading={isSubmitting}
-                leftIcon={<Save className="w-4 h-4" />}
-              >
-                Lưu hồ sơ
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        <div>
-          <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-4">
-              Xem trước
-            </h3>
-
-            <div className="flex items-center gap-3.5 mb-3">
-              {watchedLogoUrl ? (
-                <img
-                  src={watchedLogoUrl}
-                  alt="Logo đơn vị"
-                  className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                  }}
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-full bg-primary-50 text-primary-600 font-bold text-lg flex items-center justify-center shrink-0 border border-primary-100">
-                  {(watchedBusinessName || 'N').trim().charAt(0).toUpperCase()}
-                </div>
-              )}
-
-              <div className="min-w-0">
-                <p className="text-[17px] font-semibold text-ink truncate">
-                  {watchedBusinessName || 'Tên đơn vị'}
-                </p>
-                <p className="text-xs text-neutral-500 flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {watchedCity || 'Chưa cập nhật khu vực'}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <p className="text-sm text-neutral-700 line-clamp-4 leading-relaxed">
-              {watchedBio || 'Chưa có thông tin giới thiệu.'}
-            </p>
           </div>
-        </div>
+
+          <FormField
+            label="Địa chỉ"
+            htmlFor="address"
+            error={errors.address?.message}
+          >
+            <Input
+              id="address"
+              placeholder="Số nhà, đường, phường/xã, quận/huyện"
+              {...register('address')}
+            />
+          </FormField>
+
+          <FormField
+            label="Đường dẫn ảnh đại diện"
+            htmlFor="logoUrl"
+            error={errors.logoUrl?.message}
+          >
+            <Input
+              id="logoUrl"
+              placeholder="https://example.com/logo.jpg"
+              leftIcon={<ImageIcon className="w-4 h-4" />}
+              {...register('logoUrl')}
+            />
+          </FormField>
+
+          <FormField
+            label="Giới thiệu"
+            htmlFor="bio"
+            error={errors.bio?.message}
+          >
+            <textarea
+              id="bio"
+              rows={4}
+              placeholder="Giới thiệu về kinh nghiệm và dịch vụ cung cấp..."
+              className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
+                errors.bio
+                  ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                  : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+              }`}
+              {...register('bio')}
+            />
+          </FormField>
+
+          <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!isDirty || isSubmitting}
+              onClick={() =>
+                reset({
+                  businessName: profile?.businessName || '',
+                  city: profile?.city || '',
+                  address: profile?.address || '',
+                  bio: profile?.bio || '',
+                  logoUrl: profile?.logoUrl || '',
+                })
+              }
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+            >
+              Hoàn tác
+            </Button>
+
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={isSubmitting}
+              leftIcon={<Save className="w-4 h-4" />}
+            >
+              Lưu hồ sơ
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   )

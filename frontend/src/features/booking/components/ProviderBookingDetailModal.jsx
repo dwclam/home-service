@@ -22,12 +22,26 @@ import { getProviderBookingDetail } from '../api'
 import {
   BOOKING_STATUS,
   BOOKING_STATUS_CONFIG,
+  SETTLEMENT_STATUS_CONFIG,
   ACTOR_TYPE_LABELS,
   TERMINATION_REASON_LABELS,
 } from '../../../constants/status'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Button } from '../../../components/ui/Button'
 import { formatDateTimeVi } from '../../../lib/date'
+
+const HISTORY_STATUS_LABELS = {
+  FINALIZE_SETTLEMENT: 'Đã chốt đối soát',
+  REOPEN_SETTLEMENT: 'Thu hồi về chờ đối soát',
+  HOLD_SETTLEMENT: 'Tạm giữ đối soát',
+  RELEASE_SETTLEMENT: 'Mở lại đối soát',
+}
+
+const getHistoryLabel = (code) =>
+  BOOKING_STATUS_CONFIG[code]?.label ||
+  SETTLEMENT_STATUS_CONFIG[code]?.label ||
+  HISTORY_STATUS_LABELS[code] ||
+  'Cập nhật trạng thái'
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
@@ -111,19 +125,6 @@ export const ProviderBookingDetailModal = ({
   const canProviderCancel =
     current.status === BOOKING_STATUS.PENDING_DEPOSIT ||
     current.status === BOOKING_STATUS.CONFIRMED
-
-  const timelineItems = [
-    { label: 'Tạo yêu cầu', value: current.createdAt },
-    { label: 'Hạn phản hồi', value: current.requestExpiresAt },
-    { label: 'Nhận đơn', value: current.acceptedAt },
-    { label: 'Hạn đặt cọc', value: current.depositDueAt },
-    { label: 'Giờ hẹn bắt đầu', value: current.startsAt },
-    { label: 'Giờ hẹn kết thúc', value: current.endsAt },
-    { label: 'Thực tế bắt đầu', value: current.startedAt },
-    { label: 'Thực tế hoàn thành', value: current.completedAt },
-    { label: 'Hạn thanh toán phần còn lại', value: current.balanceDueAt },
-    { label: 'Thời điểm kết thúc', value: current.terminatedAt },
-  ].filter((item) => Boolean(item.value))
 
   const addressParts = [current.addressLine, current.ward, current.city].filter(Boolean)
 
@@ -275,27 +276,6 @@ export const ProviderBookingDetailModal = ({
             </div>
           )}
 
-          {timelineItems.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Các mốc thời gian
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                {timelineItems.map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex items-center justify-between px-3 py-2 rounded-md bg-neutral-50 border border-neutral-200"
-                  >
-                    <span className="text-neutral-500">{item.label}</span>
-                    <span className="font-medium text-ink tabular-nums">
-                      {formatDateTimeVi(item.value)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {Array.isArray(current.history) && current.history.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
@@ -311,9 +291,9 @@ export const ProviderBookingDetailModal = ({
                     <div className="space-y-0.5">
                       <p className="font-medium text-ink">
                         {item.fromStatus
-                          ? `${BOOKING_STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus} → `
+                          ? `${getHistoryLabel(item.fromStatus)} → `
                           : ''}
-                        {BOOKING_STATUS_CONFIG[item.toStatus]?.label || item.toStatus}
+                        {getHistoryLabel(item.toStatus)}
                       </p>
                       {item.note && (
                         <p className="text-neutral-500">{item.note}</p>

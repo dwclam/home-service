@@ -17,7 +17,6 @@ import {
 import { useAuthStore } from '../../features/auth/authStore'
 import { getMe } from '../../features/auth/api'
 import { StatusText } from '../../components/ui/StatusText'
-import { formatDateTimeVi } from '../../lib/date'
 
 const ACCOUNT_STATUS_META = {
   ACTIVE: {
@@ -37,7 +36,43 @@ const ACCOUNT_STATUS_META = {
   },
 }
 
-const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
+const QUICK_LINKS = [
+  {
+    to: '/provider/bookings',
+    label: 'Đơn đặt lịch',
+    icon: ClipboardList,
+  },
+  {
+    to: '/provider/services',
+    label: 'Gói dịch vụ',
+    icon: Wrench,
+  },
+  {
+    to: '/provider/availability',
+    label: 'Lịch làm việc',
+    icon: CalendarClock,
+  },
+  {
+    to: '/provider/earnings',
+    label: 'Thu nhập',
+    icon: Wallet,
+  },
+  {
+    to: '/provider/reviews',
+    label: 'Đánh giá',
+    icon: Star,
+  },
+  {
+    to: '/provider/messages',
+    label: 'Tin nhắn',
+    icon: MessageSquare,
+  },
+  {
+    to: '/provider/profile',
+    label: 'Hồ sơ cơ sở',
+    icon: Store,
+  },
+]
 
 export const ProviderDashboardPage = () => {
   const { account } = useAuthStore()
@@ -74,90 +109,26 @@ export const ProviderDashboardPage = () => {
         Tổng quan Đối tác
       </h1>
 
-      {/* Thông tin tài khoản đối tác */}
-      <div className="bg-white rounded-md border border-neutral-200 shadow-xs p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 pb-4">
-          <h2 className="text-base font-display font-bold text-ink">
-            Thông tin tài khoản
-          </h2>
-          <StatusText
-            icon={statusInfo.icon}
-            label={statusInfo.label}
-            tone={statusInfo.tone}
-          />
+      <div className="bg-white rounded-md border border-neutral-200 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-ink">
+            {currentAccount?.displayName || 'Đối tác dịch vụ'}
+          </p>
+          <p className="text-xs text-neutral-500">
+            {currentAccount?.email || '—'}
+            {currentAccount?.phone ? ` · ${currentAccount.phone}` : ''}
+          </p>
         </div>
 
-        <dl className="divide-y divide-neutral-100 text-sm">
-          <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
-            <dt className="text-neutral-500">Tên hiển thị</dt>
-            <dd className="font-medium text-ink">
-              {currentAccount?.displayName || '-'}
-            </dd>
-          </div>
-
-          <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
-            <dt className="text-neutral-500">Email đăng nhập</dt>
-            <dd className="font-medium text-ink break-all">
-              {currentAccount?.email || '-'}
-            </dd>
-          </div>
-
-          <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
-            <dt className="text-neutral-500">Số điện thoại</dt>
-            <dd className="font-medium text-ink tabular-nums">
-              {currentAccount?.phone || 'Chưa cập nhật'}
-            </dd>
-          </div>
-
-          <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
-            <dt className="text-neutral-500">Ngày xác thực email</dt>
-            <dd className="font-medium text-ink tabular-nums">
-              {currentAccount?.emailVerifiedAt
-                ? formatDateTime(currentAccount.emailVerifiedAt)
-                : 'Chưa xác thực'}
-            </dd>
-          </div>
-        </dl>
+        <StatusText
+          icon={statusInfo.icon}
+          label={statusInfo.label}
+          tone={statusInfo.tone}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[
-          {
-            to: '/provider/bookings',
-            label: 'Đơn đặt lịch',
-            icon: ClipboardList,
-          },
-          {
-            to: '/provider/services',
-            label: 'Gói dịch vụ',
-            icon: Wrench,
-          },
-          {
-            to: '/provider/availability',
-            label: 'Lịch làm việc',
-            icon: CalendarClock,
-          },
-          {
-            to: '/provider/earnings',
-            label: 'Thu nhập',
-            icon: Wallet,
-          },
-          {
-            to: '/provider/reviews',
-            label: 'Đánh giá',
-            icon: Star,
-          },
-          {
-            to: '/provider/messages',
-            label: 'Tin nhắn',
-            icon: MessageSquare,
-          },
-          {
-            to: '/provider/profile',
-            label: 'Hồ sơ cơ sở',
-            icon: Store,
-          },
-        ].map(({ to, label, icon: Icon }) => (
+        {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}

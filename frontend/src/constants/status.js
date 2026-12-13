@@ -467,6 +467,37 @@ export const GATEWAY_EVENT_STATUS_CONFIG = {
     spin: false,
   },
 }
+
+export const PAYOUT_STATUS_CONFIG = {
+  PENDING: {
+    label: 'Chờ chuyển khoản',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'Clock',
+    spin: false,
+  },
+  UNKNOWN: {
+    label: 'Chờ kiểm tra',
+    textClass: 'text-amber-700',
+    iconClass: 'text-amber-600',
+    iconName: 'AlertTriangle',
+    spin: false,
+  },
+  SUCCEEDED: {
+    label: 'Đã chuyển tiền',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  FAILED: {
+    label: 'Chuyển thất bại',
+    textClass: 'text-red-600',
+    iconClass: 'text-red-600',
+    iconName: 'XCircle',
+    spin: false,
+  },
+}
 export const ALL_STATUS_CONFIG = {
   ...BOOKING_STATUS_CONFIG,
   ...SERVICE_STATUS_CONFIG,

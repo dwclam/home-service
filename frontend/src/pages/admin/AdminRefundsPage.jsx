@@ -182,24 +182,13 @@ export const AdminRefundsPage = () => {
   const columns = [
     {
       key: 'reference',
-      title: 'Lệnh hoàn & Liên kết',
+      title: 'Đơn hàng & Lệnh hoàn',
       render: (row) => (
-        <div className="space-y-1 min-w-[200px]">
-          <Link
-            to={`/admin/refunds/${row.id}`}
-            className="font-mono text-xs font-semibold text-primary-600 hover:underline break-all block"
-          >
-            {row.merchantRefundReference}
-          </Link>
-          {row.externalRefundId && (
-            <p className="font-mono text-[11px] text-neutral-500 break-all">
-              Mã chuyển: {row.externalRefundId}
-            </p>
-          )}
+        <div className="space-y-1 min-w-[190px]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
             <Link
               to={`/admin/bookings/${row.bookingId}`}
-              className="font-medium text-ink hover:text-primary-600 hover:underline tabular-nums"
+              className="font-semibold text-ink hover:text-primary-600 hover:underline tabular-nums"
             >
               {row.bookingCode}
             </Link>
@@ -211,6 +200,12 @@ export const AdminRefundsPage = () => {
               Giao dịch thu
             </Link>
           </div>
+          <Link
+            to={`/admin/refunds/${row.id}`}
+            className="font-mono text-xs text-primary-600 hover:underline break-all block"
+          >
+            {row.merchantRefundReference}
+          </Link>
         </div>
       ),
     },
@@ -455,121 +450,78 @@ export const AdminRefundsPage = () => {
       {/* Bộ lọc chi tiết */}
       <form
         onSubmit={handleApplyFilters}
-        className="bg-white border border-neutral-200 rounded-md p-4 space-y-3"
+        className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col lg:flex-row lg:items-end gap-3"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="md:col-span-2">
-            <label
-              htmlFor="refund-keyword"
-              className="block text-xs font-medium text-neutral-600 mb-1"
-            >
-              Tìm kiếm
-            </label>
-            <Input
-              id="refund-keyword"
-              value={draft.keyword}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, keyword: e.target.value }))
-              }
-              placeholder="Mã lệnh hoàn, mã chuyển khoản, mã giao dịch hoặc mã đơn..."
-              leftIcon={<Search className="w-4 h-4" />}
-            />
-          </div>
+        <div className="flex-1 min-w-[220px]">
+          <label
+            htmlFor="refund-keyword"
+            className="block text-xs font-medium text-neutral-600 mb-1"
+          >
+            Tìm kiếm
+          </label>
+          <Input
+            id="refund-keyword"
+            value={draft.keyword}
+            onChange={(e) =>
+              setDraft((prev) => ({ ...prev, keyword: e.target.value }))
+            }
+            placeholder="Mã đơn, mã lệnh hoàn hoặc mã chuyển khoản..."
+            leftIcon={<Search className="w-4 h-4" />}
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="refund-booking-id"
-              className="block text-xs font-medium text-neutral-600 mb-1"
-            >
-              Mã số đơn hàng
-            </label>
-            <Input
-              id="refund-booking-id"
-              type="text"
-              inputMode="numeric"
-              value={draft.bookingId}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, bookingId: e.target.value }))
-              }
-              placeholder="Nhập số mã đơn..."
-            />
-          </div>
+        <div className="w-full lg:w-44">
+          <label
+            htmlFor="refund-requested-from"
+            className="block text-xs font-medium text-neutral-600 mb-1"
+          >
+            Từ ngày
+          </label>
+          <Input
+            id="refund-requested-from"
+            type="date"
+            max={draft.requestedTo || undefined}
+            value={draft.requestedFrom}
+            onChange={(e) =>
+              setDraft((prev) => ({ ...prev, requestedFrom: e.target.value }))
+            }
+            leftIcon={<Calendar className="w-4 h-4" />}
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="refund-payment-id"
-              className="block text-xs font-medium text-neutral-600 mb-1"
-            >
-              Mã số giao dịch thu
-            </label>
-            <Input
-              id="refund-payment-id"
-              type="text"
-              inputMode="numeric"
-              value={draft.paymentTransactionId}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  paymentTransactionId: e.target.value,
-                }))
-              }
-              placeholder="Nhập số mã giao dịch..."
-            />
-          </div>
+        <div className="w-full lg:w-44">
+          <label
+            htmlFor="refund-requested-to"
+            className="block text-xs font-medium text-neutral-600 mb-1"
+          >
+            Đến ngày
+          </label>
+          <Input
+            id="refund-requested-to"
+            type="date"
+            min={draft.requestedFrom || undefined}
+            value={draft.requestedTo}
+            onChange={(e) =>
+              setDraft((prev) => ({ ...prev, requestedTo: e.target.value }))
+            }
+            leftIcon={<Calendar className="w-4 h-4" />}
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="refund-requested-from"
-              className="block text-xs font-medium text-neutral-600 mb-1"
+        <div className="flex items-center gap-2 shrink-0">
+          <Button type="submit" variant="primary" size="md">
+            Tìm kiếm
+          </Button>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={handleResetFilters}
             >
-              Lập lệnh từ ngày
-            </label>
-            <Input
-              id="refund-requested-from"
-              type="date"
-              max={draft.requestedTo || undefined}
-              value={draft.requestedFrom}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, requestedFrom: e.target.value }))
-              }
-              leftIcon={<Calendar className="w-4 h-4" />}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="refund-requested-to"
-              className="block text-xs font-medium text-neutral-600 mb-1"
-            >
-              Lập lệnh đến ngày
-            </label>
-            <Input
-              id="refund-requested-to"
-              type="date"
-              min={draft.requestedFrom || undefined}
-              value={draft.requestedTo}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, requestedTo: e.target.value }))
-              }
-              leftIcon={<Calendar className="w-4 h-4" />}
-            />
-          </div>
-
-          <div className="md:col-span-2 flex items-end justify-end gap-2">
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={handleResetFilters}
-              >
-                Đặt lại
-              </Button>
-            )}
-            <Button type="submit" variant="primary" size="md">
-              Áp dụng bộ lọc
+              Đặt lại
             </Button>
-          </div>
+          )}
         </div>
       </form>
 

@@ -580,47 +580,37 @@ export const AdminComplaintDetailPage = () => {
                     {formatVnd(complaint.booking.totalAmountVnd)}
                   </dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-neutral-500">Khiếu nại đang mở</dt>
-                  <dd className="font-semibold text-amber-700 tabular-nums">
-                    {complaint.booking.unresolvedComplaintCount ?? 0}
-                  </dd>
-                </div>
               </dl>
             </section>
           )}
 
-          <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-primary-600" />
-              <h2 className="text-sm font-semibold text-ink">
-                Nhật ký xử lý
-              </h2>
-            </div>
-            {Array.isArray(complaint.adminAuditLogs) &&
-            complaint.adminAuditLogs.length > 0 ? (
-              <div className="divide-y divide-neutral-100">
-                {complaint.adminAuditLogs.map((log) => (
-                  <div key={log.id} className="px-5 py-3 text-xs space-y-1">
-                    <p className="font-semibold text-ink">
-                      {AUDIT_ACTION_LABELS[log.action] || log.action}
-                    </p>
-                    {log.reason && (
-                      <p className="text-neutral-600">{log.reason}</p>
-                    )}
-                    <p className="text-neutral-400 tabular-nums">
-                      {log.adminDisplayName || 'Quản trị viên'} ·{' '}
-                      {formatDateTimeVi(log.createdAt)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="p-5 text-xs text-neutral-500">
-                Chưa có nhật ký thao tác nào.
-              </p>
+          {Array.isArray(complaint.adminAuditLogs) &&
+            complaint.adminAuditLogs.length > 0 && (
+              <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-primary-600" />
+                  <h2 className="text-sm font-semibold text-ink">
+                    Nhật ký xử lý
+                  </h2>
+                </div>
+                <div className="divide-y divide-neutral-100">
+                  {complaint.adminAuditLogs.map((log) => (
+                    <div key={log.id} className="px-5 py-3 text-xs space-y-1">
+                      <p className="font-semibold text-ink">
+                        {AUDIT_ACTION_LABELS[log.action] || 'Thao tác xử lý'}
+                      </p>
+                      {log.reason && (
+                        <p className="text-neutral-600">{log.reason}</p>
+                      )}
+                      <p className="text-neutral-400 tabular-nums">
+                        {log.adminDisplayName || 'Quản trị viên'} ·{' '}
+                        {formatDateTimeVi(log.createdAt)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
-          </section>
         </div>
       </div>
 

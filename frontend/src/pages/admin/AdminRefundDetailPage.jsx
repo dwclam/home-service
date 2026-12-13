@@ -433,38 +433,32 @@ const AdminRefundDetailContent = ({ refundId }) => {
               </dd>
             </div>
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Mã giao dịch chuyển khoản</dt>
-              <dd className="font-mono text-xs font-medium text-ink break-all">
-                {refund.externalRefundId || '—'}
-              </dd>
-            </div>
+            {refund.externalRefundId && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Mã giao dịch chuyển khoản</dt>
+                <dd className="font-mono text-xs font-medium text-ink break-all">
+                  {refund.externalRefundId}
+                </dd>
+              </div>
+            )}
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Số tiền thực hoàn</dt>
-              <dd
-                className={`tabular-nums ${
-                  refund.settledAmountVnd == null
-                    ? 'text-neutral-400'
-                    : 'font-semibold text-emerald-700'
-                }`}
-              >
-                {formatVndOrUnknown(refund.settledAmountVnd)}
-              </dd>
-            </div>
+            {refund.settledAmountVnd != null && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Số tiền thực hoàn</dt>
+                <dd className="tabular-nums font-semibold text-emerald-700">
+                  {formatVnd(refund.settledAmountVnd)}
+                </dd>
+              </div>
+            )}
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Phí chuyển khoản</dt>
-              <dd
-                className={`tabular-nums ${
-                  refund.processingFeeVnd == null
-                    ? 'text-neutral-400'
-                    : 'font-medium text-ink'
-                }`}
-              >
-                {formatVndOrUnknown(refund.processingFeeVnd)}
-              </dd>
-            </div>
+            {refund.processingFeeVnd != null && refund.processingFeeVnd > 0 && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Phí chuyển khoản</dt>
+                <dd className="tabular-nums font-medium text-ink">
+                  {formatVnd(refund.processingFeeVnd)}
+                </dd>
+              </div>
+            )}
 
             <div className="py-2.5 flex items-center justify-between gap-3">
               <dt className="text-neutral-500">Thời điểm lập lệnh</dt>
@@ -473,19 +467,23 @@ const AdminRefundDetailContent = ({ refundId }) => {
               </dd>
             </div>
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Thời điểm hoàn tất</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatDateTimeVi(refund.settledAt)}
-              </dd>
-            </div>
+            {refund.settledAt && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Thời điểm hoàn tất</dt>
+                <dd className="font-medium text-ink tabular-nums">
+                  {formatDateTimeVi(refund.settledAt)}
+                </dd>
+              </div>
+            )}
 
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Quản trị viên xử lý</dt>
-              <dd className="font-medium text-ink break-all">
-                {refund.processedByAdminEmail || '—'}
-              </dd>
-            </div>
+            {refund.processedByAdminEmail && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Quản trị viên xử lý</dt>
+                <dd className="font-medium text-ink break-all">
+                  {refund.processedByAdminEmail}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
@@ -508,18 +506,6 @@ const AdminRefundDetailContent = ({ refundId }) => {
                 >
                   {refund.paymentMerchantReference || `#${refund.paymentTransactionId}`}
                 </Link>
-              </dd>
-            </div>
-
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Cổng thu gốc</dt>
-              <dd className="font-medium text-ink">{refund.processor || '—'}</dd>
-            </div>
-
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <dt className="text-neutral-500">Số tiền yêu cầu thu</dt>
-              <dd className="font-medium text-ink tabular-nums">
-                {formatVndOrUnknown(refund.paymentExpectedAmountVnd)}
               </dd>
             </div>
 
@@ -558,7 +544,8 @@ const AdminRefundDetailContent = ({ refundId }) => {
         </section>
       </div>
 
-      {/* Nhật ký xử lý hoàn tiền */}
+      {/* Nhật ký xử lý hoàn tiền (chỉ hiện khi có) */}
+      {Array.isArray(refund.auditLogs) && refund.auditLogs.length > 0 && (
       <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <History className="w-4 h-4 text-primary-600" />
@@ -567,12 +554,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
           </h2>
         </div>
 
-        {!refund.auditLogs || refund.auditLogs.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            Chưa có bản ghi nhật ký nào cho lệnh hoàn tiền này.
-          </p>
-        ) : (
-          <div className="divide-y divide-neutral-100">
+        <div className="divide-y divide-neutral-100">
             {refund.auditLogs.map((log) => {
               const changes =
                 log.changes && typeof log.changes === 'object' ? log.changes : null
@@ -657,8 +639,8 @@ const AdminRefundDetailContent = ({ refundId }) => {
               )
             })}
           </div>
-        )}
       </section>
+      )}
 
       <AdminConfirmRefundModal
         isOpen={isConfirmModalOpen}
