@@ -14,6 +14,7 @@ public class ServiceSummaryResponse {
     private String title;
     private Long basePriceVnd;
     private Integer durationMinutes;
+    private String thumbnailUrl;
 
     // Danh mục
     private Long categoryId;
