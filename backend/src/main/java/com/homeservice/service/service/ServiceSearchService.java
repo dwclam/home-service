@@ -20,7 +20,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 // Dùng tên đầy đủ vì entity của ta cũng tên là Service
 @org.springframework.stereotype.Service
@@ -44,9 +46,24 @@ public class ServiceSearchService {
         Page<ServiceOffering> page = serviceRepository.findAll(
                 ServiceSpecifications.forCustomerSearch(req), pageable);
 
-        // Đổi từng dịch vụ sang dạng tóm tắt
+        if (page.isEmpty()) {
+            return new PageResponse<>(List.of(), page.getNumber(), page.getSize(),
+                    page.getTotalElements(), page.getTotalPages());
+        }
+
+        // Lấy ảnh đại diện đầu tiên (sortOrder nhỏ nhất) cho toàn bộ dịch vụ trong trang chỉ với 1 query
+        List<Long> serviceIds = page.getContent().stream()
+                .map(ServiceOffering::getId)
+                .toList();
+        Map<Long, String> thumbnailByServiceId = new HashMap<>();
+        for (ServiceImage img : serviceImageRepository
+                .findByServiceIdInOrderByServiceIdAscSortOrderAscIdAsc(serviceIds)) {
+            thumbnailByServiceId.putIfAbsent(img.getService().getId(), img.getImageUrl());
+        }
+
+        // Đổi từng dịch vụ sang dạng tóm tắt kèm thumbnailUrl
         List<ServiceSummaryResponse> items = page.getContent().stream()
-                .map(serviceMapper::toSummary)
+                .map(s -> serviceMapper.toSummary(s, thumbnailByServiceId.get(s.getId())))
                 .toList();
 
         return new PageResponse<>(items, page.getNumber(), page.getSize(),

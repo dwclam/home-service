@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -22,6 +23,8 @@ public class ServiceResponse {
     private Long basePriceVnd;
     private Integer durationMinutes;
     private ServiceStatus status;
+    private String thumbnailUrl;
+    private List<ServiceImageResponse> images = List.of();
     private Instant createdAt;
     private Instant updatedAt;
 }
