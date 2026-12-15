@@ -1,7 +1,5 @@
 import { useMemo } from 'react'
-import { X, Copy, Check } from 'lucide-react'
-import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { X, AlertTriangle } from 'lucide-react'
 
 import {
   GATEWAY_EVENT_STATUS_CONFIG,
@@ -11,35 +9,85 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Button } from '../../../components/ui/Button'
 import { formatDateTimeVi } from '../../../lib/date'
 
-/**
- * Hộp thoại xem dữ liệu bằng chứng đã xác minh (verifiedPayload) từ cổng thanh toán.
- * Luôn render bằng văn bản thuần (<pre>), không chèn HTML.
- */
-export const GatewayEventPayloadModal = ({ event, onClose }) => {
-  const [copied, setCopied] = useState(false)
+const VNPAY_RESPONSE_LABELS = {
+  '00': 'Giao dịch thành công',
+  '07': 'Giao dịch bị nghi ngờ bất thường',
+  '09': 'Thẻ / tài khoản chưa đăng ký Internet Banking',
+  '10': 'Xác thực thông tin thẻ không đúng quá 3 lần',
+  '11': 'Đã hết hạn chờ thanh toán',
+  '12': 'Thẻ / tài khoản bị khóa',
+  '13': 'Nhập sai mật khẩu xác thực giao dịch (OTP)',
+  '24': 'Khách hàng hủy giao dịch',
+  '51': 'Tài khoản không đủ số dư',
+  '65': 'Vượt quá hạn mức giao dịch trong ngày',
+  '75': 'Ngân hàng thanh toán đang bảo trì',
+  '79': 'Nhập sai mật khẩu thanh toán quá số lần quy định',
+  '91': 'Không tìm thấy giao dịch trên cổng thanh toán',
+}
 
-  const formattedPayload = useMemo(() => {
-    if (!event?.verifiedPayload) return ''
-    try {
-      const parsed = JSON.parse(event.verifiedPayload)
-      return JSON.stringify(parsed, null, 2)
-    } catch {
-      return String(event.verifiedPayload)
+const formatVnd = (amount) =>
+  `${new Intl.NumberFormat('vi-VN').format(Number(amount || 0))} đ`
+
+const extractReadableEvidence = (verifiedPayload) => {
+  if (!verifiedPayload) return {}
+  try {
+    const parsed =
+      typeof verifiedPayload === 'object'
+        ? verifiedPayload
+        : JSON.parse(verifiedPayload)
+    if (!parsed || typeof parsed !== 'object') return {}
+
+    let amountVnd = null
+    if (parsed.vnp_Amount != null && /^\d+$/.test(String(parsed.vnp_Amount))) {
+      const raw = Number(parsed.vnp_Amount)
+      if (raw > 0) amountVnd = Math.round(raw / 100)
+    } else if (parsed.amountVnd != null && Number(parsed.amountVnd) > 0) {
+      amountVnd = Number(parsed.amountVnd)
     }
-  }, [event])
+
+    const bankInfo = [parsed.vnp_BankCode, parsed.vnp_CardType]
+      .map((item) => (item ? String(item).trim() : ''))
+      .filter(Boolean)
+      .join(' · ')
+
+    const rc = parsed.vnp_ResponseCode ? String(parsed.vnp_ResponseCode).trim() : ''
+    const ts = parsed.vnp_TransactionStatus
+      ? String(parsed.vnp_TransactionStatus).trim()
+      : ''
+
+    let gatewayOutcome = ''
+    if (rc === '00' && (!ts || ts === '00')) {
+      gatewayOutcome = VNPAY_RESPONSE_LABELS['00']
+    } else if (rc && VNPAY_RESPONSE_LABELS[rc]) {
+      gatewayOutcome = VNPAY_RESPONSE_LABELS[rc]
+    } else if (ts && VNPAY_RESPONSE_LABELS[ts]) {
+      gatewayOutcome = VNPAY_RESPONSE_LABELS[ts]
+    } else if (rc || ts) {
+      gatewayOutcome = `Giao dịch không thành công (mã ${rc || ts})`
+    }
+
+    const txNo =
+      parsed.vnp_TransactionNo && String(parsed.vnp_TransactionNo).trim() !== '0'
+        ? String(parsed.vnp_TransactionNo).trim()
+        : ''
+
+    return { amountVnd, bankInfo, gatewayOutcome, txNo }
+  } catch {
+    return {}
+  }
+}
+
+export const GatewayEventPayloadModal = ({ event, onClose }) => {
+  const evidence = useMemo(
+    () => extractReadableEvidence(event?.verifiedPayload),
+    [event?.verifiedPayload]
+  )
 
   if (!event) return null
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(formattedPayload || '')
-      setCopied(true)
-      toast.success('Đã sao chép dữ liệu bằng chứng.')
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      toast.error('Không thể sao chép dữ liệu.')
-    }
-  }
+  const externalRef = event.externalReference || evidence.txNo || ''
+  const eventTypeLabel =
+    GATEWAY_EVENT_TYPE_LABELS[event.eventType] || 'Giao dịch'
 
   return (
     <div
@@ -48,11 +96,11 @@ export const GatewayEventPayloadModal = ({ event, onClose }) => {
       aria-modal="true"
       aria-labelledby="gateway-event-payload-title"
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-md overflow-hidden">
+        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
           <h3
             id="gateway-event-payload-title"
-            className="text-[17px] font-semibold text-ink"
+            className="text-base font-semibold text-ink"
           >
             Dữ liệu sự kiện từ cổng thanh toán
           </h3>
@@ -62,97 +110,87 @@ export const GatewayEventPayloadModal = ({ event, onClose }) => {
             className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer"
             aria-label="Đóng hộp thoại"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4 overflow-y-auto">
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-neutral-50 border border-neutral-200 rounded-md p-4">
-            <div>
-              <dt className="text-xs text-neutral-500">Loại sự kiện</dt>
-              <dd className="font-medium text-ink mt-0.5">
-                {GATEWAY_EVENT_TYPE_LABELS[event.eventType] || event.eventType || '—'}
-              </dd>
+        <div className="p-5 space-y-4 text-sm">
+          {event.processingError && (
+            <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2 leading-relaxed">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>{event.processingError}</span>
             </div>
-            <div>
-              <dt className="text-xs text-neutral-500">Trạng thái xử lý</dt>
-              <dd className="mt-1">
+          )}
+
+          <dl className="divide-y divide-neutral-100">
+            <div className="py-2.5 first:pt-0 flex items-center justify-between gap-3">
+              <dt className="text-neutral-500">Phân loại & Trạng thái</dt>
+              <dd className="flex items-center gap-2">
+                <span className="text-xs font-medium text-neutral-600">
+                  {eventTypeLabel}
+                </span>
+                <span className="text-neutral-300">·</span>
                 <StatusBadge
                   status={event.processingStatus}
                   configMap={GATEWAY_EVENT_STATUS_CONFIG}
                 />
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-neutral-500">Mã tham chiếu hệ thống</dt>
-              <dd className="font-mono text-xs font-medium text-ink mt-0.5 break-all">
-                {event.merchantReference || '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-neutral-500">Mã giao dịch phía cổng</dt>
-              <dd className="font-mono text-xs font-medium text-ink mt-0.5 break-all">
-                {event.externalReference || '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-neutral-500">Thời điểm nhận</dt>
-              <dd className="font-medium text-ink tabular-nums mt-0.5">
-                {formatDateTimeVi(event.receivedAt)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-neutral-500">Thời điểm xử lý</dt>
-              <dd className="font-medium text-ink tabular-nums mt-0.5">
-                {formatDateTimeVi(event.processedAt)}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-500">Khóa sự kiện</dt>
-              <dd className="font-mono text-xs text-neutral-700 mt-0.5 break-all">
-                {event.eventKey || '—'}
-              </dd>
-            </div>
-            {event.processingError && (
-              <div className="sm:col-span-2 pt-2 border-t border-neutral-200">
-                <dt className="text-xs text-neutral-500">Ghi chú xử lý</dt>
-                <dd className="text-sm text-amber-800 font-medium mt-0.5">
-                  {event.processingError}
+
+            {evidence.gatewayOutcome && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Kết quả cổng báo</dt>
+                <dd className="font-medium text-ink text-right">
+                  {evidence.gatewayOutcome}
                 </dd>
               </div>
             )}
-          </dl>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-neutral-700 uppercase tracking-wider">
-                Nội dung bằng chứng đã lọc
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                leftIcon={
-                  copied ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )
-                }
-                onClick={handleCopy}
-              >
-                {copied ? 'Đã sao chép' : 'Sao chép'}
-              </Button>
+            {evidence.amountVnd != null && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Số tiền ghi nhận</dt>
+                <dd className="font-semibold text-emerald-700 tabular-nums">
+                  {formatVnd(evidence.amountVnd)}
+                </dd>
+              </div>
+            )}
+
+            {evidence.bankInfo && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500">Ngân hàng / Thẻ</dt>
+                <dd className="font-medium text-ink">{evidence.bankInfo}</dd>
+              </div>
+            )}
+
+            {event.merchantReference && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500 shrink-0">Mã tham chiếu</dt>
+                <dd className="font-mono text-xs font-medium text-ink text-right break-all">
+                  {event.merchantReference}
+                </dd>
+              </div>
+            )}
+
+            {externalRef && (
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-neutral-500 shrink-0">Mã giao dịch cổng</dt>
+                <dd className="font-mono text-xs font-medium text-ink text-right break-all">
+                  {externalRef}
+                </dd>
+              </div>
+            )}
+
+            <div className="py-2.5 last:pb-0 flex items-center justify-between gap-3">
+              <dt className="text-neutral-500">Thời gian ghi nhận</dt>
+              <dd className="text-ink tabular-nums">
+                {formatDateTimeVi(event.processedAt || event.receivedAt)}
+              </dd>
             </div>
-
-            <pre className="p-4 rounded-md bg-neutral-50 border border-neutral-200 text-xs font-mono text-ink overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">
-              {formattedPayload || 'Không có dữ liệu.'}
-            </pre>
-          </div>
+          </dl>
         </div>
 
-        <div className="px-6 py-4 border-t border-neutral-200 flex justify-end">
-          <Button type="button" variant="secondary" size="md" onClick={onClose}>
+        <div className="px-5 py-3.5 border-t border-neutral-200 bg-neutral-50 flex justify-end">
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng
           </Button>
         </div>
