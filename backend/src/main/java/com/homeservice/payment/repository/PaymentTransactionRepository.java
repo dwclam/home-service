@@ -16,6 +16,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +37,26 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             PaymentStatus.CREATED,
             PaymentStatus.PENDING,
             PaymentStatus.UNKNOWN
+    );
+
+    /**
+     * Unconfirmed initial statuses eligible for automatic timeout expiration once {@code expiresAt <= now}.
+     * Explicitly excludes {@link PaymentStatus#UNKNOWN}, which must always be reconciled by gateway/admin.
+     */
+    Set<PaymentStatus> EXPIRABLE_STATUSES = Set.of(
+            PaymentStatus.CREATED,
+            PaymentStatus.PENDING
+    );
+
+    @Query("SELECT p.id FROM PaymentTransaction p " +
+           "WHERE p.status IN :statuses " +
+           "AND p.expiresAt IS NOT NULL " +
+           "AND p.expiresAt <= :now " +
+           "ORDER BY p.expiresAt ASC, p.id ASC")
+    List<Long> findOverduePaymentIds(
+            @Param("statuses") Collection<PaymentStatus> statuses,
+            @Param("now") Instant now,
+            Pageable pageable
     );
 
     List<PaymentTransaction> findByBookingId(Long bookingId);

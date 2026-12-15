@@ -35,6 +35,7 @@ import com.homeservice.payment.repository.specification.CustomerPaymentSpecifica
 import com.homeservice.payment.util.BankAccountCryptoService;
 import com.homeservice.payment.util.PaymentTotals;
 import com.homeservice.payment.util.RefundTotals;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -76,6 +77,7 @@ public class CustomerPaymentService {
     private final RefundRepository refundRepository;
     private final CustomerPaymentAccessGuard customerAccessGuard;
     private final BookingExpirationService bookingExpirationService;
+    private final PaymentExpirationService paymentExpirationService;
     private final PaymentGateway paymentGateway;
     private final PaymentProperties paymentProperties;
     private final PaymentMapper paymentMapper;
@@ -96,6 +98,37 @@ public class CustomerPaymentService {
             BankAccountCryptoService crypto,
             Clock clock
     ) {
+        this(
+                bookingRepository,
+                paymentRepository,
+                refundRepository,
+                customerAccessGuard,
+                bookingExpirationService,
+                null,
+                paymentGateway,
+                paymentProperties,
+                paymentMapper,
+                refundAccounts,
+                crypto,
+                clock
+        );
+    }
+
+    @Autowired
+    public CustomerPaymentService(
+            BookingRepository bookingRepository,
+            PaymentTransactionRepository paymentRepository,
+            RefundRepository refundRepository,
+            CustomerPaymentAccessGuard customerAccessGuard,
+            BookingExpirationService bookingExpirationService,
+            PaymentExpirationService paymentExpirationService,
+            PaymentGateway paymentGateway,
+            PaymentProperties paymentProperties,
+            PaymentMapper paymentMapper,
+            CustomerRefundAccountService refundAccounts,
+            BankAccountCryptoService crypto,
+            Clock clock
+    ) {
         this.refundAccounts = refundAccounts;
         this.crypto = crypto;
         this.bookingRepository = bookingRepository;
@@ -103,6 +136,7 @@ public class CustomerPaymentService {
         this.refundRepository = refundRepository;
         this.customerAccessGuard = customerAccessGuard;
         this.bookingExpirationService = bookingExpirationService;
+        this.paymentExpirationService = paymentExpirationService;
         this.paymentGateway = paymentGateway;
         this.paymentProperties = paymentProperties;
         this.paymentMapper = paymentMapper;
@@ -183,6 +217,9 @@ public class CustomerPaymentService {
             if (tx.getStatus() == PaymentStatus.SUCCEEDED
                     && tx.getAllocationStatus() == PaymentAllocationStatus.APPLIED) {
                 throw PaymentException.bookingNotPayable("Đơn đặt lịch đã hoàn tất thanh toán cho khoản này.");
+            }
+            if (expireOverduePendingAttempt(tx, rawNow)) {
+                continue;
             }
             if (PaymentTransactionRepository.OPEN_STATUSES.contains(tx.getStatus())) {
                 throw PaymentException.paymentInProgress(
@@ -519,6 +556,23 @@ public class CustomerPaymentService {
                     "Chỉ có thể thanh toán phần còn lại (70%) khi đơn đặt lịch đã hoàn thành (COMPLETED). Trạng thái hiện tại: " + status
             );
         }
+    }
+
+    private boolean expireOverduePendingAttempt(PaymentTransaction tx, Instant now) {
+        if (paymentExpirationService != null) {
+            return paymentExpirationService.expireIfOverdueInCurrentTransaction(tx, now);
+        }
+        if (!PaymentTransactionRepository.EXPIRABLE_STATUSES.contains(tx.getStatus())) {
+            return false;
+        }
+        if (tx.getExpiresAt() == null || now.isBefore(tx.getExpiresAt())) {
+            return false;
+        }
+        tx.setStatus(PaymentStatus.EXPIRED);
+        tx.setFailureReason(PaymentExpirationService.EXPIRED_TIMEOUT_REASON);
+        tx.setUpdatedAt(now);
+        paymentRepository.saveAndFlush(tx);
+        return true;
     }
 
     private static boolean hasAppliedPayment(List<PaymentTransaction> bookingPayments, PaymentKind kind) {

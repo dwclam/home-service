@@ -48,5 +48,9 @@ app:
       balance-due-hours: 24
   payment:
     enabled: false
+    expiration:
+      enabled: false
+      cron: "0 * * * * *"
+      batch-size: 50
     vnpay:
       frontend-result-url: http://localhost:5173/payments/result

@@ -103,6 +103,10 @@ app:
   payment:
     bank-encryption-key: ${BANK_ACCOUNT_ENCRYPTION_KEY:bmVzdGlmeS1kZXYtdGVzdC1vbmx5LWJhbmstYWVzLWtleS0zMmJ5dGVz}
     enabled: ${PAYMENT_ENABLED:false}
+    expiration:
+      enabled: ${PAYMENT_EXPIRATION_ENABLED:true}
+      cron: ${PAYMENT_EXPIRATION_CRON:0 * * * * *}
+      batch-size: ${PAYMENT_EXPIRATION_BATCH_SIZE:50}
     vnpay:
       environment: ${VNPAY_ENVIRONMENT:sandbox}
       tmn-code: ${VNPAY_TMN_CODE:}
@@ -115,7 +119,7 @@ app:
       version: ${VNPAY_VERSION:2.1.0}
       order-type: ${VNPAY_ORDER_TYPE:other}
       locale: ${VNPAY_LOCALE:vn}
-      payment-timeout: ${VNPAY_PAYMENT_TIMEOUT:15m}
+      payment-timeout: ${VNPAY_PAYMENT_TIMEOUT:10m}
       connect-timeout: ${VNPAY_CONNECT_TIMEOUT:5s}
       read-timeout: ${VNPAY_READ_TIMEOUT:10s}
       sync-min-interval: ${VNPAY_SYNC_MIN_INTERVAL:10s}

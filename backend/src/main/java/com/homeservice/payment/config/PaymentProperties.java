@@ -32,6 +32,7 @@ public class PaymentProperties {
 
     private boolean enabled = false;
     private Vnpay vnpay = new Vnpay();
+    private Expiration expiration = new Expiration();
 
     public boolean isEnabled() {
         return enabled;
@@ -49,6 +50,44 @@ public class PaymentProperties {
         this.vnpay = vnpay != null ? vnpay : new Vnpay();
     }
 
+    public Expiration getExpiration() {
+        return expiration;
+    }
+
+    public void setExpiration(Expiration expiration) {
+        this.expiration = expiration != null ? expiration : new Expiration();
+    }
+
+    public static class Expiration {
+        private boolean enabled = true;
+        private String cron = "0 * * * * *";
+        private int batchSize = 50;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getCron() {
+            return cron;
+        }
+
+        public void setCron(String cron) {
+            this.cron = cron;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
+        }
+    }
+
     public static class Vnpay {
 
         private String environment = ENV_SANDBOX;
@@ -62,7 +101,7 @@ public class PaymentProperties {
         private String version = "2.1.0";
         private String orderType = "other";
         private String locale = "vn";
-        private Duration paymentTimeout = Duration.ofMinutes(15);
+        private Duration paymentTimeout = Duration.ofMinutes(10);
         private Duration connectTimeout = Duration.ofSeconds(5);
         private Duration readTimeout = Duration.ofSeconds(10);
         private Duration syncMinInterval = Duration.ofSeconds(10);
