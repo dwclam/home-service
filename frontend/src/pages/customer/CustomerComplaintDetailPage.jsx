@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  RefreshCw,
   AlertCircle,
   CheckCircle2,
   Lock,
@@ -168,7 +167,7 @@ export const CustomerComplaintDetailPage = () => {
   return (
     <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
           <Link
             to="/customer/complaints"
             className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-primary-600 transition-colors"
@@ -176,16 +175,6 @@ export const CustomerComplaintDetailPage = () => {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Danh sách yêu cầu hỗ trợ</span>
           </Link>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
-            onClick={loadAll}
-          >
-            Làm mới
-          </Button>
         </div>
 
         {/* Chi tiết yêu cầu */}
@@ -217,31 +206,43 @@ export const CustomerComplaintDetailPage = () => {
             </div>
           </div>
 
-          <p className="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
-            {complaint.description}
-          </p>
+          {(() => {
+            const firstMessageBody = chatThread.messages?.[0]?.body?.trim()
+            const descriptionTrimmed = complaint.description?.trim()
+            if (
+              !descriptionTrimmed ||
+              (firstMessageBody && firstMessageBody === descriptionTrimmed)
+            ) {
+              return null
+            }
+            return (
+              <p className="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
+                {complaint.description}
+              </p>
+            )
+          })()}
 
           {complaint.booking && (
-            <div className="p-3.5 rounded-md bg-neutral-50 border border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-ink">
+            <div className="border-t border-neutral-100 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ClipboardList className="w-4 h-4 text-neutral-400 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink tabular-nums">
                     Đơn hàng {complaint.booking.bookingCode}
                   </p>
-                  <p className="text-neutral-600">
+                  <p className="text-neutral-600 truncate">
                     {complaint.booking.serviceTitleSnapshot}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 shrink-0">
                 <StatusBadge
                   status={complaint.booking.status}
                   configMap={BOOKING_STATUS_CONFIG}
                 />
                 <Link
                   to={`/customer/bookings/${complaint.booking.id}`}
-                  className="text-primary-600 font-medium hover:underline"
+                  className="text-primary-600 font-medium hover:underline whitespace-nowrap"
                 >
                   Xem đơn
                 </Link>
@@ -250,16 +251,16 @@ export const CustomerComplaintDetailPage = () => {
           )}
 
           {complaint.resolution && (
-            <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 space-y-1 text-sm">
-              <p className="font-semibold text-emerald-800 flex items-center gap-1.5">
+            <div className="border-t border-neutral-100 pt-4 space-y-1 text-sm">
+              <p className="font-semibold text-ink flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                 <span>Kết quả xử lý</span>
               </p>
-              <p className="text-emerald-700 text-xs leading-relaxed">
+              <p className="text-neutral-700 text-xs leading-relaxed">
                 {complaint.resolution}
               </p>
               {complaint.resolvedAt && (
-                <p className="text-[11px] text-emerald-600 tabular-nums">
+                <p className="text-xs text-neutral-500 tabular-nums">
                   Cập nhật lúc: {formatDateTimeVi(complaint.resolvedAt)}
                 </p>
               )}

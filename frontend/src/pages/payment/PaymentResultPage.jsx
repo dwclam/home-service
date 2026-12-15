@@ -664,84 +664,119 @@ export const PaymentResultPage = () => {
           </div>
 
           {/* Cụm nút hành động */}
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-neutral-100">
-            {canRetryPayment && (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                isLoading={isRetrying}
-                disabled={isSyncing}
-                leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
-                onClick={handleRetryPayment}
+          {(() => {
+            const hasSupportAction = Boolean(
+              (isReturnRequired || isUnresolvedSuccess) && bookingId
+            )
+            const actionCount =
+              2 +
+              (canRetryPayment ? 1 : 0) +
+              (canSync ? 1 : 0) +
+              (hasSupportAction ? 1 : 0) +
+              (isAppliedSuccess ? 1 : 0)
+            const gridColsClass =
+              actionCount === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+            const spanPrimaryTwoCols = actionCount === 5
+
+            return (
+              <div
+                className={`grid grid-cols-1 ${gridColsClass} gap-2.5 pt-3 border-t border-neutral-100`}
               >
-                Thử thanh toán lại
-              </Button>
-            )}
+                {canRetryPayment && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    fullWidth
+                    isLoading={isRetrying}
+                    disabled={isSyncing}
+                    leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
+                    onClick={handleRetryPayment}
+                    className={`whitespace-nowrap ${
+                      spanPrimaryTwoCols ? 'sm:col-span-2' : ''
+                    }`}
+                  >
+                    Thử thanh toán lại
+                  </Button>
+                )}
 
-            {canSync && (
-              <Button
-                type="button"
-                variant={canRetryPayment ? 'secondary' : 'primary'}
-                size="md"
-                isLoading={isSyncing}
-                disabled={syncCooldownSeconds > 0 || isRetrying}
-                leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
-                onClick={handleSyncPayment}
-              >
-                {syncButtonLabel}
-              </Button>
-            )}
+                {canSync && (
+                  <Button
+                    type="button"
+                    variant={canRetryPayment ? 'secondary' : 'primary'}
+                    size="md"
+                    fullWidth
+                    isLoading={isSyncing}
+                    disabled={syncCooldownSeconds > 0 || isRetrying}
+                    leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
+                    onClick={handleSyncPayment}
+                    className={`whitespace-nowrap ${
+                      !canRetryPayment && spanPrimaryTwoCols ? 'sm:col-span-2' : ''
+                    }`}
+                  >
+                    {syncButtonLabel}
+                  </Button>
+                )}
 
-            <Button
-              type="button"
-              variant={canSync || canRetryPayment ? 'secondary' : 'primary'}
-              size="md"
-              onClick={() => navigate(bookingDetailUrl)}
-            >
-              Xem chi tiết đơn hàng
-            </Button>
+                <Button
+                  type="button"
+                  variant={canSync || canRetryPayment ? 'secondary' : 'primary'}
+                  size="md"
+                  fullWidth
+                  onClick={() => navigate(bookingDetailUrl)}
+                  className="whitespace-nowrap"
+                >
+                  Xem chi tiết đơn hàng
+                </Button>
 
-            {(isReturnRequired || isUnresolvedSuccess) && bookingId && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
-                onClick={() =>
-                  navigate(`/customer/complaints?bookingId=${bookingId}`)
-                }
-              >
-                Gửi yêu cầu hỗ trợ
-              </Button>
-            )}
+                {hasSupportAction && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    fullWidth
+                    leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
+                    onClick={() =>
+                      navigate(`/customer/complaints?bookingId=${bookingId}`)
+                    }
+                    className="whitespace-nowrap"
+                  >
+                    Gửi yêu cầu hỗ trợ
+                  </Button>
+                )}
 
-            {isAppliedSuccess && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => navigate('/customer/bookings')}
-              >
-                Danh sách đơn đặt
-              </Button>
-            )}
+                {isAppliedSuccess && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    fullWidth
+                    onClick={() => navigate('/customer/bookings')}
+                    className="whitespace-nowrap"
+                  >
+                    Danh sách đơn đặt
+                  </Button>
+                )}
 
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={() =>
-                navigate(
-                  bookingId
-                    ? `/customer/payments?bookingId=${bookingId}`
-                    : '/customer/payments'
-                )
-              }
-            >
-              Lịch sử thanh toán
-            </Button>
-          </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onClick={() =>
+                    navigate(
+                      bookingId
+                        ? `/customer/payments?bookingId=${bookingId}`
+                        : '/customer/payments'
+                    )
+                  }
+                  className="whitespace-nowrap"
+                >
+                  Lịch sử thanh toán
+                </Button>
+              </div>
+            )
+          })()}
         </div>
       </div>
     </div>

@@ -154,18 +154,18 @@ export function promoteBookingConfirmedWithDepositPayment(bookingId, customerAcc
      WHERE id = ${Number(bookingId)};
 
     INSERT INTO booking_status_history
-      (booking_id, from_status, to_status, actor_type, changed_by_account_id, reason_code, note, created_at)
+      (booking_id, from_status, to_status, actor_type, actor_account_id, reason_code, note, created_at)
     VALUES
       (${Number(bookingId)}, 'PENDING_DEPOSIT', 'CONFIRMED', 'SYSTEM', ${Number(customerAccountId)}, NULL, 'E2E xác nhận cọc VNPay kiểm thử', NOW());
 
     WITH ins AS (
       INSERT INTO payment_transactions
-        (booking_id, kind, gateway, processor, merchant_reference, client_request_key,
-         amount_vnd, expected_amount_vnd, received_amount_vnd, status, allocation_status,
+        (booking_id, kind, processor, merchant_reference, client_request_key,
+         expected_amount_vnd, received_amount_vnd, status, allocation_status,
          refund_due_vnd, gateway_paid_at, succeeded_at, expires_at, created_at, updated_at)
       VALUES
-        (${Number(bookingId)}, 'DEPOSIT', 'VNPAY', 'VNPAY', ${sqlQuote(merchantRef)}, ${sqlQuote(clientKey)},
-         ${Number(depositAmountVnd)}, ${Number(depositAmountVnd)}, ${Number(depositAmountVnd)}, 'SUCCEEDED', 'APPLIED',
+        (${Number(bookingId)}, 'DEPOSIT', 'VNPAY', ${sqlQuote(merchantRef)}, ${sqlQuote(clientKey)},
+         ${Number(depositAmountVnd)}, ${Number(depositAmountVnd)}, 'SUCCEEDED', 'APPLIED',
          0, NOW(), NOW(), NOW() + INTERVAL '15 minutes', NOW(), NOW())
       RETURNING id
     )
@@ -340,8 +340,13 @@ export function cleanupE2eDatabase(runId) {
     CREATE TEMP TABLE tmp_e2e_apps AS
       SELECT id, email FROM provider_applications WHERE email LIKE ${sqlQuote(emailLike)};
 
+    CREATE TEMP TABLE tmp_e2e_categories AS
+      SELECT id FROM categories WHERE slug LIKE ${sqlQuote(catPrefix)};
+
     CREATE TEMP TABLE tmp_e2e_services AS
-      SELECT id FROM services WHERE provider_id IN (SELECT id FROM tmp_e2e_accounts);
+      SELECT id FROM services
+       WHERE provider_id IN (SELECT id FROM tmp_e2e_accounts)
+          OR category_id IN (SELECT id FROM tmp_e2e_categories);
 
     CREATE TEMP TABLE tmp_e2e_bookings AS
       SELECT id FROM bookings
@@ -359,7 +364,6 @@ export function cleanupE2eDatabase(runId) {
       SELECT id FROM conversations
        WHERE customer_id IN (SELECT id FROM tmp_e2e_accounts)
           OR provider_id IN (SELECT id FROM tmp_e2e_accounts)
-          OR booking_id IN (SELECT id FROM tmp_e2e_bookings)
           OR complaint_id IN (SELECT id FROM tmp_e2e_complaints);
 
     CREATE TEMP TABLE tmp_e2e_payments AS
@@ -367,8 +371,7 @@ export function cleanupE2eDatabase(runId) {
 
     CREATE TEMP TABLE tmp_e2e_refunds AS
       SELECT id FROM refunds
-       WHERE booking_id IN (SELECT id FROM tmp_e2e_bookings)
-          OR payment_transaction_id IN (SELECT id FROM tmp_e2e_payments)
+       WHERE payment_transaction_id IN (SELECT id FROM tmp_e2e_payments)
           OR processed_by_admin_id IN (SELECT id FROM tmp_e2e_accounts);
 
     DELETE FROM gateway_events
@@ -383,10 +386,6 @@ export function cleanupE2eDatabase(runId) {
         OR approved_by_admin_id IN (SELECT id FROM tmp_e2e_accounts)
         OR verified_by_admin_id IN (SELECT id FROM tmp_e2e_accounts);
 
-    DELETE FROM booking_terminations
-     WHERE booking_id IN (SELECT id FROM tmp_e2e_bookings)
-        OR deposit_payment_id IN (SELECT id FROM tmp_e2e_payments);
-
     DELETE FROM reviews
      WHERE booking_id IN (SELECT id FROM tmp_e2e_bookings)
         OR hidden_by_admin_id IN (SELECT id FROM tmp_e2e_accounts);
@@ -398,22 +397,27 @@ export function cleanupE2eDatabase(runId) {
 
     DELETE FROM conversations WHERE id IN (SELECT id FROM tmp_e2e_conversations);
 
-    DELETE FROM complaint_updates
-     WHERE complaint_id IN (SELECT id FROM tmp_e2e_complaints)
-        OR author_id IN (SELECT id FROM tmp_e2e_accounts);
-
     DELETE FROM complaints WHERE id IN (SELECT id FROM tmp_e2e_complaints);
-
-    DELETE FROM notifications
-     WHERE recipient_id IN (SELECT id FROM tmp_e2e_accounts)
-        OR booking_id IN (SELECT id FROM tmp_e2e_bookings);
 
     DELETE FROM payment_transactions WHERE id IN (SELECT id FROM tmp_e2e_payments);
 
     DELETE FROM booking_status_history
      WHERE booking_id IN (SELECT id FROM tmp_e2e_bookings)
-        OR changed_by_account_id IN (SELECT id FROM tmp_e2e_accounts)
         OR actor_account_id IN (SELECT id FROM tmp_e2e_accounts);
+
+    DELETE FROM booking_refund_accounts
+     WHERE booking_id IN (SELECT id FROM tmp_e2e_bookings)
+        OR submitted_by_customer_id IN (SELECT id FROM tmp_e2e_accounts);
+
+    UPDATE bookings
+       SET terminated_by_account_id = NULL
+     WHERE terminated_by_account_id IN (SELECT id FROM tmp_e2e_accounts)
+       AND id NOT IN (SELECT id FROM tmp_e2e_bookings);
+
+    UPDATE bookings
+       SET settled_by_admin_id = NULL
+     WHERE settled_by_admin_id IN (SELECT id FROM tmp_e2e_accounts)
+       AND id NOT IN (SELECT id FROM tmp_e2e_bookings);
 
     DELETE FROM bookings WHERE id IN (SELECT id FROM tmp_e2e_bookings);
 
@@ -421,10 +425,15 @@ export function cleanupE2eDatabase(runId) {
     DELETE FROM service_images WHERE service_id IN (SELECT id FROM tmp_e2e_services);
     DELETE FROM services WHERE id IN (SELECT id FROM tmp_e2e_services);
     DELETE FROM provider_availability WHERE provider_id IN (SELECT id FROM tmp_e2e_accounts);
+
+    UPDATE provider_profiles
+       SET bank_verified_by_admin_id = NULL
+     WHERE bank_verified_by_admin_id IN (SELECT id FROM tmp_e2e_accounts)
+       AND account_id NOT IN (SELECT id FROM tmp_e2e_accounts);
+
     DELETE FROM provider_profiles
      WHERE account_id IN (SELECT id FROM tmp_e2e_accounts)
-        OR application_id IN (SELECT id FROM tmp_e2e_apps)
-        OR bank_verified_by_admin_id IN (SELECT id FROM tmp_e2e_accounts);
+        OR application_id IN (SELECT id FROM tmp_e2e_apps);
 
     UPDATE provider_applications
        SET decided_by_admin_id = NULL
@@ -440,7 +449,12 @@ export function cleanupE2eDatabase(runId) {
     DELETE FROM admin_audit_logs WHERE admin_id IN (SELECT id FROM tmp_e2e_accounts);
     DELETE FROM accounts WHERE id IN (SELECT id FROM tmp_e2e_accounts);
     DELETE FROM email_identities WHERE email LIKE ${sqlQuote(emailLike)};
-    DELETE FROM categories WHERE slug LIKE ${sqlQuote(catPrefix)};
+
+    UPDATE categories
+       SET parent_id = NULL
+     WHERE parent_id IN (SELECT id FROM tmp_e2e_categories);
+
+    DELETE FROM categories WHERE id IN (SELECT id FROM tmp_e2e_categories);
 
     COMMIT;
   `)

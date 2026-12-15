@@ -1,6 +1,7 @@
 package com.homeservice.provider.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -25,5 +26,10 @@ public class UpdateProviderProfileRequest {
 
     private String address;
 
+    @Size(max = 2000, message = "Đường dẫn ảnh đại diện tối đa 2000 ký tự")
+    @Pattern(
+            regexp = "^$|^[\\s]*$|^(/api(?:/v1)?/uploads/[a-fA-F0-9-]{36}\\.(jpg|png|webp|gif)|https?://\\S+)$",
+            message = "Đường dẫn ảnh đại diện không hợp lệ"
+    )
     private String logoUrl;
 }

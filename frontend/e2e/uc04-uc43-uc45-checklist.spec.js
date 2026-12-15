@@ -295,8 +295,8 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     // Seed danh mục + dịch vụ PUBLISHED (1.000.000 đ -> cọc 300k, phần còn lại 700k) + lịch rảnh DAY1, DAY2
     categoryId = parseSqlId(
       runSql(`
-        INSERT INTO categories (name, slug, is_active, created_at, updated_at)
-        VALUES (${sqlQuote(`Danh mục E2E ${RUN_ID}`)}, ${sqlQuote(`e2e-cat-${RUN_ID}`)}, TRUE, NOW(), NOW())
+        INSERT INTO categories (name, slug, sort_order, is_active, created_at, updated_at)
+        VALUES (${sqlQuote(`Danh mục E2E ${RUN_ID}`)}, ${sqlQuote(`e2e-cat-${RUN_ID}`)}, 0, TRUE, NOW(), NOW())
         RETURNING id;
       `)
     )
@@ -900,7 +900,10 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
           platform_fee_percent, early_refund_percent,
           late_refund_percent, cancel_cutoff_minutes,
           provider_refund_percent, system_refund_percent,
-          request_expires_at, status, settlement_status, client_request_key, version, created_at, updated_at
+          request_expires_at, status, settlement_status,
+          termination_kind, termination_actor_type, terminated_by_account_id,
+          termination_reason_code, termination_reason, terminated_at, refund_percent,
+          client_request_key, version, created_at, updated_at
         )
         VALUES (
           ${sqlQuote(bookingBCode)}, ${customer1Id}, ${providerId}, ${serviceId},
@@ -910,7 +913,10 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
           '12 Trần Duy Hưng', 'Trung Hòa', 'Hà Nội',
           1000000, 30, 300000, 700000,
           20, 50, 0, 30, 100, 100,
-          NOW() + INTERVAL '30 minutes', 'CANCELLED', 'DRAFT', ${sqlQuote(crypto.randomUUID())}, 0, NOW(), NOW()
+          NOW() + INTERVAL '30 minutes', 'CANCELLED', 'DRAFT',
+          'CANCEL', 'CUSTOMER', ${customer1Id},
+          'CUSTOMER_CANCEL', 'Khách hủy trước giờ hẹn kiểm thử hoàn tiền', NOW() - INTERVAL '20 minutes', 50,
+          ${sqlQuote(crypto.randomUUID())}, 0, NOW(), NOW()
         )
         RETURNING id;
       `)
@@ -925,50 +931,40 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
       BEGIN;
       WITH p1 AS (
         INSERT INTO payment_transactions (
-          booking_id, kind, gateway, processor, merchant_reference, client_request_key,
-          amount_vnd, expected_amount_vnd, received_amount_vnd, status, allocation_status,
+          booking_id, kind, processor, merchant_reference, client_request_key,
+          expected_amount_vnd, received_amount_vnd, status, allocation_status,
           refund_due_vnd, refund_reason, gateway_paid_at, succeeded_at, expires_at, created_at, updated_at
         )
         VALUES (
-          ${bookingBId}, 'DEPOSIT', 'VNPAY', 'VNPAY', ${sqlQuote(bPay1Ref)}, ${sqlQuote(crypto.randomUUID())},
-          300000, 300000, 300000, 'SUCCEEDED', 'APPLIED',
+          ${bookingBId}, 'DEPOSIT', 'VNPAY', ${sqlQuote(bPay1Ref)}, ${sqlQuote(crypto.randomUUID())},
+          300000, 300000, 'SUCCEEDED', 'APPLIED',
           150000, 'CANCEL_POLICY', NOW() - INTERVAL '30 minutes', NOW() - INTERVAL '29 minutes', NOW(), NOW() - INTERVAL '35 minutes', NOW()
         )
         RETURNING id
       ),
       p2 AS (
         INSERT INTO payment_transactions (
-          booking_id, kind, gateway, processor, merchant_reference, client_request_key,
-          amount_vnd, expected_amount_vnd, received_amount_vnd, status, allocation_status,
+          booking_id, kind, processor, merchant_reference, client_request_key,
+          expected_amount_vnd, received_amount_vnd, status, allocation_status,
           refund_due_vnd, refund_reason, gateway_paid_at, succeeded_at, expires_at, created_at, updated_at
         )
         VALUES (
-          ${bookingBId}, 'BALANCE', 'VNPAY', 'VNPAY', ${sqlQuote(bPay2Ref)}, ${sqlQuote(crypto.randomUUID())},
-          700000, 700000, 650000, 'SUCCEEDED', 'RETURN_REQUIRED',
+          ${bookingBId}, 'BALANCE', 'VNPAY', ${sqlQuote(bPay2Ref)}, ${sqlQuote(crypto.randomUUID())},
+          700000, 650000, 'SUCCEEDED', 'RETURN_REQUIRED',
           650000, 'AMOUNT_MISMATCH', NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '9 minutes', NOW(), NOW() - INTERVAL '15 minutes', NOW()
         )
         RETURNING id
-      ),
-      term AS (
-        INSERT INTO booking_terminations (
-          booking_id, action, initiated_by, reason, occurred_at,
-          deposit_payment_id, paid_deposit_vnd, refund_percent, refund_due_vnd
-        )
-        SELECT ${bookingBId}, 'CANCEL', 'CUSTOMER',
-               'Khách hủy trước giờ hẹn kiểm thử hoàn tiền', NOW() - INTERVAL '20 minutes',
-               p1.id, 300000, 50, 150000
-        FROM p1
       )
       INSERT INTO refunds (
-        booking_id, payment_transaction_id, processor, merchant_refund_reference,
-        amount_vnd, settled_amount_vnd, status, attempt_count, requested_at, settled_at, created_at, updated_at
+        payment_transaction_id, processor, merchant_refund_reference,
+        amount_vnd, settled_amount_vnd, status, requested_at, settled_at, created_at, updated_at
       )
-      SELECT ${bookingBId}, p1.id, 'VNPAY', ${sqlQuote(bRef1)},
-             200000, 200000, 'SUCCEEDED', 1, NOW() - INTERVAL '15 minutes', NOW() - INTERVAL '14 minutes', NOW() - INTERVAL '15 minutes', NOW()
+      SELECT p1.id, 'VNPAY', ${sqlQuote(bRef1)},
+             200000, 200000, 'SUCCEEDED', NOW() - INTERVAL '15 minutes', NOW() - INTERVAL '14 minutes', NOW() - INTERVAL '15 minutes', NOW()
       FROM p1
       UNION ALL
-      SELECT ${bookingBId}, p2.id, 'VNPAY', ${sqlQuote(bRef2)},
-             650000, NULL, 'PENDING', 1, NOW() - INTERVAL '5 minutes', NULL, NOW() - INTERVAL '5 minutes', NOW()
+      SELECT p2.id, 'VNPAY', ${sqlQuote(bRef2)},
+             650000, NULL, 'PENDING', NOW() - INTERVAL '5 minutes', NULL, NOW() - INTERVAL '5 minutes', NOW()
       FROM p2;
       COMMIT;
     `)
@@ -1004,13 +1000,13 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     )
     runSql(`
       INSERT INTO payment_transactions (
-        booking_id, kind, gateway, processor, merchant_reference, client_request_key,
-        amount_vnd, expected_amount_vnd, received_amount_vnd, status, allocation_status,
+        booking_id, kind, processor, merchant_reference, client_request_key,
+        expected_amount_vnd, received_amount_vnd, status, allocation_status,
         refund_due_vnd, failure_reason, expires_at, created_at, updated_at
       )
       VALUES (
-        ${bookingCId}, 'DEPOSIT', 'VNPAY', 'VNPAY', ${sqlQuote(cPayRef)}, ${sqlQuote(crypto.randomUUID())},
-        300000, 300000, NULL, 'UNKNOWN', NULL,
+        ${bookingCId}, 'DEPOSIT', 'VNPAY', ${sqlQuote(cPayRef)}, ${sqlQuote(crypto.randomUUID())},
+        300000, NULL, 'UNKNOWN', NULL,
         NULL, 'Ghi nhận nội bộ không được lộ', NOW() + INTERVAL '10 minutes', NOW(), NOW()
       );
     `)

@@ -24,6 +24,37 @@ const formatVnd = (amount) => {
   return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
 }
 
+function ProviderServiceCardMedia({ service, serviceId }) {
+  const imageSrc =
+    service.thumbnailUrl ||
+    service.image ||
+    service.images?.[0]?.imageUrl ||
+    ''
+  const [failedSrc, setFailedSrc] = useState('')
+  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc
+
+  if (!showImage) {
+    return null
+  }
+
+  return (
+    <Link
+      to={`/services/${serviceId}`}
+      tabIndex={-1}
+      aria-hidden="true"
+      className="block aspect-[16/10] w-full overflow-hidden border-b border-neutral-100 bg-neutral-50"
+    >
+      <img
+        src={imageSrc}
+        alt=""
+        loading="lazy"
+        onError={() => setFailedSrc(imageSrc)}
+        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      />
+    </Link>
+  )
+}
+
 export const ProviderPublicProfilePage = () => {
   const { providerId } = useParams()
   const navigate = useNavigate()
@@ -32,6 +63,7 @@ export const ProviderPublicProfilePage = () => {
 
   const [provider, setProvider] = useState(null)
   const [services, setServices] = useState([])
+  const [failedLogoUrl, setFailedLogoUrl] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [authRequired, setAuthRequired] = useState(false)
   const [isOpeningChat, setIsOpeningChat] = useState(false)
@@ -69,7 +101,13 @@ export const ProviderPublicProfilePage = () => {
         if (!isMounted) return
         setAuthRequired(false)
         setProvider(prov)
-        setServices(svcRes?.items || [])
+        const rawItems = Array.isArray(svcRes?.items) ? svcRes.items : []
+        const filteredItems = rawItems.filter(
+          (item) =>
+            item?.providerId == null ||
+            Number(item.providerId) === Number(providerId)
+        )
+        setServices(filteredItems)
       })
       .catch((err) => {
         if (!isMounted) return
@@ -204,9 +242,24 @@ export const ProviderPublicProfilePage = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0 flex-1">
               {/* Avatar / Logo */}
-              <div className="w-20 h-20 rounded-full bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0">
-                {initialLetter}
-              </div>
+              {(() => {
+                const logoSrc = provider.logoUrl || ''
+                const showLogo = Boolean(logoSrc) && failedLogoUrl !== logoSrc
+                return (
+                  <div className="w-20 h-20 rounded-full overflow-hidden bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0 border border-neutral-200">
+                    {showLogo ? (
+                      <img
+                        src={logoSrc}
+                        alt={provider.businessName || 'Logo nhà cung cấp'}
+                        onError={() => setFailedLogoUrl(logoSrc)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      initialLetter
+                    )}
+                  </div>
+                )
+              })()}
 
               {/* Provider Basic Info */}
               <div className="space-y-1.5 flex-1 min-w-0">
@@ -258,7 +311,7 @@ export const ProviderPublicProfilePage = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
             <div>
-              <h2 className="text-xl font-display font-bold text-ink">
+              <h2 className="text-xl font-display font-bold text-ink tabular-nums">
                 Các gói dịch vụ đang cung cấp ({services.length})
               </h2>
             </div>
@@ -269,61 +322,54 @@ export const ProviderPublicProfilePage = () => {
               Nhà cung cấp hiện chưa có gói dịch vụ nào đang mở bán.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {services.map((service) => {
                 const sId = service.id || service.serviceId
                 return (
                   <article
                     key={sId}
-                    className="bg-white rounded-md border border-neutral-200 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden"
+                    className="group bg-white rounded-lg border border-neutral-200 hover:border-neutral-300 transition-colors flex flex-col overflow-hidden"
                   >
-                    <div className="relative h-44 overflow-hidden bg-neutral-100">
-                      <img
-                        src={service.image || service.images?.[0]?.imageUrl || 'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=600&q=80'}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                      <span className="absolute top-3 left-3 px-2 py-0.5 rounded-full bg-white/95 text-[11px] font-semibold text-primary-700 shadow-xs">
-                        {service.categoryName}
-                      </span>
-                    </div>
+                    <ProviderServiceCardMedia service={service} serviceId={sId} />
 
-                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                      <div className="space-y-1">
-                        <Link
-                          to={`/services/${sId}`}
-                          className="font-semibold text-ink text-sm hover:text-primary-600 transition-colors line-clamp-2"
-                        >
-                          {service.title}
-                        </Link>
-                        <p className="text-xs text-neutral-400 flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>~{service.durationMinutes} phút</span>
-                        </p>
-                      </div>
-
-                      <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-[11px] text-neutral-400 font-medium">Đơn giá</p>
-                          <p className="text-base font-bold text-primary-600 font-display tabular-nums">
-                            {formatVnd(service.basePriceVnd)}
-                          </p>
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                          <span className="truncate font-medium">
+                            {service.categoryName || 'Dịch vụ'}
+                          </span>
+                          {service.durationMinutes != null && (
+                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+                              <Clock
+                                className="h-3.5 w-3.5 text-neutral-400"
+                                aria-hidden="true"
+                              />
+                              ~{service.durationMinutes} phút
+                            </span>
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <h3 className="line-clamp-2 min-h-[2.75rem] text-[15px] font-semibold leading-snug text-ink">
                           <Link
                             to={`/services/${sId}`}
-                            className="inline-flex h-9 items-center justify-center rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-ink shadow-xs hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+                            className="hover:text-primary-600 transition-colors"
                           >
-                            Chi tiết
+                            {service.title}
                           </Link>
-                          <Link
-                            to={`/booking/new?serviceId=${sId}`}
-                            className="inline-flex h-9 items-center justify-center rounded-md bg-primary-500 px-3 text-xs font-medium text-white shadow-sm hover:bg-primary-600 active:bg-primary-700 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
-                          >
-                            Đặt lịch
-                          </Link>
-                        </div>
+                        </h3>
+                      </div>
+
+                      <div className="pt-3.5 border-t border-neutral-100 flex items-center justify-between gap-3">
+                        <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
+                          {formatVnd(service.basePriceVnd)}
+                        </p>
+
+                        <Link
+                          to={`/booking/new?serviceId=${sId}`}
+                          className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-primary-500 px-3.5 text-xs font-medium text-white hover:bg-primary-600 active:bg-primary-700 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                        >
+                          Đặt lịch
+                        </Link>
                       </div>
                     </div>
                   </article>

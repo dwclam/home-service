@@ -24,9 +24,7 @@ function App() {
         http.post('/auth/refresh', null, {
           _skipRefresh: true, // Tránh retry loop nếu cookie không hợp lệ
         })
-      ).finally(() => {
-        bootstrapAuthPromise = null
-      })
+      )
     }
 
     const bootstrapAuth = async () => {

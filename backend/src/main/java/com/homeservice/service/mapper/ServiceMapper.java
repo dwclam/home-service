@@ -56,6 +56,15 @@ public class ServiceMapper {
         return r;
     }
 
+    // Entity + danh sách ảnh -> response trả về cho NCC
+    public ServiceResponse toResponse(ServiceOffering s, List<ServiceImage> images) {
+        ServiceResponse r = toResponse(s);
+        List<ServiceImage> safeImages = (images == null) ? List.of() : images;
+        r.setImages(safeImages.stream().map(this::toImageResponse).toList());
+        r.setThumbnailUrl(safeImages.isEmpty() ? null : safeImages.get(0).getImageUrl());
+        return r;
+    }
+
     // Entity -> dữ liệu tóm tắt trong danh sách tìm kiếm của khách
     public ServiceSummaryResponse toSummary(ServiceOffering s) {
         ServiceSummaryResponse r = new ServiceSummaryResponse();
@@ -70,6 +79,12 @@ public class ServiceMapper {
         r.setProviderName(s.getProvider().getBusinessName());
         r.setProviderCity(s.getProvider().getCity());
         r.setCreatedAt(s.getCreatedAt());
+        return r;
+    }
+
+    public ServiceSummaryResponse toSummary(ServiceOffering s, String thumbnailUrl) {
+        ServiceSummaryResponse r = toSummary(s);
+        r.setThumbnailUrl(thumbnailUrl);
         return r;
     }
 

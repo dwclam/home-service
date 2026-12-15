@@ -25,7 +25,6 @@ import {
   Compass,
   Briefcase,
   Truck,
-  RotateCw,
   X,
 } from 'lucide-react'
 
@@ -318,30 +317,18 @@ export const AdminCategoriesPage = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h1 className="text-2xl font-display font-bold text-ink">
-            Quản Lý Danh Mục Dịch Vụ
+            Quản lý danh mục dịch vụ
           </h1>
 
-          <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={loadCategories}
-              isLoading={isLoading}
-              leftIcon={<RotateCw className="w-4 h-4" />}
-            >
-              Làm mới
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={handleOpenCreateModal}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Thêm danh mục
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={handleOpenCreateModal}
+            leftIcon={<Plus className="w-4 h-4" />}
+          >
+            Thêm danh mục
+          </Button>
         </div>
 
         {/* Filter & Search Bar */}
@@ -374,24 +361,28 @@ export const AdminCategoriesPage = () => {
           </div>
         </div>
 
-        {/* Categories Table */}
-        <div className="bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
+        {/* Categories Table (Desktop) */}
+        <div className="hidden md:block bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50/70 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4 w-20 text-center">Thứ tự</th>
                   <th className="py-3 px-4">Tên danh mục</th>
-                  <th className="py-3 px-4">Slug</th>
-                  <th className="py-3 px-4">Danh mục cha</th>
-                  <th className="py-3 px-4">Trạng thái</th>
-                  <th className="py-3 px-4 text-right">Thao tác</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Danh mục cha</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100 text-sm">
-                {orderedCategories.length === 0 ? (
+                {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-neutral-400">
+                    <td colSpan={4} className="py-10 text-center text-neutral-400">
+                      Đang tải danh sách danh mục...
+                    </td>
+                  </tr>
+                ) : orderedCategories.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-10 text-center text-neutral-400">
                       Không tìm thấy danh mục phù hợp.
                     </td>
                   </tr>
@@ -403,21 +394,17 @@ export const AdminCategoriesPage = () => {
                         key={cat.id}
                         className="hover:bg-neutral-50/60 transition-colors"
                       >
-                        <td className="py-3 px-4 text-center text-xs text-neutral-500 tabular-nums">
-                          {cat.sortOrder ?? 0}
-                        </td>
-
                         <td className="py-3 px-4">
                           <div
-                            className={`flex items-center gap-2.5 ${depth > 0 ? 'pl-6' : ''}`}
+                            className={`flex items-start gap-2.5 ${depth > 0 ? 'pl-6' : ''}`}
                           >
                             {depth > 0 && (
                               <span
                                 aria-hidden="true"
-                                className="w-2.5 h-2.5 border-l border-b border-neutral-300 rounded-bl-[2px] -mt-1.5 shrink-0"
+                                className="w-2.5 h-2.5 border-l border-b border-neutral-300 rounded-bl-[2px] mt-1 shrink-0"
                               />
                             )}
-                            {renderIcon(cat.iconName, 'w-4 h-4 text-neutral-400 shrink-0')}
+                            {renderIcon(cat.iconName, 'w-4 h-4 text-neutral-400 mt-0.5 shrink-0')}
                             <div className="min-w-0">
                               <p
                                 className={
@@ -428,8 +415,11 @@ export const AdminCategoriesPage = () => {
                               >
                                 {cat.name}
                               </p>
+                              <p className="font-mono text-xs text-neutral-400 mt-0.5 truncate">
+                                {cat.slug}
+                              </p>
                               {cat.description && (
-                                <p className="text-xs text-neutral-500 line-clamp-1 max-w-xs">
+                                <p className="text-xs text-neutral-500 line-clamp-1 max-w-xs mt-0.5">
                                   {cat.description}
                                 </p>
                               )}
@@ -437,13 +427,7 @@ export const AdminCategoriesPage = () => {
                           </div>
                         </td>
 
-                        <td className="py-3 px-4">
-                          <span className="text-xs text-neutral-500">
-                            {cat.slug}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4 text-xs">
+                        <td className="py-3 px-4 text-xs whitespace-nowrap">
                           {parent ? (
                             <span className="text-neutral-700 font-medium">
                               {parent.name}
@@ -453,7 +437,7 @@ export const AdminCategoriesPage = () => {
                           )}
                         </td>
 
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           {cat.active ? (
                             <StatusText
                               icon={CheckCircle2}
@@ -469,7 +453,7 @@ export const AdminCategoriesPage = () => {
                           )}
                         </td>
 
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             {/* Toggle Active Button */}
                             <button
@@ -513,6 +497,107 @@ export const AdminCategoriesPage = () => {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Categories Card List (Mobile) */}
+        <div className="md:hidden space-y-3">
+          {isLoading ? (
+            <div className="bg-white border border-neutral-200 rounded-md py-10 text-center text-neutral-400 text-sm">
+              Đang tải danh sách danh mục...
+            </div>
+          ) : orderedCategories.length === 0 ? (
+            <div className="bg-white border border-neutral-200 rounded-md py-10 text-center text-neutral-400 text-sm">
+              Không tìm thấy danh mục phù hợp.
+            </div>
+          ) : (
+            orderedCategories.map(({ category: cat, depth }) => {
+              const parent = cat.parentId ? categoryById.get(cat.parentId) : null
+              return (
+                <article
+                  key={cat.id}
+                  className="bg-white border border-neutral-200 rounded-md p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div
+                      className={`flex items-start gap-2 min-w-0 ${depth > 0 ? 'pl-4' : ''}`}
+                    >
+                      {renderIcon(cat.iconName, 'w-4 h-4 text-neutral-400 mt-0.5 shrink-0')}
+                      <div className="min-w-0">
+                        <p
+                          className={
+                            depth > 0
+                              ? 'font-medium text-neutral-700 text-sm'
+                              : 'font-semibold text-ink text-sm'
+                          }
+                        >
+                          {cat.name}
+                        </p>
+                        <p className="font-mono text-xs text-neutral-400 truncate mt-0.5">
+                          {cat.slug}
+                        </p>
+                      </div>
+                    </div>
+
+                    {cat.active ? (
+                      <StatusText
+                        icon={CheckCircle2}
+                        label="Hoạt động"
+                        tone="success"
+                        className="shrink-0"
+                      />
+                    ) : (
+                      <StatusText
+                        icon={MinusCircle}
+                        label="Tạm ẩn"
+                        tone="neutral"
+                        className="shrink-0"
+                      />
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-100 text-xs">
+                    <span className="text-neutral-500 truncate">
+                      {parent ? `Cha: ${parent.name}` : 'Danh mục gốc'}
+                    </span>
+
+                    <div className="inline-flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(cat)}
+                        title={cat.active ? 'Tạm ẩn danh mục' : 'Kích hoạt danh mục'}
+                        aria-label={
+                          cat.active
+                            ? `Tạm ẩn danh mục ${cat.name}`
+                            : `Kích hoạt danh mục ${cat.name}`
+                        }
+                        className={`p-1.5 rounded-md border text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                          cat.active
+                            ? 'border-neutral-200 text-neutral-500 hover:bg-neutral-100'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {cat.active ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(cat)}
+                        title="Chỉnh sửa danh mục"
+                        aria-label={`Chỉnh sửa danh mục ${cat.name}`}
+                        className="p-1.5 rounded-md border border-neutral-200 text-neutral-700 hover:bg-neutral-100 hover:text-primary-600 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              )
+            })
+          )}
         </div>
       </div>
 
@@ -579,39 +664,43 @@ export const AdminCategoriesPage = () => {
 
               {/* Hàng 2 cột: Thứ tự sắp xếp & Danh mục cha */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  label="Thứ tự sắp xếp"
-                  htmlFor="sortOrder"
-                  error={errors.sortOrder?.message}
-                >
-                  <Input
-                    {...register('sortOrder')}
-                    type="number"
-                    min={0}
-                    placeholder="0"
-                  />
-                </FormField>
-
-                <FormField
-                  label="Danh mục cha (nếu có)"
-                  htmlFor="parentId"
-                  error={errors.parentId?.message}
-                >
-                  <select
-                    {...register('parentId')}
-                    id="parentId"
-                    className="w-full h-10 px-3 text-[14px] font-sans text-ink bg-white rounded-md border border-neutral-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                <div className="min-w-0">
+                  <FormField
+                    label="Thứ tự sắp xếp"
+                    htmlFor="sortOrder"
+                    error={errors.sortOrder?.message}
                   >
-                    <option value="">Không có (Danh mục gốc cấp 1)</option>
-                    {categories
-                      .filter((c) => !editingCategory || c.id !== editingCategory.id)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </select>
-                </FormField>
+                    <Input
+                      {...register('sortOrder')}
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                    />
+                  </FormField>
+                </div>
+
+                <div className="min-w-0">
+                  <FormField
+                    label="Danh mục cha (nếu có)"
+                    htmlFor="parentId"
+                    error={errors.parentId?.message}
+                  >
+                    <select
+                      {...register('parentId')}
+                      id="parentId"
+                      className="w-full min-w-0 truncate h-10 px-3 text-[14px] font-sans text-ink bg-white rounded-md border border-neutral-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    >
+                      <option value="">Không có (Danh mục gốc cấp 1)</option>
+                      {categories
+                        .filter((c) => !editingCategory || c.id !== editingCategory.id)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                  </FormField>
+                </div>
               </div>
 
               {/* Bộ chọn Icon trực quan */}

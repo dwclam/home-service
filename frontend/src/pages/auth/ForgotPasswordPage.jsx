@@ -511,7 +511,7 @@ const ResetPasswordStep = ({
             <button
               type="button"
               onClick={() => setShowNewPassword((prev) => !prev)}
-              className="text-neutral-400 hover:text-ink focus:outline-none cursor-pointer"
+              className="text-neutral-400 hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded cursor-pointer"
               aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showNewPassword ? (
@@ -543,7 +543,7 @@ const ResetPasswordStep = ({
             <button
               type="button"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="text-neutral-400 hover:text-ink focus:outline-none cursor-pointer"
+              className="text-neutral-400 hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded cursor-pointer"
               aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showConfirmPassword ? (

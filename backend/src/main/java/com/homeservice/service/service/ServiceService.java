@@ -1,6 +1,7 @@
 package com.homeservice.service.service;
 
 import com.homeservice.catalog.entity.Category;
+import com.homeservice.catalog.entity.ServiceImage;
 import com.homeservice.catalog.repository.CategoryRepository;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
@@ -12,6 +13,7 @@ import com.homeservice.service.dto.UpdateServiceRequest;
 import com.homeservice.catalog.entity.ServiceOffering;
 import com.homeservice.catalog.enums.ServiceStatus;
 import com.homeservice.service.mapper.ServiceMapper;
+import com.homeservice.service.repository.ServiceImageRepository;
 import com.homeservice.service.repository.ServiceRepository;
 import com.homeservice.provider.service.ProviderAccountGuard;
 import com.homeservice.common.dto.PageResponse;
@@ -20,12 +22,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 // Dùng tên đầy đủ vì entity của ta cũng tên là Service
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
 public class ServiceService {
 
     private final ServiceRepository serviceRepository;
+    private final ServiceImageRepository serviceImageRepository;
     private final CategoryRepository categoryRepository;
     private final ProviderProfileRepository providerProfileRepository;
     private final ServiceMapper serviceMapper;
@@ -55,14 +63,18 @@ public class ServiceService {
             category = getActiveCategory(req.getCategoryId());
         }
         serviceMapper.applyUpdate(s, req, category);
-        return serviceMapper.toResponse(serviceRepository.save(s));
+        ServiceOffering saved = serviceRepository.save(s);
+        List<ServiceImage> images = serviceImageRepository.findByServiceIdOrderBySortOrderAsc(saved.getId());
+        return serviceMapper.toResponse(saved, images);
     }
 
     // Xem chi tiết 1 dịch vụ của mình
     @Transactional(readOnly = true)
     public ServiceResponse getMine(Long providerId, Long id) {
         providerAccountGuard.requireActive(providerId);
-        return serviceMapper.toResponse(getOwned(providerId, id));
+        ServiceOffering owned = getOwned(providerId, id);
+        List<ServiceImage> images = serviceImageRepository.findByServiceIdOrderBySortOrderAsc(owned.getId());
+        return serviceMapper.toResponse(owned, images);
     }
 
     // Danh sách dịch vụ của mình, lọc theo trạng thái nếu có
@@ -72,9 +84,26 @@ public class ServiceService {
         Page<ServiceOffering> page = (status == null)
                 ? serviceRepository.findByProviderAccountId(providerId, pageable)
                 : serviceRepository.findByProviderAccountIdAndStatus(providerId, status, pageable);
-        Page<ServiceResponse> mapped = page.map(serviceMapper::toResponse);
-        return new PageResponse<>(mapped.getContent(), mapped.getNumber(), mapped.getSize(),
-                mapped.getTotalElements(), mapped.getTotalPages());
+
+        if (page.isEmpty()) {
+            return new PageResponse<>(List.of(), page.getNumber(), page.getSize(),
+                    page.getTotalElements(), page.getTotalPages());
+        }
+
+        List<Long> serviceIds = page.getContent().stream().map(ServiceOffering::getId).toList();
+        Map<Long, List<ServiceImage>> imagesByServiceId = new HashMap<>();
+        for (ServiceImage img : serviceImageRepository
+                .findByServiceIdInOrderByServiceIdAscSortOrderAscIdAsc(serviceIds)) {
+            imagesByServiceId
+                    .computeIfAbsent(img.getService().getId(), k -> new ArrayList<>())
+                    .add(img);
+        }
+
+        List<ServiceResponse> items = page.getContent().stream()
+                .map(s -> serviceMapper.toResponse(s, imagesByServiceId.getOrDefault(s.getId(), List.of())))
+                .toList();
+        return new PageResponse<>(items, page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages());
     }
 
     // Đổi trạng thái: công khai hoặc lưu trữ (không cho quay về DRAFT)
@@ -94,7 +123,9 @@ public class ServiceService {
             throw new BusinessException("Danh mục (hoặc danh mục cha) đang bị tắt, không thể công khai dịch vụ");
         }
         s.setStatus(target);
-        return serviceMapper.toResponse(serviceRepository.save(s));
+        ServiceOffering saved = serviceRepository.save(s);
+        List<ServiceImage> images = serviceImageRepository.findByServiceIdOrderBySortOrderAsc(saved.getId());
+        return serviceMapper.toResponse(saved, images);
     }
 
     // Lấy dịch vụ chỉ khi đúng là của NCC này, không thì coi như không tồn tại

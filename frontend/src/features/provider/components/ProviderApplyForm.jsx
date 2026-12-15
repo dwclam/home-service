@@ -140,7 +140,6 @@ export const ProviderApplyForm = () => {
           />
         </FormField>
 
-        {/* Số điện thoại (Tuân thủ Law 4: Không placeholder, Không hint) */}
         <FormField
           label="Số điện thoại"
           htmlFor="phone"
@@ -151,6 +150,7 @@ export const ProviderApplyForm = () => {
             {...register('phone')}
             type="tel"
             autoComplete="tel"
+            placeholder="09xx xxx xxx"
             leftIcon={<Phone className="w-4 h-4" />}
           />
         </FormField>

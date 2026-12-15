@@ -18,6 +18,7 @@ RUN java -Djarmode=tools -jar /tmp/app.jar extract --layers --launcher --destina
     rm -rf /tmp/extracted /tmp/app.jar && \
     printf '#!/bin/sh\nset -eu\nexec java -cp "/app/BOOT-INF/classes:/app/BOOT-INF/lib/*" com.homeservice.admin.tool.CreateAdmin\n' > /app/create-admin.sh && \
     chmod +x /app/create-admin.sh && \
+    mkdir -p /app/uploads && \
     chown -R nestify:nestify /app
 
 USER nestify

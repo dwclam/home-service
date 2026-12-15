@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
@@ -9,6 +9,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react'
 
@@ -101,15 +102,15 @@ const parsePageParam = (rawPage) => {
 
 const renderRemainingRefund = (amount) => {
   if (amount === null || amount === undefined) {
-    return <span className="text-amber-700 font-medium">Chưa xác định</span>
+    return <span className="text-neutral-600 font-medium">Chưa xác định</span>
   }
   const num = Number(amount)
   if (Number.isNaN(num)) {
-    return <span className="text-amber-700 font-medium">Chưa xác định</span>
+    return <span className="text-neutral-600 font-medium">Chưa xác định</span>
   }
   if (num < 0) {
     return (
-      <span className="text-amber-700 font-semibold tabular-nums">
+      <span className="text-red-600 font-semibold tabular-nums">
         {formatVndExact(num)} · Hoàn vượt nghĩa vụ
       </span>
     )
@@ -122,6 +123,7 @@ const renderRemainingRefund = (amount) => {
 }
 
 export const CustomerPaymentHistoryPage = () => {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const bookingIdParam = searchParams.get('bookingId') || ''
@@ -156,6 +158,12 @@ export const CustomerPaymentHistoryPage = () => {
 
   const [listReloadTick, setListReloadTick] = useState(0)
   const [bookingReloadTick, setBookingReloadTick] = useState(0)
+  const hasSecondaryFilterParams = Boolean(
+    kindParam || statusParam || fromDateParam || toDateParam
+  )
+  const [showSecondaryFilters, setShowSecondaryFilters] = useState(
+    () => hasSecondaryFilterParams
+  )
 
   const [pageData, setPageData] = useState({
     items: [],
@@ -313,6 +321,7 @@ export const CustomerPaymentHistoryPage = () => {
   const handleResetFilters = () => {
     setBookingIdInput('')
     setBookingIdInputError('')
+    setShowSecondaryFilters(false)
     setSearchParams({})
   }
 
@@ -337,6 +346,13 @@ export const CustomerPaymentHistoryPage = () => {
   const hasActiveFilters = Boolean(
     bookingIdParam || kindParam || statusParam || fromDateParam || toDateParam
   )
+  const activeSecondaryCount = [
+    kindParam,
+    statusParam,
+    fromDateParam,
+    toDateParam,
+  ].filter(Boolean).length
+  const isFiltersPanelOpen = showSecondaryFilters || hasSecondaryFilterParams
   const displayedBookingIdError =
     bookingIdInputError ||
     (isUrlBookingIdInvalid ? 'Mã số đơn phải là số nguyên dương.' : '')
@@ -352,190 +368,220 @@ export const CustomerPaymentHistoryPage = () => {
             Lịch sử thanh toán
           </h1>
 
-          <div className="flex items-center gap-2.5">
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                leftIcon={<RotateCcw className="w-4 h-4" aria-hidden="true" />}
-                onClick={handleResetFilters}
-              >
-                Đặt lại bộ lọc
-              </Button>
-            )}
+          {hasActiveFilters && (
             <Button
               type="button"
-              variant="secondary"
-              size="md"
-              disabled={isListLoading || isBookingLoading}
-              leftIcon={
-                <RefreshCw
-                  className={`w-4 h-4 ${
-                    isListLoading || isBookingLoading ? 'animate-spin' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              }
-              onClick={handleRefreshAll}
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw className="w-4 h-4" aria-hidden="true" />}
+              onClick={handleResetFilters}
             >
-              Làm mới
+              Đặt lại bộ lọc
             </Button>
-          </div>
+          )}
         </div>
 
         {/* Bộ lọc đồng bộ URL */}
         <div className="bg-white border border-neutral-200 rounded-md p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start">
+          <div className="flex flex-col md:flex-row md:items-end gap-3">
             {/* Lọc theo ID đơn */}
-            <form onSubmit={handleBookingIdSubmit} className="space-y-1">
+            <form
+              onSubmit={handleBookingIdSubmit}
+              className="flex-1 min-w-0 space-y-1"
+            >
               <label
                 htmlFor="filter-booking-id"
                 className="block text-xs font-medium text-neutral-600"
               >
                 Lọc theo đơn
               </label>
-              <div className="flex gap-1.5">
-                <Input
-                  id="filter-booking-id"
-                  type="text"
-                  inputMode="numeric"
-                  value={bookingIdInput}
-                  error={Boolean(displayedBookingIdError)}
-                  onChange={(e) => {
-                    setBookingIdInput(e.target.value)
-                    if (bookingIdInputError) setBookingIdInputError('')
-                  }}
-                  placeholder="Nhập mã số đơn"
-                  leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
-                  rightIcon={
-                    bookingIdInput ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBookingIdInput('')
-                          setBookingIdInputError('')
-                          if (bookingIdParam) {
-                            updateFilters({ bookingId: '', page: 0 })
-                          }
-                        }}
-                        aria-label="Xóa lọc theo đơn"
-                        className="text-neutral-400 hover:text-ink cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    ) : null
-                  }
-                />
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <Input
+                    id="filter-booking-id"
+                    type="text"
+                    inputMode="numeric"
+                    value={bookingIdInput}
+                    error={Boolean(displayedBookingIdError)}
+                    onChange={(e) => {
+                      setBookingIdInput(e.target.value)
+                      if (bookingIdInputError) setBookingIdInputError('')
+                    }}
+                    placeholder="Nhập ID đơn hàng (VD: 12)"
+                    leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
+                    rightIcon={
+                      bookingIdInput ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBookingIdInput('')
+                            setBookingIdInputError('')
+                            if (bookingIdParam) {
+                              updateFilters({ bookingId: '', page: 0 })
+                            }
+                          }}
+                          aria-label="Xóa lọc theo đơn"
+                          className="text-neutral-400 hover:text-ink cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null
+                    }
+                  />
+                </div>
                 <Button type="submit" variant="secondary" size="md">
                   Lọc
                 </Button>
               </div>
-              {displayedBookingIdError && (
-                <p className="text-xs text-red-600">{displayedBookingIdError}</p>
-              )}
             </form>
 
-            {/* Loại thanh toán */}
-            <div className="space-y-1">
-              <label
-                htmlFor="filter-payment-kind"
-                className="block text-xs font-medium text-neutral-600"
-              >
-                Loại thanh toán
-              </label>
-              <Select
-                id="filter-payment-kind"
-                value={kindParam}
-                onChange={(e) =>
-                  updateFilters({ kind: e.target.value, page: 0 })
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant={isFiltersPanelOpen ? 'primary' : 'secondary'}
+                size="md"
+                aria-expanded={isFiltersPanelOpen}
+                aria-controls="payment-secondary-filters"
+                leftIcon={
+                  <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
                 }
+                onClick={() => setShowSecondaryFilters((prev) => !prev)}
               >
-                {KIND_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
+                {activeSecondaryCount > 0
+                  ? `Bộ lọc (${activeSecondaryCount})`
+                  : 'Bộ lọc'}
+              </Button>
 
-            {/* Trạng thái giao dịch */}
-            <div className="space-y-1">
-              <label
-                htmlFor="filter-payment-status"
-                className="block text-xs font-medium text-neutral-600"
-              >
-                Trạng thái giao dịch
-              </label>
-              <Select
-                id="filter-payment-status"
-                value={statusParam}
-                onChange={(e) =>
-                  updateFilters({ status: e.target.value, page: 0 })
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={isListLoading || isBookingLoading}
+                leftIcon={
+                  <RefreshCw
+                    className={`w-4 h-4 ${
+                      isListLoading || isBookingLoading ? 'animate-spin' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 }
+                onClick={handleRefreshAll}
               >
-                {STATUS_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            {/* Từ ngày */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="filter-from-date"
-                  className="block text-xs font-medium text-neutral-600"
-                >
-                  Từ ngày
-                </label>
-                {fromDateParam && (
-                  <button
-                    type="button"
-                    onClick={() => updateFilters({ fromDate: '', page: 0 })}
-                    className="text-xs text-neutral-500 hover:text-ink cursor-pointer"
-                  >
-                    Xóa
-                  </button>
-                )}
-              </div>
-              <DateInputVi
-                id="filter-from-date"
-                value={fromDateParam}
-                hasError={isDateRangeInvalid}
-                onChange={handleFromDateChange}
-              />
-            </div>
-
-            {/* Đến ngày */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="filter-to-date"
-                  className="block text-xs font-medium text-neutral-600"
-                >
-                  Đến ngày
-                </label>
-                {toDateParam && (
-                  <button
-                    type="button"
-                    onClick={() => updateFilters({ toDate: '', page: 0 })}
-                    className="text-xs text-neutral-500 hover:text-ink cursor-pointer"
-                  >
-                    Xóa
-                  </button>
-                )}
-              </div>
-              <DateInputVi
-                id="filter-to-date"
-                value={toDateParam}
-                hasError={isDateRangeInvalid}
-                onChange={handleToDateChange}
-              />
+                Làm mới
+              </Button>
             </div>
           </div>
+
+          {displayedBookingIdError && (
+            <p className="text-xs text-red-600">{displayedBookingIdError}</p>
+          )}
+
+          {isFiltersPanelOpen && (
+            <div
+              id="payment-secondary-filters"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-neutral-100"
+            >
+              {/* Loại thanh toán */}
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-payment-kind"
+                  className="block text-xs font-medium text-neutral-600"
+                >
+                  Loại thanh toán
+                </label>
+                <Select
+                  id="filter-payment-kind"
+                  value={kindParam}
+                  onChange={(e) =>
+                    updateFilters({ kind: e.target.value, page: 0 })
+                  }
+                >
+                  {KIND_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {/* Trạng thái giao dịch */}
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-payment-status"
+                  className="block text-xs font-medium text-neutral-600"
+                >
+                  Trạng thái giao dịch
+                </label>
+                <Select
+                  id="filter-payment-status"
+                  value={statusParam}
+                  onChange={(e) =>
+                    updateFilters({ status: e.target.value, page: 0 })
+                  }
+                >
+                  {STATUS_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {/* Từ ngày */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="filter-from-date"
+                    className="block text-xs font-medium text-neutral-600"
+                  >
+                    Từ ngày
+                  </label>
+                  {fromDateParam && (
+                    <button
+                      type="button"
+                      onClick={() => updateFilters({ fromDate: '', page: 0 })}
+                      className="text-xs text-neutral-500 hover:text-ink cursor-pointer"
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </div>
+                <DateInputVi
+                  id="filter-from-date"
+                  value={fromDateParam}
+                  hasError={isDateRangeInvalid}
+                  onChange={handleFromDateChange}
+                />
+              </div>
+
+              {/* Đến ngày */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="filter-to-date"
+                    className="block text-xs font-medium text-neutral-600"
+                  >
+                    Đến ngày
+                  </label>
+                  {toDateParam && (
+                    <button
+                      type="button"
+                      onClick={() => updateFilters({ toDate: '', page: 0 })}
+                      className="text-xs text-neutral-500 hover:text-ink cursor-pointer"
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </div>
+                <DateInputVi
+                  id="filter-to-date"
+                  value={toDateParam}
+                  hasError={isDateRangeInvalid}
+                  onChange={handleToDateChange}
+                />
+              </div>
+            </div>
+          )}
 
           {isDateRangeInvalid && (
             <p className="text-xs text-red-600">
@@ -560,71 +606,81 @@ export const CustomerPaymentHistoryPage = () => {
           />
         )}
 
-        {/* Danh sách giao dịch phân trang */}
-        <div className="bg-white border border-neutral-200 rounded-md shadow-xs overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-500">
-            <span className="font-semibold text-ink text-sm">
-              Danh sách giao dịch
-            </span>
-            {!isListLoading && !listError && !isUrlBookingIdInvalid && !isDateRangeInvalid && (
-              <span className="tabular-nums">
-                Tổng cộng{' '}
-                <strong className="text-ink">{pageData.totalElements}</strong>{' '}
-                giao dịch
+        {/* Danh sách giao dịch phân trang (ẩn khi đã hiện BookingPaymentsPanel trọn vẹn cho bookingId mà không có lọc phụ) */}
+        {(!validBookingId || hasSecondaryFilterParams) && (
+          <div className="bg-white border border-neutral-200 rounded-md shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-500">
+              <span className="font-semibold text-ink text-sm">
+                Danh sách giao dịch
               </span>
-            )}
-          </div>
+              {!isListLoading && !listError && !isUrlBookingIdInvalid && !isDateRangeInvalid && (
+                <span className="tabular-nums">
+                  Tổng cộng{' '}
+                  <strong className="text-ink">{pageData.totalElements}</strong>{' '}
+                  giao dịch
+                </span>
+              )}
+            </div>
 
-          {isUrlBookingIdInvalid || isDateRangeInvalid ? (
-            <div className="p-8 text-center text-sm text-neutral-500">
-              Vui lòng điều chỉnh điều kiện lọc hợp lệ để tra cứu giao dịch.
-            </div>
-          ) : isListLoading ? (
-            <div className="flex items-center justify-center gap-2 py-14 text-sm text-neutral-500">
-              <Loader2
-                className="w-5 h-5 text-primary-500 animate-spin"
-                aria-hidden="true"
+            {isUrlBookingIdInvalid || isDateRangeInvalid ? (
+              <div className="p-8 text-center text-sm text-neutral-500">
+                Vui lòng điều chỉnh điều kiện lọc hợp lệ để tra cứu giao dịch.
+              </div>
+            ) : isListLoading ? (
+              <div className="flex items-center justify-center gap-2 py-14 text-sm text-neutral-500">
+                <Loader2
+                  className="w-5 h-5 text-primary-500 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Đang tải danh sách giao dịch...</span>
+              </div>
+            ) : listError ? (
+              <div className="p-10 text-center space-y-3">
+                <AlertCircle
+                  className="w-7 h-7 text-red-500 mx-auto"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-neutral-700">{listError}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleRefreshAll}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            ) : items.length === 0 ? (
+              <EmptyState
+                icon={Receipt}
+                title={
+                  hasActiveFilters
+                    ? 'Không tìm thấy giao dịch phù hợp với bộ lọc hiện tại'
+                    : 'Chưa có giao dịch thanh toán nào'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleResetFilters}
+                    >
+                      Đặt lại bộ lọc
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => navigate('/customer/bookings')}
+                    >
+                      Xem đơn đặt của tôi
+                    </Button>
+                  )
+                }
               />
-              <span>Đang tải danh sách giao dịch...</span>
-            </div>
-          ) : listError ? (
-            <div className="p-10 text-center space-y-3">
-              <AlertCircle
-                className="w-7 h-7 text-red-500 mx-auto"
-                aria-hidden="true"
-              />
-              <p className="text-sm text-neutral-700">{listError}</p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleRefreshAll}
-              >
-                Thử lại
-              </Button>
-            </div>
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={Receipt}
-              title={
-                hasActiveFilters
-                  ? 'Không tìm thấy giao dịch phù hợp với bộ lọc hiện tại'
-                  : 'Chưa có giao dịch thanh toán nào'
-              }
-              action={
-                hasActiveFilters ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleResetFilters}
-                  >
-                    Đặt lại bộ lọc
-                  </Button>
-                ) : null
-              }
-            />
-          ) : (
+            ) : (
             <>
               <div className="divide-y divide-neutral-100">
                 {items.map((item) => {
@@ -642,17 +698,23 @@ export const CustomerPaymentHistoryPage = () => {
                   return (
                     <div
                       key={item.id}
-                      className="px-5 py-4 space-y-2.5 hover:bg-neutral-50/50 transition-colors"
+                      className="px-5 py-4 space-y-2 hover:bg-neutral-50/50 transition-colors"
                     >
-                      {/* Hàng 1: Mã giao dịch, Mã đơn, Trạng thái & Hành động */}
-                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
-                          <span className="font-mono text-sm font-semibold text-ink tabular-nums break-all">
-                            {item.merchantReference}
-                          </span>
-                          <span className="text-xs font-medium text-neutral-700">
+                      {/* Hàng 1: Loại thanh toán, Mã đơn, Trạng thái & Số tiền nổi bật */}
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+                          <span className="text-sm font-semibold text-ink">
                             {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
                           </span>
+                          <span className="text-neutral-300" aria-hidden="true">
+                            ·
+                          </span>
+                          <Link
+                            to={`/customer/bookings/${item.bookingId}`}
+                            className="font-mono text-xs font-semibold text-neutral-700 hover:text-primary-600 hover:underline tabular-nums"
+                          >
+                            {item.bookingCode || `BK-${item.bookingId}`}
+                          </Link>
                           <StatusBadge
                             status={getPaymentDisplayStatus(
                               item.status,
@@ -660,12 +722,57 @@ export const CustomerPaymentHistoryPage = () => {
                             )}
                             configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
                           />
+                          <StatusBadge
+                            status={item.bookingStatus}
+                            configMap={BOOKING_STATUS_CONFIG}
+                          />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 shrink-0 text-xs">
+                        <div className="shrink-0 sm:text-right">
+                          <span className="text-sm font-bold text-ink tabular-nums whitespace-nowrap">
+                            {formatVndExact(
+                              item.receivedAmountVnd !== null &&
+                                item.receivedAmountVnd !== undefined
+                                ? item.receivedAmountVnd
+                                : item.expectedAmountVnd
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Hàng 2: Mã tham chiếu kỹ thuật, chi tiết số tiền, thời gian & hành động */}
+                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs text-neutral-600">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+                          <span className="font-mono text-neutral-500 tabular-nums break-all">
+                            {item.merchantReference}
+                          </span>
+                          <span className="tabular-nums text-neutral-500">
+                            {formatDateTimeVi(item.createdAt)}
+                          </span>
+                          <span>
+                            Yêu cầu:{' '}
+                            <span className="font-medium text-ink tabular-nums">
+                              {formatVndExact(item.expectedAmountVnd)}
+                            </span>
+                          </span>
+                          <span>
+                            Thực thu:{' '}
+                            <span
+                              className={`tabular-nums ${
+                                item.receivedAmountVnd === null
+                                  ? 'text-neutral-600'
+                                  : 'font-semibold text-ink'
+                              }`}
+                            >
+                              {formatVndExact(item.receivedAmountVnd)}
+                            </span>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 shrink-0">
                           <Link
                             to={`/payments/result?paymentId=${item.id}`}
-                            className="font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4"
+                            className="font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 whitespace-nowrap"
                           >
                             Chi tiết
                           </Link>
@@ -679,7 +786,7 @@ export const CustomerPaymentHistoryPage = () => {
                                   handleFilterByBooking(item.bookingId)
                                   window.scrollTo({ top: 0, behavior: 'smooth' })
                                 }}
-                                className="font-semibold text-amber-700 hover:text-amber-800 hover:underline underline-offset-4 cursor-pointer"
+                                className="font-semibold text-ink hover:text-primary-600 hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
                               >
                                 Tài khoản nhận hoàn
                               </button>
@@ -688,55 +795,11 @@ export const CustomerPaymentHistoryPage = () => {
                             <button
                               type="button"
                               onClick={() => handleFilterByBooking(item.bookingId)}
-                              className="font-medium text-neutral-600 hover:text-ink hover:underline underline-offset-4 cursor-pointer"
+                              className="font-medium text-neutral-600 hover:text-ink hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
                             >
                               Lọc theo đơn
                             </button>
                           )}
-                        </div>
-                      </div>
-
-                      {/* Hàng 2: Mã đơn, Trạng thái đơn, Tiền thu, Thời gian tạo */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1.5 text-xs text-neutral-600">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-neutral-500">Đơn:</span>
-                          <Link
-                            to={`/customer/bookings/${item.bookingId}`}
-                            className="font-mono font-semibold text-primary-600 hover:underline tabular-nums"
-                          >
-                            {item.bookingCode || `BK-${item.bookingId}`}
-                          </Link>
-                          <StatusBadge
-                            status={item.bookingStatus}
-                            configMap={BOOKING_STATUS_CONFIG}
-                          />
-                        </div>
-
-                        <div>
-                          <span className="text-neutral-500">Yêu cầu: </span>
-                          <span className="font-medium text-ink tabular-nums">
-                            {formatVndExact(item.expectedAmountVnd)}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-neutral-500">Thực thu: </span>
-                          <span
-                            className={`tabular-nums ${
-                              item.receivedAmountVnd === null
-                                ? 'text-neutral-500'
-                                : 'font-semibold text-emerald-700'
-                            }`}
-                          >
-                            {formatVndExact(item.receivedAmountVnd)}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-neutral-500">Tạo lúc: </span>
-                          <span className="text-ink tabular-nums">
-                            {formatDateTimeVi(item.createdAt)}
-                          </span>
                         </div>
                       </div>
 
@@ -745,7 +808,7 @@ export const CustomerPaymentHistoryPage = () => {
                         <p
                           className={`text-xs ${
                             item.status === 'UNKNOWN'
-                              ? 'text-amber-700'
+                              ? 'text-neutral-700'
                               : 'text-red-600'
                           }`}
                         >
@@ -759,7 +822,7 @@ export const CustomerPaymentHistoryPage = () => {
                           <span>
                             Nghĩa vụ hoàn:{' '}
                             {item.refundDueVnd === null ? (
-                              <span className="text-amber-700 font-medium">
+                              <span className="text-neutral-600 font-medium">
                                 Chưa xác định
                               </span>
                             ) : (
@@ -792,7 +855,7 @@ export const CustomerPaymentHistoryPage = () => {
 
                       {/* Danh sách lần hoàn con hoặc cờ hoàn tiền đang chờ */}
                       {(refunds.length > 0 || item.hasPendingRefund) && (
-                        <div className="border-l-2 border-neutral-200 pl-3.5 pt-0.5 space-y-1.5 text-xs">
+                        <div className="border-t border-neutral-100 pt-2 space-y-1.5 text-xs">
                           {item.hasPendingRefund && refunds.length === 0 && (
                             <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium">
                               <AlertTriangle
@@ -827,7 +890,7 @@ export const CustomerPaymentHistoryPage = () => {
                                     className={`tabular-nums ${
                                       refund.settledAmountVnd === null
                                         ? 'text-neutral-500 font-normal'
-                                        : 'text-emerald-700'
+                                        : 'text-ink'
                                     }`}
                                   >
                                     {formatVndExact(refund.settledAmountVnd)}
@@ -911,6 +974,7 @@ export const CustomerPaymentHistoryPage = () => {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   )

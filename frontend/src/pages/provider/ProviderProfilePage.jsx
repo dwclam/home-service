@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Building2,
   MapPin,
   Image as ImageIcon,
+  Upload,
+  Trash2,
   Save,
   RotateCcw,
   Loader2,
@@ -16,6 +18,7 @@ import { providerProfileSchema } from '../../features/provider/schemas'
 import {
   getMyProviderProfile,
   updateMyProviderProfile,
+  uploadProviderImage,
 } from '../../features/provider/api'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
@@ -27,11 +30,15 @@ export const ProviderProfilePage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
+  const logoFileInputRef = useRef(null)
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
+    setValue,
     setError,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
@@ -44,6 +51,11 @@ export const ProviderProfilePage = () => {
       logoUrl: '',
     },
   })
+
+  const watchedBusinessName = useWatch({ control, name: 'businessName' })
+  const watchedCity = useWatch({ control, name: 'city' })
+  const watchedBio = useWatch({ control, name: 'bio' })
+  const watchedLogoUrl = useWatch({ control, name: 'logoUrl' })
 
   useEffect(() => {
     let isMounted = true
@@ -87,6 +99,39 @@ export const ProviderProfilePage = () => {
     setIsLoading(true)
     setLoadError('')
     setReloadTick((prev) => prev + 1)
+  }
+
+  const handleSelectLogoFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setIsUploadingLogo(true)
+    try {
+      const uploaded = await uploadProviderImage(file)
+      if (uploaded?.url) {
+        setValue('logoUrl', uploaded.url, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+        toast.success('Đã tải ảnh đại diện lên.')
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Tải ảnh đại diện thất bại.'
+      )
+    } finally {
+      setIsUploadingLogo(false)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setValue('logoUrl', '', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
   }
 
   const onSubmit = async (values) => {
@@ -149,7 +194,7 @@ export const ProviderProfilePage = () => {
   const isVisibleProfile = Boolean(profile?.visible ?? profile?.isVisible ?? true)
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold text-ink">
           Hồ sơ nhà cung cấp
@@ -160,110 +205,200 @@ export const ProviderProfilePage = () => {
         />
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <FormField
+                label="Tên cơ sở"
+                htmlFor="businessName"
+                required
+                error={errors.businessName?.message}
+              >
+                <Input
+                  id="businessName"
+                  placeholder="Điện Lạnh Bách Khoa 247"
+                  leftIcon={<Building2 className="w-4 h-4" />}
+                  {...register('businessName')}
+                />
+              </FormField>
+
+              <FormField
+                label="Thành phố"
+                htmlFor="city"
+                required
+                error={errors.city?.message}
+              >
+                <Input
+                  id="city"
+                  placeholder="Hà Nội"
+                  leftIcon={<MapPin className="w-4 h-4" />}
+                  {...register('city')}
+                />
+              </FormField>
+            </div>
+
             <FormField
-              label="Tên cơ sở"
-              htmlFor="businessName"
-              required
-              error={errors.businessName?.message}
+              label="Địa chỉ"
+              htmlFor="address"
+              error={errors.address?.message}
             >
               <Input
-                id="businessName"
-                placeholder="Điện Lạnh Bách Khoa 247"
-                leftIcon={<Building2 className="w-4 h-4" />}
-                {...register('businessName')}
+                id="address"
+                placeholder="Số nhà, đường, phường/xã, quận/huyện"
+                {...register('address')}
               />
             </FormField>
 
             <FormField
-              label="Thành phố"
-              htmlFor="city"
-              required
-              error={errors.city?.message}
+              label="Ảnh đại diện"
+              htmlFor="logoFileInput"
+              error={errors.logoUrl?.message}
             >
-              <Input
-                id="city"
-                placeholder="Hà Nội"
-                leftIcon={<MapPin className="w-4 h-4" />}
-                {...register('city')}
+              <input type="hidden" {...register('logoUrl')} />
+              <input
+                id="logoFileInput"
+                ref={logoFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handleSelectLogoFile}
+              />
+
+              <div className="flex items-center gap-3.5">
+                {watchedLogoUrl ? (
+                  <img
+                    key={watchedLogoUrl}
+                    src={watchedLogoUrl}
+                    alt="Ảnh đại diện"
+                    className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-400 flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-5 h-5" />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={isUploadingLogo}
+                    disabled={isUploadingLogo || isSubmitting}
+                    onClick={() => logoFileInputRef.current?.click()}
+                    leftIcon={<Upload className="w-3.5 h-3.5" />}
+                  >
+                    {watchedLogoUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                  </Button>
+
+                  {watchedLogoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isUploadingLogo || isSubmitting}
+                      onClick={handleRemoveLogo}
+                      leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                    >
+                      Gỡ ảnh
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </FormField>
+
+            <FormField
+              label="Giới thiệu"
+              htmlFor="bio"
+              error={errors.bio?.message}
+            >
+              <textarea
+                id="bio"
+                rows={4}
+                placeholder="Giới thiệu về kinh nghiệm và dịch vụ cung cấp..."
+                className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
+                  errors.bio
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                    : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                }`}
+                {...register('bio')}
               />
             </FormField>
+
+            <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!isDirty || isSubmitting || isUploadingLogo}
+                onClick={() =>
+                  reset({
+                    businessName: profile?.businessName || '',
+                    city: profile?.city || '',
+                    address: profile?.address || '',
+                    bio: profile?.bio || '',
+                    logoUrl: profile?.logoUrl || '',
+                  })
+                }
+                leftIcon={<RotateCcw className="w-4 h-4" />}
+              >
+                Hoàn tác
+              </Button>
+
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSubmitting}
+                disabled={isUploadingLogo}
+                leftIcon={<Save className="w-4 h-4" />}
+              >
+                Lưu hồ sơ
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        <div>
+          <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-4">
+              Xem trước
+            </h3>
+
+            <div className="flex items-center gap-3.5 mb-3">
+              {watchedLogoUrl ? (
+                <img
+                  key={watchedLogoUrl}
+                  src={watchedLogoUrl}
+                  alt="Logo đơn vị"
+                  className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-primary-50 text-primary-600 font-bold text-lg flex items-center justify-center shrink-0 border border-primary-100">
+                  {(watchedBusinessName || 'N').trim().charAt(0).toUpperCase()}
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <p className="text-[17px] font-semibold text-ink truncate">
+                  {watchedBusinessName || 'Tên đơn vị'}
+                </p>
+                <p className="text-xs text-neutral-500 flex items-center gap-1 mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {watchedCity || 'Chưa cập nhật khu vực'}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <p className="text-sm text-neutral-700 line-clamp-4 leading-relaxed">
+              {watchedBio || 'Chưa có thông tin giới thiệu.'}
+            </p>
           </div>
-
-          <FormField
-            label="Địa chỉ"
-            htmlFor="address"
-            error={errors.address?.message}
-          >
-            <Input
-              id="address"
-              placeholder="Số nhà, đường, phường/xã, quận/huyện"
-              {...register('address')}
-            />
-          </FormField>
-
-          <FormField
-            label="Đường dẫn ảnh đại diện"
-            htmlFor="logoUrl"
-            error={errors.logoUrl?.message}
-          >
-            <Input
-              id="logoUrl"
-              placeholder="https://example.com/logo.jpg"
-              leftIcon={<ImageIcon className="w-4 h-4" />}
-              {...register('logoUrl')}
-            />
-          </FormField>
-
-          <FormField
-            label="Giới thiệu"
-            htmlFor="bio"
-            error={errors.bio?.message}
-          >
-            <textarea
-              id="bio"
-              rows={4}
-              placeholder="Giới thiệu về kinh nghiệm và dịch vụ cung cấp..."
-              className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
-                errors.bio
-                  ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                  : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-              }`}
-              {...register('bio')}
-            />
-          </FormField>
-
-          <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!isDirty || isSubmitting}
-              onClick={() =>
-                reset({
-                  businessName: profile?.businessName || '',
-                  city: profile?.city || '',
-                  address: profile?.address || '',
-                  bio: profile?.bio || '',
-                  logoUrl: profile?.logoUrl || '',
-                })
-              }
-              leftIcon={<RotateCcw className="w-4 h-4" />}
-            >
-              Hoàn tác
-            </Button>
-
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSubmitting}
-              leftIcon={<Save className="w-4 h-4" />}
-            >
-              Lưu hồ sơ
-            </Button>
-          </div>
-        </form>
+        </div>
       </div>
     </div>
   )

@@ -2,22 +2,22 @@ import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   CalendarCheck,
-  CircleCheck,
+  CheckCircle2,
   Clock,
   Droplets,
   GraduationCap,
   Hammer,
   MapPin,
   PawPrint,
-  Search,
+  ShieldCheck,
   Sparkles,
   Wrench,
   Zap,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { steps } from '../data/home'
 import { useAuthStore } from '../features/auth/authStore'
+import { ROLES } from '../constants/roles'
 import {
   getPublicCategoryTree,
   searchCustomerServices,
@@ -31,10 +31,31 @@ const icons = {
   GraduationCap,
   Hammer,
   Wrench,
-  Search,
-  CalendarCheck,
-  CircleCheck,
 }
+
+const BOOKING_STEPS = [
+  {
+    step: 'Bước 1',
+    icon: CalendarCheck,
+    title: 'Chọn dịch vụ & lịch rảnh',
+    description:
+      'Tìm gói dịch vụ theo nhu cầu, xem giá niêm yết rõ ràng và chọn trực tiếp khung giờ trống của nhà cung cấp.',
+  },
+  {
+    step: 'Bước 2',
+    icon: ShieldCheck,
+    title: 'Xác nhận cọc 30% minh bạch',
+    description:
+      'Sau khi nhà cung cấp nhận đơn, bạn đặt cọc 30% qua VNPay để giữ lịch hẹn chắc chắn với chính sách hoàn cọc công khai.',
+  },
+  {
+    step: 'Bước 3',
+    icon: CheckCircle2,
+    title: 'Hoàn thành & thanh toán 70% còn lại',
+    description:
+      'Nhà cung cấp đến đúng giờ, thực hiện công việc tại nhà; bạn kiểm tra kết quả và thanh toán nốt 70% còn lại.',
+  },
+]
 
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'
 
@@ -43,31 +64,62 @@ const formatVnd = (amount) =>
 
 function SectionHeading({ title, subtitle, href, to }) {
   return (
-    <div className="mb-10 flex items-end justify-between gap-4">
+    <div className="mb-8 flex items-end justify-between gap-4">
       <div>
-        <h2 className="font-display text-[30px] font-bold leading-tight text-ink sm:text-[38px]">
+        <h2 className="font-display text-2xl font-bold tracking-[-0.02em] leading-tight text-ink sm:text-3xl">
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-2 text-[15px] text-neutral-500">{subtitle}</p>
+          <p className="mt-1.5 text-sm text-neutral-500">{subtitle}</p>
         )}
       </div>
       {to ? (
         <Link
           to={to}
-          className="hidden items-center gap-1 whitespace-nowrap text-sm font-medium text-primary-600 hover:text-primary-700 sm:inline-flex"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-neutral-700 transition-colors hover:text-primary-600"
         >
-          Xem tất cả <ArrowRight size={16} />
+          Xem tất cả <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       ) : href ? (
         <a
           href={href}
-          className="hidden items-center gap-1 whitespace-nowrap text-sm font-medium text-primary-600 hover:text-primary-700 sm:inline-flex"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-neutral-700 transition-colors hover:text-primary-600"
         >
-          Xem tất cả <ArrowRight size={16} />
+          Xem tất cả <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </a>
       ) : null}
     </div>
+  )
+}
+
+function ServiceCardMedia({ service }) {
+  const imageSrc =
+    service.thumbnailUrl ||
+    service.image ||
+    service.images?.[0]?.imageUrl ||
+    ''
+  const [failedSrc, setFailedSrc] = useState('')
+  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc
+
+  if (!showImage) {
+    return null
+  }
+
+  return (
+    <Link
+      to={`/services/${service.id}`}
+      tabIndex={-1}
+      aria-hidden="true"
+      className="block aspect-[16/10] w-full overflow-hidden border-b border-neutral-100 bg-neutral-50"
+    >
+      <img
+        src={imageSrc}
+        alt=""
+        loading="lazy"
+        onError={() => setFailedSrc(imageSrc)}
+        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      />
+    </Link>
   )
 }
 
@@ -98,23 +150,25 @@ export function Categories() {
     return null
   }
 
+  const visibleCategories = categories.slice(0, 8)
+
   return (
-    <section id="categories" className="bg-neutral-50 py-20">
+    <section id="categories" className="bg-neutral-50 py-12 sm:py-14">
       <div className={container}>
         <SectionHeading title="Danh mục dịch vụ" to="/services" />
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {categories.map((category) => {
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {visibleCategories.map((category) => {
             const Icon = icons[category.iconName] || Wrench
             return (
               <Link
                 key={category.id}
                 to={`/services?categoryId=${category.id}`}
-                className="group flex flex-col items-center justify-center gap-3 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm transition-all hover:border-neutral-300 hover:shadow-md"
+                className="group flex items-center gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-3.5 transition-colors hover:border-neutral-400 hover:bg-neutral-50/60"
               >
-                <span className="flex h-12 w-12 items-center justify-center rounded-md bg-primary-50 group-hover:bg-primary-100">
-                  <Icon className="h-6 w-6 text-primary-600" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-600 transition-colors group-hover:bg-primary-50 group-hover:text-primary-600">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="text-center text-sm font-medium text-ink">
+                <span className="min-w-0 truncate text-sm font-medium text-ink">
                   {category.name}
                 </span>
               </Link>
@@ -128,7 +182,7 @@ export function Categories() {
 
 export function FeaturedServices() {
   const { isAuthenticated, account } = useAuthStore()
-  const isCustomer = isAuthenticated && account?.accountType === 'CUSTOMER'
+  const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
   const [services, setServices] = useState([])
 
   useEffect(() => {
@@ -155,70 +209,79 @@ export function FeaturedServices() {
   }
 
   return (
-    <section id="featured" className="bg-white py-20 border-t border-neutral-100">
+    <section
+      id="featured"
+      className="border-t border-neutral-200/80 bg-white py-12 sm:py-14"
+    >
       <div className={container}>
         <SectionHeading title="Dịch vụ mới nhất" to="/services" />
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service) => (
             <article
               key={service.id}
-              className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+              className="group flex flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white transition-colors hover:border-neutral-300"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-primary-600">
-                    {service.categoryName || 'Dịch vụ'}
-                  </span>
-                  {service.durationMinutes != null && (
-                    <span className="inline-flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
-                      <Clock className="h-3.5 w-3.5 text-neutral-400" />
-                      {service.durationMinutes} phút
+              <ServiceCardMedia service={service} />
+
+              <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                <div className="space-y-2">
+                  {/* Danh mục + Thời lượng */}
+                  <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                    <span className="truncate font-medium">
+                      {service.categoryName || 'Dịch vụ'}
                     </span>
-                  )}
+                    {service.durationMinutes != null && (
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+                        <Clock
+                          className="h-3.5 w-3.5 text-neutral-400"
+                          aria-hidden="true"
+                        />
+                        {service.durationMinutes} phút
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Tên dịch vụ */}
+                  <h3 className="line-clamp-2 min-h-[2.75rem] text-[15px] font-semibold leading-snug text-ink">
+                    <Link
+                      to={`/services/${service.id}`}
+                      className="transition-colors hover:text-primary-600"
+                    >
+                      {service.title}
+                    </Link>
+                  </h3>
+
+                  {/* Nhà cung cấp + Khu vực */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+                    <Link
+                      to={`/providers/${service.providerId}`}
+                      className="truncate font-medium text-neutral-700 transition-colors hover:text-ink"
+                    >
+                      {service.providerName}
+                    </Link>
+                    {service.providerCity && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin
+                            className="h-3.5 w-3.5 text-neutral-400"
+                            aria-hidden="true"
+                          />
+                          {service.providerCity}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <h3 className="line-clamp-2 min-h-[3rem] text-[17px] font-semibold text-ink">
-                  <Link
-                    to={`/services/${service.id}`}
-                    className="hover:text-primary-600 transition-colors"
-                  >
-                    {service.title}
-                  </Link>
-                </h3>
-
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
-                  <Link
-                    to={`/providers/${service.providerId}`}
-                    className="font-medium text-ink hover:text-primary-600 transition-colors"
-                  >
-                    {service.providerName}
-                  </Link>
-                  {service.providerCity && (
-                    <span className="inline-flex items-center gap-1 text-neutral-500">
-                      <MapPin className="h-3.5 w-3.5 text-neutral-400" />
-                      {service.providerCity}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-neutral-200 pt-4">
-                <div>
-                  <p className="text-xs text-neutral-500">Giá dịch vụ</p>
-                  <p className="text-[17px] font-semibold text-primary-600 tabular-nums">
+                {/* Hàng đáy: Giá mực đậm + 1 hành động chính */}
+                <div className="flex items-center justify-between gap-3 border-t border-neutral-100 pt-3.5">
+                  <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
                     {formatVnd(service.basePriceVnd)}
                   </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    to={`/services/${service.id}`}
-                    className="inline-flex h-9 items-center rounded-md border border-neutral-200 px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-                  >
-                    Chi tiết
-                  </Link>
                   <Link
                     to={`/booking/new?serviceId=${service.id}`}
-                    className="inline-flex h-9 items-center rounded-md bg-primary-500 px-3.5 text-xs font-medium text-white hover:bg-primary-600"
+                    className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-primary-500 px-3.5 text-xs font-medium text-white transition-colors hover:bg-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
                   >
                     Đặt lịch
                   </Link>
@@ -233,33 +296,79 @@ export function FeaturedServices() {
 }
 
 export function HowItWorks() {
+  const { isAuthenticated, account } = useAuthStore()
+  const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
+
+  if (isCustomer) {
+    return (
+      <section
+        id="how-it-works"
+        className="border-t border-neutral-200/80 bg-neutral-50 py-8"
+      >
+        <div className={container}>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
+            {BOOKING_STEPS.map((item) => {
+              const Icon = item.icon
+              return (
+                <div key={item.step} className="flex items-start gap-3">
+                  <Icon
+                    className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {item.step}: {item.title}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-neutral-500">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   return (
-    <section id="how-it-works" className="bg-neutral-50 py-20 border-t border-neutral-100">
+    <section
+      id="how-it-works"
+      className="border-t border-neutral-200/80 bg-neutral-50 py-14 sm:py-16"
+    >
       <div className={container}>
-        <div className="mx-auto mb-14 max-w-2xl text-center">
-          <h2 className="font-display text-[30px] font-bold leading-tight text-ink sm:text-[40px]">
-            Chỉ với 3 bước đơn giản
+        <div className="mb-10 max-w-2xl">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.02em] leading-tight text-ink sm:text-3xl">
+            Quy trình đặt lịch 3 bước
           </h2>
-          <p className="mt-3 text-[15px] text-neutral-500">
-            Từ lúc tìm dịch vụ đến khi hoàn thành chỉ mất vài phút
+          <p className="mt-2 text-sm text-neutral-600">
+            Rõ lịch hẹn, rõ mức giá và rõ tiến độ thanh toán từ đầu đến cuối.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          {steps.map((step, index) => {
-            const Icon = icons[step.icon]
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {BOOKING_STEPS.map((item) => {
+            const Icon = item.icon
             return (
-              <div key={step.title} className="text-center">
-                <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-lg bg-primary-50">
-                  <Icon className="h-6 w-6 text-primary-600" />
+              <div
+                key={item.step}
+                className="rounded-lg border border-neutral-200 bg-white p-6"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-neutral-500 tabular-nums">
+                    {item.step}
+                  </span>
+                  <Icon
+                    className="h-5 w-5 text-neutral-700"
+                    aria-hidden="true"
+                  />
                 </div>
-                <span className="mb-3 inline-flex items-center rounded-full bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700">
-                  Bước {index + 1}
-                </span>
-                <h3 className="mb-2 text-[17px] font-semibold text-ink">
-                  {step.title}
+                <h3 className="mt-4 text-base font-semibold text-ink">
+                  {item.title}
                 </h3>
-                <p className="mx-auto max-w-xs text-sm leading-relaxed text-neutral-500">
-                  {step.description}
+                <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+                  {item.description}
                 </p>
               </div>
             )
@@ -271,32 +380,39 @@ export function HowItWorks() {
 }
 
 export function ProviderCallout() {
+  const { isAuthenticated, account } = useAuthStore()
+  const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
+
+  if (isCustomer) {
+    return null
+  }
+
   return (
-    <section id="provider" className="bg-white py-20">
+    <section id="provider" className="border-t border-neutral-200/80 bg-white py-14 sm:py-16">
       <div className={container}>
-        <div className="overflow-hidden rounded-2xl bg-ink p-10 lg:p-14">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <h2 className="font-display text-[26px] font-bold leading-tight text-white lg:text-[36px]">
-                Trở thành nhà cung cấp dịch vụ
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-8 sm:p-10">
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <h2 className="font-display text-2xl font-bold tracking-[-0.02em] leading-tight text-ink sm:text-3xl">
+                Trở thành nhà cung cấp dịch vụ trên Nestify
               </h2>
-              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-neutral-300">
-                Tăng thu nhập bằng cách cung cấp dịch vụ trên nền tảng của chúng tôi. Đăng ký miễn phí, không phí ẩn.
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
+                Chủ động mở khung giờ rảnh, tiếp nhận đơn hàng theo khu vực và theo dõi đối soát minh bạch trên một hệ thống duy nhất.
               </p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row lg:col-span-4 lg:flex-col">
+            <div className="flex flex-col gap-2.5 sm:flex-row lg:col-span-5 lg:justify-end">
               <Link
                 to="/provider/apply"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-white px-6 text-sm font-medium text-ink hover:bg-neutral-100"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-ink px-5 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
               >
                 Đăng ký làm nhà cung cấp
               </Link>
-              <a
-                href="/#how-it-works"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-neutral-700 px-6 text-sm font-medium text-white hover:bg-neutral-800"
+              <Link
+                to="/provider/login"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md border border-neutral-300 bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-neutral-100"
               >
-                Tìm hiểu thêm
-              </a>
+                Đăng nhập đối tác
+              </Link>
             </div>
           </div>
         </div>

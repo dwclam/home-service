@@ -281,7 +281,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
   })
 
   test('[TC-03] Customer F5 reload trên /services & /customer/bookings giữ nguyên phiên', async () => {
-    await page.goto('/services')
+    await page.goto('/services', { waitUntil: 'networkidle' })
     let refreshCalls = 0
     const countRefresh = (req) => {
       if (req.url().includes('/api/auth/refresh') && req.method() === 'POST') {
@@ -418,15 +418,27 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.getByRole('link', { name: 'Gói dịch vụ' }).first().click()
     await expect(page).toHaveURL(/\/provider\/services/)
 
+    const selectFirstValidCategory = async () => {
+      const categorySelect = page.locator('#service-category')
+      const firstValidOption = categorySelect
+        .locator('option:not([value=""])')
+        .first()
+      await expect(firstValidOption).toBeAttached({ timeout: 10000 })
+      const categoryValue = await firstValidOption.getAttribute('value')
+      expect(categoryValue).toBeTruthy()
+      await categorySelect.selectOption(categoryValue)
+    }
+
     // Gói 1: Công khai + có URL ảnh hợp lệ
     await page.getByRole('button', { name: 'Thêm gói dịch vụ' }).click()
     await page.locator('#service-title').fill(SERVICE_AC_TITLE)
+    await selectFirstValidCategory()
     await page.locator('#service-status').selectOption('PUBLISHED')
     await page.locator('#service-price').fill('250000')
     await page.locator('#service-duration').fill('60')
     await page.locator('#service-description').fill('Vệ sinh dàn lạnh, dàn nóng, kiểm tra áp suất gas và khử khuẩn điều hòa.')
     await page.getByRole('button', { name: 'Thêm ảnh' }).click()
-    await page.locator('input[name="images.0.imageUrl"]').fill('https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=600&q=80')
+    await page.locator('input[name="images.0.imageUrl"]').fill('https://res.cloudinary.com/demo/image/upload/v1/nestify-e2e-ac.jpg')
     await page.locator('input[name="images.0.altText"]').fill('Ảnh dịch vụ vệ sinh điều hòa')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Tạo gói dịch vụ' }).click()
 
@@ -435,6 +447,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     // Gói 2: Tạo Bản nháp -> Sửa giá -> Bấm Công khai nhanh
     await page.getByRole('button', { name: 'Thêm gói dịch vụ' }).click()
     await page.locator('#service-title').fill(SERVICE_PLUMB_TITLE)
+    await selectFirstValidCategory()
     await page.locator('#service-status').selectOption('DRAFT')
     await page.locator('#service-price').fill('180000')
     await page.locator('#service-duration').fill('45')
@@ -468,7 +481,8 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-end').fill('12:00')
     await page.locator('#slot-state').selectOption('AVAILABLE')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
-    await expect(page.getByText('08:00')).toBeVisible()
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
+    await expect(page.locator('td', { hasText: '08:00' }).first()).toBeVisible()
 
     // Slot 2: Ngày mai chiều 13:30 - 17:30
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -476,7 +490,8 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-start').fill('13:30')
     await page.locator('#slot-end').fill('17:30')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
-    await expect(page.getByText('13:30')).toBeVisible()
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
+    await expect(page.locator('td', { hasText: '13:30' }).first()).toBeVisible()
 
     // Slot 3: Ngày kia 09:00 - 16:00
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -484,7 +499,8 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-start').fill('09:00')
     await page.locator('#slot-end').fill('16:00')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
-    await expect(page.getByText('09:00')).toBeVisible()
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
+    await expect(page.locator('td', { hasText: '09:00' }).first()).toBeVisible()
 
     // Slot 4 (chồng lấn 09:00 - 11:00 ngày mai): Backend tự gộp gọn với 08:00–12:00, không tạo dòng trùng
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -688,15 +704,27 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.getByRole('button', { name: new RegExp(DAY1.shortVi) }).first().click()
     await expect(dateInput).toHaveValue(DAY1.vi)
 
-    // TC-26: Sổ địa chỉ tự điền mặc định (Văn phòng), đổi sang Nhà riêng, gõ tay bỏ chọn, chọn lại Văn phòng
-    await expect(page.locator('#addressLine')).toHaveValue('88 Láng Hạ')
-    await page.locator('button', { hasText: 'Nhà riêng' }).click()
-    await expect(page.locator('#addressLine')).toHaveValue('101 Xuân Thủy')
-    await page.locator('#addressLine').fill('102 Xuân Thủy')
+    // TC-26: Sổ địa chỉ tự chọn mặc định (Văn phòng) và ẩn 6 ô nhập tay; đổi sang Nhà riêng; bấm Nhập địa chỉ khác để mở form tay rồi chọn lại Văn phòng
+    const officeBtn = page.locator('button', { hasText: 'Văn phòng' })
+    const homeBtn = page.locator('button', { hasText: 'Nhà riêng' })
+    await expect(officeBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(officeBtn).toContainText('88 Láng Hạ')
+    await expect(page.locator('#addressLine')).toHaveCount(0)
+
+    await homeBtn.click()
+    await expect(homeBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(homeBtn).toContainText('101 Xuân Thủy')
+    await expect(page.locator('#addressLine')).toHaveCount(0)
+
     const manualBtn = page.getByRole('button', { name: /Nhập địa chỉ khác/i })
+    await manualBtn.click()
     await expect(manualBtn).toHaveAttribute('aria-pressed', 'true')
-    await page.locator('button', { hasText: 'Văn phòng' }).click()
-    await expect(page.locator('#addressLine')).toHaveValue('88 Láng Hạ')
+    await expect(page.locator('#addressLine')).toBeVisible()
+    await page.locator('#addressLine').fill('102 Xuân Thủy')
+
+    await officeBtn.click()
+    await expect(officeBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#addressLine')).toHaveCount(0)
   })
 
   test('[TC-27 + TC-28] Tạo Đơn #1 (hủy UC11), Đơn #2 (cọc/hoàn thành/đánh giá), Đơn #3 (từ chối), Đơn #4 (NCC hủy)', async () => {
@@ -864,7 +892,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
     // TC-43: /payments/result?paymentId=<real> đọc API thật từ Backend
     await page.goto(`/payments/result?paymentId=${realDepositPaymentId}`)
-    await expect(page.getByText('Thanh toán cọc thành công')).toBeVisible()
+    await expect(page.getByText(/Thanh toán cọc( 30%)? thành công/)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Đã ghi nhận tiền đặt cọc' })).toBeVisible()
     await expect(page.getByText('Đã xác nhận').first()).toBeVisible()
     await expect(page.getByText('Môi trường thử nghiệm VNPay Sandbox')).toBeVisible()
@@ -928,8 +956,8 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await expect(page.getByText(/không đủ số dư/i)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Thử thanh toán lại' })).toBeVisible()
     await page.getByRole('button', { name: 'Đồng bộ trạng thái' }).click()
-    expect(syncHit).toBe(1)
     await expect(page.getByRole('button', { name: /Đồng bộ lại sau \d+s/i })).toBeDisabled()
+    expect(syncHit).toBe(1)
     await page.unroute(`${API_URL}/v1/customer/payments/999001`)
     await page.unroute(`${API_URL}/v1/customer/payments/999001/sync`)
 

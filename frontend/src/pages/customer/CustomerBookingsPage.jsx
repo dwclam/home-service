@@ -6,8 +6,6 @@ import {
   Ban,
   Timer,
   Eye,
-  LifeBuoy,
-  RefreshCw,
   AlertCircle,
   Star,
   CreditCard,
@@ -16,12 +14,14 @@ import toast from 'react-hot-toast'
 
 import {
   getMyCustomerBookings,
+  getBookingDetail,
   cancelCustomerBooking,
   evaluateCancellationPolicy,
 } from '../../features/booking/api'
 import { BOOKING_STATUS } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
+import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
 import { CancelBookingModal } from '../../features/booking/components/CancelBookingModal'
@@ -29,17 +29,22 @@ import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
 
-const STATUS_TABS = [
+const PRIMARY_STATUS_TABS = [
   { key: 'ALL', label: 'Tất cả' },
   { key: BOOKING_STATUS.PENDING_PROVIDER, label: 'Chờ xác nhận' },
   { key: BOOKING_STATUS.PENDING_DEPOSIT, label: 'Chờ đặt cọc' },
   { key: BOOKING_STATUS.CONFIRMED, label: 'Đã xác nhận' },
-  { key: BOOKING_STATUS.IN_PROGRESS, label: 'Đang thực hiện' },
   { key: BOOKING_STATUS.COMPLETED, label: 'Hoàn thành' },
-  { key: BOOKING_STATUS.CANCELLED, label: 'Đã hủy' },
-  { key: BOOKING_STATUS.REJECTED, label: 'Từ chối' },
-  { key: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
 ]
+
+const SECONDARY_STATUS_OPTIONS = [
+  { value: BOOKING_STATUS.IN_PROGRESS, label: 'Đang thực hiện' },
+  { value: BOOKING_STATUS.CANCELLED, label: 'Đã hủy' },
+  { value: BOOKING_STATUS.REJECTED, label: 'Từ chối' },
+  { value: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
+]
+
+const SECONDARY_STATUS_KEYS = new Set(SECONDARY_STATUS_OPTIONS.map((o) => o.value))
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
@@ -51,6 +56,86 @@ const formatCountdown = (targetIso, nowMs) => {
   const mins = Math.floor(diffSec / 60)
   const secs = diffSec % 60
   return `Còn ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} để phản hồi`
+}
+
+const hasInlineBalanceFields = (booking) =>
+  booking.balancePaid !== undefined ||
+  booking.paymentSummary?.balancePaid !== undefined ||
+  booking.balancePaymentStatus !== undefined ||
+  booking.remainingAmountVnd !== undefined ||
+  booking.grossCollectedVnd !== undefined
+
+const resolveCompletedBalanceState = (booking, detailSnapshot) => {
+  if (booking.status !== BOOKING_STATUS.COMPLETED) {
+    return { hasUnpaidBalance: false, remainingAmount: 0 }
+  }
+
+  if (
+    booking.balancePaid === false ||
+    booking.paymentSummary?.balancePaid === false ||
+    booking.balancePaymentStatus === 'UNPAID'
+  ) {
+    const remaining =
+      booking.remainingAmountVnd ??
+      booking.balanceAmountVnd ??
+      (booking.grossCollectedVnd != null && booking.totalAmountVnd != null
+        ? Math.max(0, Number(booking.totalAmountVnd) - Number(booking.grossCollectedVnd))
+        : Math.max(
+            0,
+            Number(booking.totalAmountVnd || 0) - Number(booking.depositAmountVnd || 0)
+          ))
+    return {
+      hasUnpaidBalance: Number(remaining) > 0,
+      remainingAmount: Number(remaining || 0),
+    }
+  }
+
+  if (
+    booking.remainingAmountVnd != null &&
+    Number(booking.remainingAmountVnd) > 0
+  ) {
+    return {
+      hasUnpaidBalance: true,
+      remainingAmount: Number(booking.remainingAmountVnd),
+    }
+  }
+
+  if (
+    booking.grossCollectedVnd != null &&
+    booking.totalAmountVnd != null &&
+    Number(booking.grossCollectedVnd) < Number(booking.totalAmountVnd)
+  ) {
+    return {
+      hasUnpaidBalance: true,
+      remainingAmount:
+        Number(booking.totalAmountVnd) - Number(booking.grossCollectedVnd),
+    }
+  }
+
+  if (
+    booking.balancePaid === true ||
+    booking.paymentSummary?.balancePaid === true
+  ) {
+    return { hasUnpaidBalance: false, remainingAmount: 0 }
+  }
+
+  if (detailSnapshot) {
+    const balancePaid = detailSnapshot.paymentSummary?.balancePaid
+    const paidAmount = Number(detailSnapshot.paymentSummary?.paidAmountVnd ?? 0)
+    const remainingFromDetail =
+      detailSnapshot.balanceAmountVnd ??
+      Math.max(
+        0,
+        Number(detailSnapshot.totalAmountVnd ?? booking.totalAmountVnd ?? 0) -
+          paidAmount
+      )
+    return {
+      hasUnpaidBalance: balancePaid === false && Number(remainingFromDetail) > 0,
+      remainingAmount: Number(remainingFromDetail || 0),
+    }
+  }
+
+  return { hasUnpaidBalance: false, remainingAmount: 0 }
 }
 
 export const CustomerBookingsPage = () => {
@@ -72,6 +157,7 @@ export const CustomerBookingsPage = () => {
   const [errorMessage, setErrorMessage] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [cancellingBooking, setCancellingBooking] = useState(null)
+  const [completedDetailsById, setCompletedDetailsById] = useState({})
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -114,6 +200,35 @@ export const CustomerBookingsPage = () => {
     }
   }, [statusFilter, currentPage, reloadTick])
 
+  // Bổ sung trạng thái thanh toán 70% cho các đơn Hoàn thành nếu DTO danh sách chưa đính kèm sẵn
+  useEffect(() => {
+    const completedToCheck = (pageData.items || []).filter(
+      (item) =>
+        item.status === BOOKING_STATUS.COMPLETED && !hasInlineBalanceFields(item)
+    )
+    if (completedToCheck.length === 0) return undefined
+
+    let isMounted = true
+    Promise.allSettled(
+      completedToCheck.map((item) => getBookingDetail(item.id))
+    ).then((results) => {
+      if (!isMounted) return
+      const nextMap = {}
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled' && result.value) {
+          nextMap[completedToCheck[index].id] = result.value
+        }
+      })
+      if (Object.keys(nextMap).length > 0) {
+        setCompletedDetailsById((prev) => ({ ...prev, ...nextMap }))
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [pageData.items, reloadTick])
+
   const handleConfirmCancel = async (bookingId, { version, reason }) => {
     try {
       const result = await cancelCustomerBooking(bookingId, { version, reason })
@@ -138,6 +253,7 @@ export const CustomerBookingsPage = () => {
   }
 
   const bookings = pageData.items || []
+  const isSecondarySelected = SECONDARY_STATUS_KEYS.has(statusFilter)
 
   return (
     <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
@@ -147,50 +263,63 @@ export const CustomerBookingsPage = () => {
             Đơn đặt của tôi
           </h1>
 
-          <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
-              onClick={loadBookings}
-              disabled={isLoading}
-            >
-              Làm mới
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
-              onClick={() => navigate('/booking/new')}
-            >
-              Đặt lịch mới
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+            onClick={() => navigate('/booking/new')}
+          >
+            Đặt lịch mới
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {STATUS_TABS.map((tab) => {
-            const active = statusFilter === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.key)
-                  setCurrentPage(0)
-                }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PRIMARY_STATUS_TABS.map((tab) => {
+              const active = statusFilter === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.key)
+                    setCurrentPage(0)
+                  }}
+                  className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-primary-500 text-white'
+                      : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="w-full sm:w-48 shrink-0">
+            <Select
+              aria-label="Lọc trạng thái khác"
+              value={isSecondarySelected ? statusFilter : ''}
+              onChange={(e) => {
+                setStatusFilter(e.target.value || 'ALL')
+                setCurrentPage(0)
+              }}
+              className={`h-9 text-xs ${
+                isSecondarySelected
+                  ? 'border-primary-500 text-ink font-semibold'
+                  : ''
+              }`}
+            >
+              <option value="">Trạng thái khác</option>
+              {SECONDARY_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
 
         {errorMessage ? (
@@ -243,6 +372,10 @@ export const CustomerBookingsPage = () => {
               const isHighlighted =
                 highlightBookingId &&
                 String(highlightBookingId) === String(booking.id)
+              const balanceState = resolveCompletedBalanceState(
+                booking,
+                completedDetailsById[booking.id]
+              )
 
               return (
                 <article
@@ -276,12 +409,17 @@ export const CustomerBookingsPage = () => {
 
                     <div className="sm:text-right shrink-0 space-y-0.5">
                       <p className="text-xs text-neutral-500">Tổng giá trị đơn</p>
-                      <p className="text-lg font-bold text-primary-600 tabular-nums">
+                      <p className="text-lg font-bold text-ink tabular-nums">
                         {formatVnd(booking.totalAmountVnd)}
                       </p>
                       {booking.depositAmountVnd != null && (
                         <p className="text-xs text-neutral-500 tabular-nums">
                           Tiền cọc: {formatVnd(booking.depositAmountVnd)}
+                        </p>
+                      )}
+                      {balanceState.hasUnpaidBalance && (
+                        <p className="text-xs font-semibold text-red-600 tabular-nums">
+                          Còn thanh toán: {formatVnd(balanceState.remainingAmount)}
                         </p>
                       )}
                     </div>
@@ -290,7 +428,7 @@ export const CustomerBookingsPage = () => {
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-neutral-600">
                     <div className="flex flex-wrap items-center gap-4">
                       <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-primary-600" />
+                        <Calendar className="w-4 h-4 text-neutral-400" aria-hidden="true" />
                         <strong className="text-ink tabular-nums">
                           {formatDateTimeVi(booking.startsAt)}
                         </strong>
@@ -325,10 +463,28 @@ export const CustomerBookingsPage = () => {
                         </Button>
                       )}
 
-                      {booking.status === BOOKING_STATUS.COMPLETED && (
+                      {balanceState.hasUnpaidBalance && (
                         <Button
                           type="button"
                           variant="primary"
+                          size="sm"
+                          leftIcon={
+                            <CreditCard className="w-4 h-4" aria-hidden="true" />
+                          }
+                          onClick={() =>
+                            navigate(`/customer/bookings/${booking.id}#balance`)
+                          }
+                        >
+                          Thanh toán 70%
+                        </Button>
+                      )}
+
+                      {booking.status === BOOKING_STATUS.COMPLETED && (
+                        <Button
+                          type="button"
+                          variant={
+                            balanceState.hasUnpaidBalance ? 'secondary' : 'primary'
+                          }
                           size="sm"
                           leftIcon={<Star className="w-4 h-4" aria-hidden="true" />}
                           onClick={() =>
@@ -338,18 +494,6 @@ export const CustomerBookingsPage = () => {
                           Đánh giá
                         </Button>
                       )}
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
-                        onClick={() =>
-                          navigate(`/customer/complaints?bookingId=${booking.id}`)
-                        }
-                      >
-                        Hỗ trợ
-                      </Button>
 
                       <Button
                         type="button"
@@ -364,10 +508,11 @@ export const CustomerBookingsPage = () => {
                       {policy.canCancel && (
                         <Button
                           type="button"
-                          variant="danger"
+                          variant="ghost"
                           size="sm"
                           leftIcon={<Ban className="w-4 h-4" aria-hidden="true" />}
                           onClick={() => setCancellingBooking(booking)}
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
                         >
                           Hủy đơn
                         </Button>

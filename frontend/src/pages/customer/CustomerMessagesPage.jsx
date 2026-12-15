@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronRight,
   ClipboardList,
-  ExternalLink,
   Loader2,
   MapPin,
   MessageCircle,
@@ -800,7 +800,7 @@ export const CustomerMessagesPage = () => {
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
                     >
                       <span>Hồ sơ NCC</span>
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </Link>
                   )}
                 </div>

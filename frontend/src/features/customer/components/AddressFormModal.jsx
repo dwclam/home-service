@@ -155,8 +155,8 @@ export const AddressFormModal = ({
         }
       }}
     >
-      <div className="bg-white rounded-lg border border-neutral-200 shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-100">
+      <div className="bg-white rounded-lg border border-neutral-200 shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden overscroll-contain">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-100 shrink-0">
           <h2
             id="address-modal-title"
             className="font-display text-lg font-bold text-ink"
@@ -174,7 +174,8 @@ export const AddressFormModal = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0" noValidate>
+          <div className="overflow-y-auto flex-1 p-6 space-y-5 overscroll-contain">
           <div className="space-y-3">
             <FormField
               label="Tên gợi nhớ"
@@ -293,8 +294,9 @@ export const AddressFormModal = ({
               placeholder="Ví dụ: Gửi xe tầng hầm B1, bấm chuông phòng 1204"
             />
           </FormField>
+          </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-100">
+          <div className="shrink-0 px-6 py-4 border-t border-neutral-100 bg-white flex items-center justify-end gap-2.5">
             <Button
               type="button"
               variant="secondary"
