@@ -22,6 +22,7 @@ import { ROLES, ROLE_DEFAULT_ROUTES } from '../constants/roles'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
+import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
 
 const navLinks = [
   { label: 'Dịch vụ', to: '/services' },
@@ -50,6 +51,7 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   const { isAuthenticated, account, clearAuth } = useAuthStore()
+  const unreadChatCount = useUnreadChatCount(ROLES.CUSTOMER)
 
   const handleLogout = async () => {
     setMenuOpen(false)
@@ -97,6 +99,7 @@ function Header() {
           label: 'Tin nhắn',
           to: '/customer/messages',
           icon: MessageCircle,
+          badge: unreadChatCount,
         },
         {
           label: 'Hỗ trợ & Khiếu nại',
@@ -162,24 +165,63 @@ function Header() {
                 </Link>
               </>
             ) : (
-              <AccountMenu
-                account={account}
-                fallbackName="Khách hàng"
-                menuLinks={accountMenuLinks}
-                onLogout={handleLogout}
-              />
+              <>
+                <Link
+                  to="/customer/messages"
+                  aria-label={
+                    unreadChatCount > 0
+                      ? `Tin nhắn (${unreadChatCount} chưa đọc)`
+                      : 'Tin nhắn'
+                  }
+                  title="Tin nhắn"
+                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 text-neutral-700 hover:bg-neutral-100 hover:text-ink transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                >
+                  <MessageCircle className="w-[18px] h-[18px]" aria-hidden="true" />
+                  {unreadChatCount > 0 && (
+                    <span className="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  )}
+                </Link>
+                <AccountMenu
+                  account={account}
+                  fallbackName="Khách hàng"
+                  menuLinks={accountMenuLinks}
+                  onLogout={handleLogout}
+                />
+              </>
             )}
           </div>
 
-          <button
-            type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-md border border-neutral-200 lg:hidden cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
-            aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            {isAuthenticated && (
+              <Link
+                to="/customer/messages"
+                aria-label={
+                  unreadChatCount > 0
+                    ? `Tin nhắn (${unreadChatCount} chưa đọc)`
+                    : 'Tin nhắn'
+                }
+                className="relative flex h-10 w-10 items-center justify-center rounded-md border border-neutral-200 text-neutral-700 hover:bg-neutral-50 sm:hidden"
+              >
+                <MessageCircle className="w-[18px] h-[18px]" aria-hidden="true" />
+                {unreadChatCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
+              </Link>
+            )}
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center rounded-md border border-neutral-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+              aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          </div>
         </div>
 
         {menuOpen && (
@@ -253,6 +295,7 @@ function Header() {
 
                   {accountMenuLinks.map((item) => {
                     const Icon = item.icon
+                    const badgeCount = Number(item.badge || 0)
                     return (
                       <Link
                         key={item.to}
@@ -262,6 +305,11 @@ function Header() {
                       >
                         {Icon && <Icon className="w-4 h-4 text-primary-600" />}
                         <span>{item.label}</span>
+                        {badgeCount > 0 && (
+                          <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums">
+                            {badgeCount > 99 ? '99+' : badgeCount}
+                          </span>
+                        )}
                       </Link>
                     )
                   })}

@@ -200,6 +200,74 @@ export const CustomerBookingsPage = () => {
     }
   }, [statusFilter, currentPage, reloadTick])
 
+  // Tự động đồng bộ danh sách ngầm mỗi 8 giây (và khi quay lại tab) nếu còn đơn đang chờ xử lý
+  useEffect(() => {
+    const activeStatuses = new Set([
+      BOOKING_STATUS.PENDING_PROVIDER,
+      BOOKING_STATUS.PENDING_DEPOSIT,
+      BOOKING_STATUS.CONFIRMED,
+      BOOKING_STATUS.IN_PROGRESS,
+    ])
+    const hasActiveBooking = (pageData.items || []).some((item) =>
+      activeStatuses.has(item.status)
+    )
+    if (!hasActiveBooking) return undefined
+
+    let isMounted = true
+    let inFlight = false
+
+    const syncListSilently = async () => {
+      if (inFlight || !isMounted) return
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState !== 'visible'
+      ) {
+        return
+      }
+      inFlight = true
+      try {
+        const res = await getMyCustomerBookings({
+          status: statusFilter,
+          page: currentPage,
+          size: PAGE_SIZE,
+        })
+        if (isMounted) {
+          setPageData(res.pageData)
+        }
+      } catch {
+        // Bỏ qua lỗi mạng thoáng qua
+      } finally {
+        inFlight = false
+      }
+    }
+
+    const timer = setInterval(syncListSilently, 8000)
+    const handleTabReturn = () => {
+      if (
+        typeof document === 'undefined' ||
+        document.visibilityState === 'visible'
+      ) {
+        syncListSilently()
+      }
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleTabReturn)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleTabReturn)
+    }
+    return () => {
+      isMounted = false
+      clearInterval(timer)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleTabReturn)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleTabReturn)
+      }
+    }
+  }, [pageData.items, statusFilter, currentPage])
+
   // Bổ sung trạng thái thanh toán 70% cho các đơn Hoàn thành nếu DTO danh sách chưa đính kèm sẵn
   useEffect(() => {
     const completedToCheck = (pageData.items || []).filter(

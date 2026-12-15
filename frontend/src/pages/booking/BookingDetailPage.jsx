@@ -190,6 +190,79 @@ export const BookingDetailPage = () => {
     }
   }, [bookingId])
 
+  // Tự động đồng bộ trạng thái ngầm mỗi 5 giây (và khi quay lại tab) để khách thấy ngay khi thợ chấp nhận / bắt đầu / hoàn thành mà không cần F5
+  useEffect(() => {
+    const activeStatuses = new Set([
+      'PENDING_PROVIDER',
+      'PENDING_DEPOSIT',
+      'CONFIRMED',
+      'IN_PROGRESS',
+    ])
+    if (!bookingId || !booking?.status || !activeStatuses.has(booking.status)) {
+      return undefined
+    }
+
+    let isMounted = true
+    let inFlight = false
+    const currentStatus = booking.status
+    const currentVersion = booking.version
+
+    const syncSilently = async () => {
+      if (inFlight || !isMounted) return
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState !== 'visible'
+      ) {
+        return
+      }
+      inFlight = true
+      try {
+        const fresh = await getBookingDetail(bookingId)
+        if (!isMounted || !fresh) return
+        setDepositNowMs(Date.now())
+        setBooking(fresh)
+        if (
+          fresh.status !== currentStatus ||
+          fresh.version !== currentVersion
+        ) {
+          setPaymentsReloadTick((prev) => prev + 1)
+        }
+      } catch {
+        // Bỏ qua lỗi mạng thoáng qua khi đồng bộ ngầm
+      } finally {
+        inFlight = false
+      }
+    }
+
+    const timer = setInterval(syncSilently, 5000)
+    const handleTabReturn = () => {
+      if (
+        typeof document === 'undefined' ||
+        document.visibilityState === 'visible'
+      ) {
+        syncSilently()
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleTabReturn)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleTabReturn)
+    }
+
+    return () => {
+      isMounted = false
+      clearInterval(timer)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleTabReturn)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleTabReturn)
+      }
+    }
+  }, [bookingId, booking?.status, booking?.version])
+
   // Tải lịch sử thanh toán & hoàn tiền của đơn độc lập (không làm trắng trang nếu lỗi phụ)
   useEffect(() => {
     if (!bookingId) return undefined
@@ -668,7 +741,7 @@ export const BookingDetailPage = () => {
                     <span>Thời gian còn lại để thợ phản hồi</span>
                   </p>
                   <p className="text-xs text-neutral-500">
-                    Nếu thợ không phản hồi trước thời hạn, đơn sẽ tự động hủy và hoàn cọc 100%.
+                    Nếu nhà cung cấp không phản hồi trước thời hạn, yêu cầu sẽ tự động hết hạn.
                   </p>
                 </div>
 

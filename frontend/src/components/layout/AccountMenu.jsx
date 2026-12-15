@@ -77,6 +77,19 @@ export const AccountMenu = ({
           <div className="py-1">
             {menuLinks.map((item) => {
               const Icon = item.icon
+              const badgeCount = Number(item.badge || 0)
+              const content = (
+                <>
+                  {Icon && <Icon className="w-4 h-4 text-primary-600 shrink-0" />}
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {badgeCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums shrink-0">
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
+                </>
+              )
+
               if (item.to) {
                 return (
                   <Link
@@ -86,8 +99,7 @@ export const AccountMenu = ({
                     onClick={() => setIsOpen(false)}
                     className="w-full flex items-center gap-2 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors text-left focus-visible:outline-none focus-visible:bg-neutral-50"
                   >
-                    {Icon && <Icon className="w-4 h-4 text-primary-600 shrink-0" />}
-                    <span>{item.label}</span>
+                    {content}
                   </Link>
                 )
               }
@@ -100,8 +112,7 @@ export const AccountMenu = ({
                   onClick={() => setIsOpen(false)}
                   className="w-full flex items-center gap-2 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors text-left focus-visible:outline-none focus-visible:bg-neutral-50"
                 >
-                  {Icon && <Icon className="w-4 h-4 text-primary-600 shrink-0" />}
-                  <span>{item.label}</span>
+                  {content}
                 </a>
               )
             })}

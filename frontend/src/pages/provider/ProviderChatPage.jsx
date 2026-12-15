@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Search,
   Send,
-  RefreshCw,
   MessageSquare,
   Phone,
   Lock,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
+import { useAuthStore } from '../../features/auth/authStore'
 import {
   openProviderConversation,
   getProviderConversations,
@@ -22,6 +22,8 @@ import {
   sendProviderConversationMessage,
   markProviderConversationRead,
 } from '../../features/chat/providerChatApi'
+import { subscribeChatEvents } from '../../lib/chatSocket'
+import { notifyUnreadChatSync } from '../../features/chat/useUnreadChatCount'
 import { sendSupportMessageSchema } from '../../features/support/schemas'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -29,10 +31,17 @@ import { formatDateTimeVi } from '../../lib/date'
 
 const formatTimeVi = (isoStr) => formatDateTimeVi(isoStr, '')
 
+const truncatePreview = (text, maxLength = 120) => {
+  if (!text) return ''
+  const clean = String(text).trim()
+  return clean.length <= maxLength ? clean : `${clean.slice(0, maxLength - 3)}...`
+}
+
 export const ProviderChatPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const bookingIdParam = searchParams.get('bookingId')
   const conversationIdParam = searchParams.get('conversationId')
+  const account = useAuthStore((state) => state.account)
 
   const [conversations, setConversations] = useState([])
   const [keyword, setKeyword] = useState('')
@@ -54,6 +63,40 @@ export const ProviderChatPage = () => {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [scrollTrigger, setScrollTrigger] = useState(0)
   const bottomRef = useRef(null)
+  const conversationsRef = useRef(conversations)
+
+  useEffect(() => {
+    conversationsRef.current = conversations
+  }, [conversations])
+
+  const upsertConversationPreview = useCallback(
+    (convId, message, { incrementUnread = false, clearUnread = false } = {}) => {
+      const targetId = String(convId)
+      const previewText = truncatePreview(message?.body || '')
+      const msgTime = message?.createdAt || new Date().toISOString()
+
+      setConversations((prev) => {
+        const idx = prev.findIndex((item) => String(item.id) === targetId)
+        if (idx === -1) return prev
+        const target = prev[idx]
+        const nextUnread = clearUnread
+          ? 0
+          : incrementUnread
+            ? Number(target.unreadCount || 0) + 1
+            : Number(target.unreadCount || 0)
+        const updated = {
+          ...target,
+          lastMessageId: message?.id ?? target.lastMessageId,
+          lastMessagePreview: previewText || target.lastMessagePreview,
+          lastMessageAt: msgTime,
+          updatedAt: msgTime,
+          unreadCount: nextUnread,
+        }
+        return [updated, ...prev.filter((_, i) => i !== idx)]
+      })
+    },
+    []
+  )
 
   const {
     register,
@@ -139,13 +182,20 @@ export const ProviderChatPage = () => {
           getProviderConversationMessages(selectedId, { limit: 30 }),
         ])
         if (!isMounted) return
+        const loadedItems = msgRes?.items || []
         setActiveDetail(detailRes)
-        setMessages(msgRes?.items || [])
+        setMessages(loadedItems)
         setCanSendMessage(Boolean(msgRes?.canSendMessage ?? detailRes?.canSendMessage))
         setHasMore(Boolean(msgRes?.hasMore))
         setNextBeforeId(msgRes?.nextBeforeId || null)
         setLastMessageId(msgRes?.lastMessageId || null)
         setScrollTrigger((prev) => prev + 1)
+
+        if (loadedItems.length > 0) {
+          upsertConversationPreview(selectedId, loadedItems[loadedItems.length - 1], {
+            clearUnread: detailRes?.unreadCount > 0,
+          })
+        }
 
         if (detailRes?.unreadCount > 0) {
           markProviderConversationRead(selectedId)
@@ -156,6 +206,7 @@ export const ProviderChatPage = () => {
                   c.id === selectedId ? { ...c, unreadCount: 0 } : c
                 )
               )
+              notifyUnreadChatSync()
             })
             .catch(() => {})
         }
@@ -175,7 +226,7 @@ export const ProviderChatPage = () => {
     return () => {
       isMounted = false
     }
-  }, [selectedId])
+  }, [selectedId, upsertConversationPreview])
 
   useEffect(() => {
     if (scrollTrigger > 0) {
@@ -183,7 +234,87 @@ export const ProviderChatPage = () => {
     }
   }, [scrollTrigger])
 
-  // Polling tin nhắn mới mỗi 6 giây cho cuộc hội thoại đang mở
+  // Nhận tin nhắn realtime qua WebSocket STOMP /ws (cập nhật cả khung chat lẫn preview bên trái tức thì)
+  useEffect(() => {
+    const unsubscribe = subscribeChatEvents({
+      onMessage: (event) => {
+        if (!event || event.conversationType !== 'PROVIDER' || !event.message) {
+          return
+        }
+        const msg = event.message
+        const eventConvId = String(event.conversationId)
+        const isCurrentOpen =
+          selectedId != null && String(selectedId) === eventConvId
+        const isFromSelf =
+          account?.id != null &&
+          msg.senderId != null &&
+          String(msg.senderId) === String(account.id)
+
+        if (isCurrentOpen) {
+          setMessages((prev) =>
+            prev.some((m) => String(m.id) === String(msg.id)) ? prev : [...prev, msg]
+          )
+          if (msg.id) {
+            setLastMessageId(msg.id)
+          }
+          setScrollTrigger((prev) => prev + 1)
+
+          if (
+            !isFromSelf &&
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'visible'
+          ) {
+            markProviderConversationRead(selectedId)
+              .then(() => notifyUnreadChatSync())
+              .catch(() => {})
+          }
+        }
+
+        const existsInList = conversationsRef.current.some(
+          (item) => String(item.id) === eventConvId
+        )
+        if (existsInList) {
+          const shouldIncrementUnread =
+            !isFromSelf &&
+            (!isCurrentOpen ||
+              (typeof document !== 'undefined' &&
+                document.visibilityState !== 'visible'))
+          upsertConversationPreview(eventConvId, msg, {
+            incrementUnread: shouldIncrementUnread,
+            clearUnread: !isFromSelf && isCurrentOpen && !shouldIncrementUnread,
+          })
+        } else {
+          setListReloadTick((prev) => prev + 1)
+        }
+      },
+      onReadReceipt: (event) => {
+        if (!event || event.conversationType !== 'PROVIDER') return
+        const isSelfReader =
+          account?.id != null &&
+          event.readerAccountId != null &&
+          String(event.readerAccountId) === String(account.id)
+        if (isSelfReader) {
+          setConversations((prev) =>
+            prev.map((item) =>
+              String(item.id) === String(event.conversationId)
+                ? { ...item, unreadCount: 0 }
+                : item
+            )
+          )
+          notifyUnreadChatSync()
+        }
+      },
+      onReconnect: () => {
+        setListReloadTick((prev) => prev + 1)
+      },
+    })
+
+    return () => {
+      unsubscribe()
+    }
+  }, [selectedId, account?.id, upsertConversationPreview])
+
+  // Fallback polling tin nhắn mới mỗi 6 giây cho cuộc hội thoại đang mở
   useEffect(() => {
     if (!selectedId) return
     const timer = setInterval(async () => {
@@ -193,16 +324,20 @@ export const ProviderChatPage = () => {
           limit: 30,
         })
         if (Array.isArray(res?.items) && res.items.length > 0) {
+          const latestMsg = res.items[res.items.length - 1]
           setMessages((prev) => {
-            const existingIds = new Set(prev.map((m) => m.id))
-            const fresh = res.items.filter((m) => !existingIds.has(m.id))
+            const existingIds = new Set(prev.map((m) => String(m.id)))
+            const fresh = res.items.filter((m) => !existingIds.has(String(m.id)))
             return fresh.length > 0 ? [...prev, ...fresh] : prev
           })
           if (res.lastMessageId) {
             setLastMessageId(res.lastMessageId)
           }
-          markProviderConversationRead(selectedId).catch(() => {})
-          setListReloadTick((prev) => prev + 1)
+          upsertConversationPreview(selectedId, latestMsg, { clearUnread: true })
+          setScrollTrigger((prev) => prev + 1)
+          markProviderConversationRead(selectedId)
+            .then(() => notifyUnreadChatSync())
+            .catch(() => {})
         }
       } catch {
         // Bỏ qua lỗi mạng thoáng qua khi polling
@@ -210,7 +345,7 @@ export const ProviderChatPage = () => {
     }, 6000)
 
     return () => clearInterval(timer)
-  }, [selectedId, lastMessageId])
+  }, [selectedId, lastMessageId, upsertConversationPreview])
 
   const handleSelectConversation = (convId) => {
     if (convId === selectedId) return
@@ -251,14 +386,16 @@ export const ProviderChatPage = () => {
         body: values.body,
       })
       setMessages((prev) =>
-        prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+        prev.some((m) => String(m.id) === String(sent.id)) ? prev : [...prev, sent]
       )
       if (sent?.id) {
         setLastMessageId(sent.id)
       }
+      upsertConversationPreview(selectedId, sent || { body: values.body }, {
+        clearUnread: true,
+      })
       reset({ body: '' })
       setScrollTrigger((prev) => prev + 1)
-      setListReloadTick((prev) => prev + 1)
     } catch (error) {
       toast.error(
         error?.response?.data?.message || 'Không thể gửi tin nhắn lúc này.'
@@ -268,22 +405,10 @@ export const ProviderChatPage = () => {
 
   return (
     <div className="space-y-5 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
         <h1 className="font-display text-2xl font-bold text-ink">
           Tin nhắn với khách hàng
         </h1>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={() => {
-            setIsLoadingList(true)
-            setListReloadTick((prev) => prev + 1)
-          }}
-        >
-          Làm mới
-        </Button>
       </div>
 
       <div className="bg-white border border-neutral-200 rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[580px]">
@@ -371,8 +496,8 @@ export const ProviderChatPage = () => {
                         {conv.lastMessagePreview || 'Bắt đầu cuộc trò chuyện...'}
                       </p>
                       {conv.unreadCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary-500 text-white text-[11px] font-semibold tabular-nums shrink-0">
-                          {conv.unreadCount}
+                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums shrink-0">
+                          {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
                         </span>
                       )}
                     </div>

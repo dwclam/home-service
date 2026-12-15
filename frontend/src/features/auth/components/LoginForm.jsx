@@ -190,12 +190,19 @@ export const LoginForm = () => {
         </Link>
       </p>
 
-      <div className="pt-3 border-t border-neutral-100 text-center text-xs text-neutral-500 font-sans">
+      <div className="pt-3 border-t border-neutral-100 flex items-center justify-center gap-3 text-xs text-neutral-500 font-sans">
         <Link
           to="/provider/login"
           className="hover:text-primary-600 transition-colors font-medium"
         >
           Đăng nhập Đối tác
+        </Link>
+        <span className="text-neutral-300" aria-hidden="true">·</span>
+        <Link
+          to="/admin/login"
+          className="hover:text-primary-600 transition-colors font-medium"
+        >
+          Quản trị viên
         </Link>
       </div>
     </form>

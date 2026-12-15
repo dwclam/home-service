@@ -8,7 +8,6 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  SlidersHorizontal,
   LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -21,6 +20,7 @@ import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { Select } from '../../components/ui/Select'
 
 const CITIES = [
   { value: '', label: 'Tất cả khu vực' },
@@ -35,11 +35,16 @@ const SORT_OPTIONS = [
   { value: 'PRICE_DESC', label: 'Giá cao đến thấp' },
 ]
 
-const PRICE_PRESETS = [
-  { id: 'under-200k', label: 'Dưới 200k', min: '', max: '200000' },
-  { id: '200k-500k', label: '200k – 500k', min: '200000', max: '500000' },
-  { id: 'over-500k', label: 'Trên 500k', min: '500000', max: '' },
-]
+const PRICE_SLIDER_MIN = 0
+const PRICE_SLIDER_MAX = 2000000
+const PRICE_SLIDER_STEP = 50000
+
+const clampPrice = (raw, fallback) => {
+  if (raw === '' || raw === null || raw === undefined) return fallback
+  const num = Number(raw)
+  if (!Number.isFinite(num)) return fallback
+  return Math.min(PRICE_SLIDER_MAX, Math.max(PRICE_SLIDER_MIN, num))
+}
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
@@ -99,6 +104,21 @@ export const ServiceSearchPage = () => {
     setKeywordInput(keywordParam)
   }
 
+  // Local state cho thanh kéo khoảng giá (đồng bộ khi URL thay đổi từ ngoài)
+  const urlMinVal = clampPrice(minPriceParam, PRICE_SLIDER_MIN)
+  const urlMaxVal = Math.max(
+    urlMinVal,
+    clampPrice(maxPriceParam, PRICE_SLIDER_MAX)
+  )
+  const priceSyncKey = `${minPriceParam}|${maxPriceParam}`
+  const [prevPriceSyncKey, setPrevPriceSyncKey] = useState(priceSyncKey)
+  const [priceRange, setPriceRange] = useState([urlMinVal, urlMaxVal])
+
+  if (priceSyncKey !== prevPriceSyncKey) {
+    setPrevPriceSyncKey(priceSyncKey)
+    setPriceRange([urlMinVal, urlMaxVal])
+  }
+
   const [categories, setCategories] = useState([])
   const [servicesData, setServicesData] = useState({
     items: [],
@@ -109,7 +129,6 @@ export const ServiceSearchPage = () => {
   })
   const [loadedQueryKey, setLoadedQueryKey] = useState('')
   const [authRequired, setAuthRequired] = useState(false)
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
 
   const canQueryCustomerCatalog =
     isInitialized &&
@@ -158,6 +177,22 @@ export const ServiceSearchPage = () => {
       })
     },
     [setSearchParams]
+  )
+
+  // Commit giá trị thanh kéo lên URL (tránh bắn API liên tục khi đang kéo)
+  const commitPriceRange = useCallback(
+    (nextMin, nextMax) => {
+      const normalizedMin = nextMin > PRICE_SLIDER_MIN ? String(nextMin) : ''
+      const normalizedMax = nextMax < PRICE_SLIDER_MAX ? String(nextMax) : ''
+      if (normalizedMin !== minPriceParam || normalizedMax !== maxPriceParam) {
+        updateParams({
+          minPrice: normalizedMin,
+          maxPrice: normalizedMax,
+          page: 0,
+        })
+      }
+    },
+    [minPriceParam, maxPriceParam, updateParams]
   )
 
   // Tải danh sách dịch vụ (chỉ gọi khi bootstrap xong và đúng phiên Khách hàng)
@@ -232,74 +267,37 @@ export const ServiceSearchPage = () => {
 
   const handleResetFilters = () => {
     setKeywordInput('')
+    setPriceRange([PRICE_SLIDER_MIN, PRICE_SLIDER_MAX])
     setSearchParams({})
   }
 
-  // Cây danh mục phẳng + ánh xạ tìm danh mục cha
-  const { categoryNameById, parentIdByChildId } = useMemo(() => {
+  // Cây danh mục phẳng cho Select gọn (gồm cả danh mục cha & con)
+  const { categoryOptions, categoryNameById } = useMemo(() => {
+    const options = []
     const nameMap = new Map()
-    const parentMap = new Map()
 
-    const traverse = (cats, topLevelId = null) => {
+    const traverse = (cats, depth = 0) => {
       cats.forEach((c) => {
-        const currentTopId = topLevelId ?? c.id
-        if (topLevelId !== null) {
-          parentMap.set(String(c.id), String(topLevelId))
-        }
+        const prefix = depth > 0 ? `${'— '.repeat(depth)}` : ''
+        options.push({
+          id: String(c.id),
+          label: `${prefix}${c.name}`,
+        })
         nameMap.set(String(c.id), c.name)
         if (Array.isArray(c.children) && c.children.length > 0) {
-          traverse(c.children, currentTopId)
+          traverse(c.children, depth + 1)
         }
       })
     }
 
     traverse(categories)
     return {
+      categoryOptions: options,
       categoryNameById: nameMap,
-      parentIdByChildId: parentMap,
     }
   }, [categories])
 
-  const activeTopCategoryId = useMemo(() => {
-    if (!categoryIdParam) return ''
-    return parentIdByChildId.get(String(categoryIdParam)) || String(categoryIdParam)
-  }, [categoryIdParam, parentIdByChildId])
-
-  const visibleTopCategories = useMemo(() => {
-    const top = categories.slice(0, 6)
-    if (
-      activeTopCategoryId &&
-      !top.some((c) => String(c.id) === String(activeTopCategoryId))
-    ) {
-      const activeRoot = categories.find(
-        (c) => String(c.id) === String(activeTopCategoryId)
-      )
-      if (activeRoot) {
-        return [...top.slice(0, 5), activeRoot]
-      }
-    }
-    return top
-  }, [categories, activeTopCategoryId])
-
-  const selectedParentCategory = useMemo(
-    () =>
-      categories.find((c) => String(c.id) === String(activeTopCategoryId)) ||
-      null,
-    [categories, activeTopCategoryId]
-  )
-
-  const hasChildrenInSelectedCategory = Boolean(
-    selectedParentCategory?.children?.length > 0
-  )
-
-  const isSubcategorySelected = Boolean(
-    categoryIdParam && parentIdByChildId.has(String(categoryIdParam))
-  )
-
   const hasPriceFilter = Boolean(minPriceParam || maxPriceParam)
-  const advancedFilterCount =
-    (hasPriceFilter ? 1 : 0) + (isSubcategorySelected ? 1 : 0)
-
   const isFiltering = Boolean(
     keywordParam ||
       categoryIdParam ||
@@ -311,24 +309,13 @@ export const ServiceSearchPage = () => {
   const activeCategoryLabel =
     categoryNameById.get(String(categoryIdParam)) || categoryIdParam
 
-  const handleTogglePricePreset = (preset) => {
-    const isActive =
-      minPriceParam === preset.min && maxPriceParam === preset.max
-    if (isActive) {
-      updateParams({ minPrice: '', maxPrice: '', page: 0 })
-    } else {
-      updateParams({ minPrice: preset.min, maxPrice: preset.max, page: 0 })
-    }
-  }
-
-  const handleClearAdvancedFilters = () => {
-    updateParams({
-      minPrice: '',
-      maxPrice: '',
-      categoryId: isSubcategorySelected ? activeTopCategoryId : categoryIdParam,
-      page: 0,
-    })
-  }
+  const [sliderMin, sliderMax] = priceRange
+  const minPercent =
+    ((sliderMin - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) *
+    100
+  const maxPercent =
+    ((sliderMax - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) *
+    100
 
   return (
     <div
@@ -356,17 +343,17 @@ export const ServiceSearchPage = () => {
           )}
         </div>
 
-        {/* Toolbar Progressive Disclosure */}
+        {/* Thanh tìm kiếm & lọc gọn trực tiếp (không nút Bộ lọc, không chip thừa) */}
         {!needsCustomerLogin && (
-          <div className="space-y-3.5 rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
-            {/* Hàng 1: Tìm kiếm + Khu vực + Sắp xếp + Bộ lọc */}
+          <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
+            {/* Hàng 1: Ô tìm kiếm + Danh mục + Khu vực + Sắp xếp */}
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
               <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
                 <div className="relative flex-1">
                   <Input
                     value={keywordInput}
                     onChange={(e) => setKeywordInput(e.target.value)}
-                    placeholder="Tìm tên dịch vụ, nhu cầu hoặc nhà cung cấp (ví dụ: điều hòa, sửa nước, dọn nhà...)"
+                    placeholder="Tìm tên dịch vụ, nhu cầu hoặc nhà cung cấp..."
                     leftIcon={<Search className="h-4 w-4 text-neutral-400" />}
                     rightIcon={
                       keywordInput ? (
@@ -388,254 +375,115 @@ export const ServiceSearchPage = () => {
                 </Button>
               </form>
 
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:shrink-0">
-                <select
-                  aria-label="Khu vực phục vụ"
-                  value={cityParam}
-                  onChange={(e) => updateParams({ city: e.target.value, page: 0 })}
-                  className="h-10 w-full rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-ink outline-none transition-colors hover:border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 sm:w-auto sm:min-w-[140px]"
-                >
-                  {CITIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center lg:shrink-0">
+                <div className="lg:w-48">
+                  <Select
+                    aria-label="Danh mục dịch vụ"
+                    value={categoryIdParam}
+                    onChange={(e) =>
+                      updateParams({ categoryId: e.target.value, page: 0 })
+                    }
+                  >
+                    <option value="">Tất cả danh mục</option>
+                    {categoryOptions.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
 
-                <select
-                  aria-label="Sắp xếp dịch vụ"
-                  value={sortParam}
-                  onChange={(e) => updateParams({ sort: e.target.value, page: 0 })}
-                  className="h-10 w-full rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-ink outline-none transition-colors hover:border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 sm:w-auto sm:min-w-[148px]"
-                >
-                  {SORT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="lg:w-44">
+                  <Select
+                    aria-label="Khu vực phục vụ"
+                    value={cityParam}
+                    onChange={(e) =>
+                      updateParams({ city: e.target.value, page: 0 })
+                    }
+                  >
+                    {CITIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedFilters((prev) => !prev)}
-                  aria-expanded={showAdvancedFilters}
-                  aria-controls="advanced-service-filters"
-                  className={`col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors tabular-nums cursor-pointer sm:col-span-1 sm:shrink-0 ${
-                    showAdvancedFilters || advancedFilterCount > 0
-                      ? 'border-primary-500 bg-primary-50 text-primary-700 font-semibold'
-                      : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50 hover:text-ink'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    Bộ lọc
-                    {advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ''}
-                  </span>
-                </button>
+                <div className="lg:w-48">
+                  <Select
+                    aria-label="Sắp xếp dịch vụ"
+                    value={sortParam}
+                    onChange={(e) =>
+                      updateParams({ sort: e.target.value, page: 0 })
+                    }
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </div>
             </div>
 
-            {/* Hàng 2: Chip danh mục cấp 1 tách riêng sạch thoáng, không cắt chữ */}
-            {visibleTopCategories.length > 0 && (
-              <div
-                className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3.5"
-                role="group"
-                aria-label="Lọc nhanh theo danh mục"
-              >
-                <button
-                  type="button"
-                  onClick={() => updateParams({ categoryId: '', page: 0 })}
-                  aria-pressed={!categoryIdParam}
-                  className={`h-8 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors cursor-pointer ${
-                    !categoryIdParam
-                      ? 'border-primary-500 bg-primary-500 text-white'
-                      : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-ink'
-                  }`}
-                >
-                  Tất cả
-                </button>
-
-                {visibleTopCategories.map((cat) => {
-                  const isSelected = String(activeTopCategoryId) === String(cat.id)
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() =>
-                        updateParams({ categoryId: String(cat.id), page: 0 })
-                      }
-                      aria-pressed={isSelected}
-                      className={`h-8 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'border-primary-500 bg-primary-500 text-white'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-ink'
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  )
-                })}
+            {/* Hàng 2: Thanh kéo khoảng giá gọn gàng */}
+            <div className="flex flex-col gap-2.5 border-t border-neutral-100 pt-3.5 sm:flex-row sm:items-center sm:gap-5">
+              <div className="flex items-center justify-between gap-3 sm:shrink-0">
+                <span className="text-xs font-medium text-neutral-600">
+                  Khoảng giá
+                </span>
+                <span className="text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
+                  {formatVnd(sliderMin)} –{' '}
+                  {sliderMax >= PRICE_SLIDER_MAX
+                    ? `${formatVnd(PRICE_SLIDER_MAX)}+`
+                    : formatVnd(sliderMax)}
+                </span>
               </div>
-            )}
 
-            {/* Bộ lọc nâng cao: Khoảng giá (+ danh mục con nếu danh mục cha đang chọn có danh mục con) */}
-            {showAdvancedFilters && (
-              <div
-                id="advanced-service-filters"
-                className="space-y-4 border-t border-neutral-100 pt-4"
-              >
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                  {/* Khoảng giá + mốc gợi ý nhanh */}
-                  <div
-                    className={
-                      hasChildrenInSelectedCategory
-                        ? 'space-y-3 lg:col-span-7'
-                        : 'space-y-3 lg:col-span-12'
-                    }
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-ink">
-                        Khoảng giá (VND)
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {PRICE_PRESETS.map((preset) => {
-                          const isActive =
-                            minPriceParam === preset.min &&
-                            maxPriceParam === preset.max
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              onClick={() => handleTogglePricePreset(preset)}
-                              aria-pressed={isActive}
-                              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors tabular-nums cursor-pointer ${
-                                isActive
-                                  ? 'border-primary-500 bg-primary-500 text-white'
-                                  : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300 hover:text-ink'
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="filter-min-price"
-                          className="mb-1 block text-xs font-medium text-neutral-600"
-                        >
-                          Giá từ
-                        </label>
-                        <Input
-                          id="filter-min-price"
-                          type="number"
-                          min={0}
-                          step={50000}
-                          placeholder="0"
-                          className="tabular-nums"
-                          value={minPriceParam}
-                          onChange={(e) =>
-                            updateParams({ minPrice: e.target.value, page: 0 })
-                          }
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="filter-max-price"
-                          className="mb-1 block text-xs font-medium text-neutral-600"
-                        >
-                          Đến mức giá
-                        </label>
-                        <Input
-                          id="filter-max-price"
-                          type="number"
-                          min={0}
-                          step={50000}
-                          placeholder="1.000.000"
-                          className="tabular-nums"
-                          value={maxPriceParam}
-                          onChange={(e) =>
-                            updateParams({ maxPrice: e.target.value, page: 0 })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Danh mục con: chỉ hiển thị khi danh mục cha đang chọn thực sự có danh mục con */}
-                  {hasChildrenInSelectedCategory && (
-                    <div className="space-y-3 lg:col-span-5">
-                      <span className="block text-xs font-semibold text-ink">
-                        Chuyên mục trong {selectedParentCategory.name}
-                      </span>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateParams({
-                              categoryId: String(selectedParentCategory.id),
-                              page: 0,
-                            })
-                          }
-                          aria-pressed={
-                            String(categoryIdParam) ===
-                            String(selectedParentCategory.id)
-                          }
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                            String(categoryIdParam) ===
-                            String(selectedParentCategory.id)
-                              ? 'border-primary-500 bg-primary-500 text-white'
-                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-ink'
-                          }`}
-                        >
-                          Tất cả {selectedParentCategory.name}
-                        </button>
-                        {selectedParentCategory.children.map((child) => {
-                          const isChildActive =
-                            String(categoryIdParam) === String(child.id)
-                          return (
-                            <button
-                              key={child.id}
-                              type="button"
-                              onClick={() =>
-                                updateParams({
-                                  categoryId: String(child.id),
-                                  page: 0,
-                                })
-                              }
-                              aria-pressed={isChildActive}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                isChildActive
-                                  ? 'border-primary-500 bg-primary-500 text-white'
-                                  : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-ink'
-                              }`}
-                            >
-                              {child.name}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {advancedFilterCount > 0 && (
-                  <div className="flex items-center justify-end border-t border-neutral-100 pt-3 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleClearAdvancedFilters}
-                      className="font-medium text-neutral-600 transition-colors hover:text-ink cursor-pointer"
-                    >
-                      Xóa lọc nâng cao
-                    </button>
-                  </div>
-                )}
+              <div className="relative flex h-6 flex-1 items-center">
+                <div className="h-1.5 w-full rounded-full bg-neutral-200" />
+                <div
+                  className="pointer-events-none absolute h-1.5 rounded-full bg-primary-500"
+                  style={{
+                    left: `${minPercent}%`,
+                    width: `${Math.max(0, maxPercent - minPercent)}%`,
+                  }}
+                />
+                <input
+                  type="range"
+                  aria-label="Mức giá tối thiểu"
+                  min={PRICE_SLIDER_MIN}
+                  max={PRICE_SLIDER_MAX}
+                  step={PRICE_SLIDER_STEP}
+                  value={sliderMin}
+                  onChange={(e) => {
+                    const nextMin = Math.min(Number(e.target.value), sliderMax)
+                    setPriceRange([nextMin, sliderMax])
+                  }}
+                  onMouseUp={() => commitPriceRange(sliderMin, sliderMax)}
+                  onTouchEnd={() => commitPriceRange(sliderMin, sliderMax)}
+                  onKeyUp={() => commitPriceRange(sliderMin, sliderMax)}
+                  className="price-range-input absolute inset-0 h-6 w-full"
+                />
+                <input
+                  type="range"
+                  aria-label="Mức giá tối đa"
+                  min={PRICE_SLIDER_MIN}
+                  max={PRICE_SLIDER_MAX}
+                  step={PRICE_SLIDER_STEP}
+                  value={sliderMax}
+                  onChange={(e) => {
+                    const nextMax = Math.max(Number(e.target.value), sliderMin)
+                    setPriceRange([sliderMin, nextMax])
+                  }}
+                  onMouseUp={() => commitPriceRange(sliderMin, sliderMax)}
+                  onTouchEnd={() => commitPriceRange(sliderMin, sliderMax)}
+                  onKeyUp={() => commitPriceRange(sliderMin, sliderMax)}
+                  className="price-range-input absolute inset-0 h-6 w-full"
+                />
               </div>
-            )}
+            </div>
 
             {/* Thanh bộ lọc đang áp dụng */}
             {isFiltering && (

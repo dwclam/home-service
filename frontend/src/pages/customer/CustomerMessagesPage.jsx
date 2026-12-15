@@ -22,6 +22,7 @@ import {
   sendCustomerConversationMessage,
 } from '../../features/chat/customerChatApi'
 import { subscribeChatEvents } from '../../lib/chatSocket'
+import { notifyUnreadChatSync } from '../../features/chat/useUnreadChatCount'
 import { ChatThreadPanel, useChatThread } from '../../components/chat'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -252,6 +253,7 @@ export const CustomerMessagesPage = () => {
             ? { ...prev, unreadCount: 0 }
             : prev
         )
+        notifyUnreadChatSync()
       } catch {
         // Bỏ qua lỗi mạng thoáng qua khi đánh dấu đã đọc
       }
