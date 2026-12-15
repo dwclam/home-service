@@ -796,7 +796,8 @@ export const CreateBookingPage = () => {
                         {filteredServices.map((service) => {
                           const isSelected =
                             Number(selectedService.id) === Number(service.id)
-                          const coverImage = service.images?.[0]?.imageUrl
+                          const coverImage =
+                            service.thumbnailUrl || service.images?.[0]?.imageUrl
                           return (
                             <button
                               key={service.id}

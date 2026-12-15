@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Wallet,
   LifeBuoy,
+  Star,
   FileBarChart2,
   Layers,
   UserCheck,
@@ -73,6 +74,11 @@ export const AdminLayout = () => {
       to: '/admin/complaints',
       label: 'Khiếu nại & Hỗ trợ',
       icon: LifeBuoy,
+    },
+    {
+      to: '/admin/reviews',
+      label: 'Kiểm duyệt đánh giá',
+      icon: Star,
     },
     {
       to: '/admin/reports',

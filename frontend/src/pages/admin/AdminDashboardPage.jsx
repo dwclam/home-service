@@ -1011,6 +1011,12 @@ export const AdminDashboardPage = () => {
                   >
                     Quản lý hoàn tiền
                   </Link>
+                  <Link
+                    to="/admin/payouts"
+                    className="text-neutral-700 hover:text-ink underline underline-offset-4 decoration-neutral-300 hover:decoration-ink transition-colors"
+                  >
+                    Chi trả NCC
+                  </Link>
                 </div>
               </div>
             </section>

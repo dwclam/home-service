@@ -188,7 +188,7 @@ export const ProviderServicesPage = () => {
       key: 'title',
       title: 'Gói dịch vụ',
       render: (row) => {
-        const coverImg = row.images?.[0]?.imageUrl
+        const coverImg = row.thumbnailUrl || row.images?.[0]?.imageUrl
         return (
           <div className="flex items-center gap-3 max-w-md">
             {coverImg ? (

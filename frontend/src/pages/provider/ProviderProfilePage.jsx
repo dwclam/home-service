@@ -52,9 +52,6 @@ export const ProviderProfilePage = () => {
     },
   })
 
-  const watchedBusinessName = useWatch({ control, name: 'businessName' })
-  const watchedCity = useWatch({ control, name: 'city' })
-  const watchedBio = useWatch({ control, name: 'bio' })
   const watchedLogoUrl = useWatch({ control, name: 'logoUrl' })
 
   useEffect(() => {
@@ -194,7 +191,7 @@ export const ProviderProfilePage = () => {
   const isVisibleProfile = Boolean(profile?.visible ?? profile?.isVisible ?? true)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-3xl">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold text-ink">
           Hồ sơ nhà cung cấp
@@ -205,8 +202,7 @@ export const ProviderProfilePage = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
+      <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <FormField
@@ -356,49 +352,6 @@ export const ProviderProfilePage = () => {
               </Button>
             </div>
           </form>
-        </div>
-
-        <div>
-          <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-4">
-              Xem trước
-            </h3>
-
-            <div className="flex items-center gap-3.5 mb-3">
-              {watchedLogoUrl ? (
-                <img
-                  key={watchedLogoUrl}
-                  src={watchedLogoUrl}
-                  alt="Logo đơn vị"
-                  className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                  }}
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-full bg-primary-50 text-primary-600 font-bold text-lg flex items-center justify-center shrink-0 border border-primary-100">
-                  {(watchedBusinessName || 'N').trim().charAt(0).toUpperCase()}
-                </div>
-              )}
-
-              <div className="min-w-0">
-                <p className="text-[17px] font-semibold text-ink truncate">
-                  {watchedBusinessName || 'Tên đơn vị'}
-                </p>
-                <p className="text-xs text-neutral-500 flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {watchedCity || 'Chưa cập nhật khu vực'}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <p className="text-sm text-neutral-700 line-clamp-4 leading-relaxed">
-              {watchedBio || 'Chưa có thông tin giới thiệu.'}
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   )

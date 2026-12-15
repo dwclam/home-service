@@ -498,6 +498,23 @@ export const PAYOUT_STATUS_CONFIG = {
     spin: false,
   },
 }
+export const REVIEW_STATUS_CONFIG = {
+  VISIBLE: {
+    label: 'Đang hiển thị',
+    textClass: 'text-emerald-700',
+    iconClass: 'text-emerald-600',
+    iconName: 'CheckCircle2',
+    spin: false,
+  },
+  HIDDEN: {
+    label: 'Đã ẩn',
+    textClass: 'text-neutral-500',
+    iconClass: 'text-neutral-500',
+    iconName: 'Ban',
+    spin: false,
+  },
+}
+
 export const ALL_STATUS_CONFIG = {
   ...BOOKING_STATUS_CONFIG,
   ...SERVICE_STATUS_CONFIG,

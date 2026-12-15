@@ -33,6 +33,7 @@ import { AdminPayoutsPage } from '../pages/admin/AdminPayoutsPage'
 import { AdminPayoutDetailPage } from '../pages/admin/AdminPayoutDetailPage'
 import { AdminComplaintsPage } from '../pages/admin/AdminComplaintsPage'
 import { AdminComplaintDetailPage } from '../pages/admin/AdminComplaintDetailPage'
+import { AdminReviewsPage } from '../pages/admin/AdminReviewsPage'
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage'
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
 import { CreateBookingPage } from '../pages/booking/CreateBookingPage'
@@ -319,6 +320,10 @@ export const router = createBrowserRouter([
       {
         path: 'complaints/:complaintId',
         element: <AdminComplaintDetailPage />,
+      },
+      {
+        path: 'reviews',
+        element: <AdminReviewsPage />,
       },
       {
         path: 'reports',
