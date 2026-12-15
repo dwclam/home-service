@@ -766,12 +766,13 @@ class PaymentReconciliationIntegrationTests {
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
 
         // Past 60s grace window (expiresAt + 65s) -> safely concludes EXPIRED
+        // Payment timeout is 10m while booking deposit window is 15m, so the booking remains PENDING_DEPOSIT for retry
         now = pNotFound.getExpiresAt().plusSeconds(65);
         mvc.perform(post("/api/v1/customer/payments/{paymentId}/sync", pNotFound.getId())
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("EXPIRED"))
-                .andExpect(jsonPath("$.data.bookingStatus").value("EXPIRED"));
+                .andExpect(jsonPath("$.data.bookingStatus").value("PENDING_DEPOSIT"));
     }
 
     // =========================================================================
