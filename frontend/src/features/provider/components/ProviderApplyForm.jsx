@@ -9,7 +9,7 @@ import {
   Building2,
   MapPin,
   Link2,
-  Send,
+  ArrowRight,
   ArrowLeft,
 } from 'lucide-react'
 
@@ -18,14 +18,19 @@ import { submitProviderApplication } from '../api'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { FormField } from '../../../components/ui/FormField'
+import { ApplicationSteps } from './ApplicationSteps'
 
-export const ProviderApplyForm = () => {
+const contactFields = ['applicantName', 'phone', 'email']
+
+export const ProviderApplyForm = ({ step, onStepChange }) => {
   const navigate = useNavigate()
 
   const {
     register,
     handleSubmit,
     setError,
+    trigger,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(providerApplicationSchema),
@@ -40,6 +45,27 @@ export const ProviderApplyForm = () => {
     },
     mode: 'onTouched',
   })
+
+  const changeStep = (next, focusField) => {
+    onStepChange(next)
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      setFocus(focusField, { shouldSelect: false })
+    })
+  }
+
+  const continueToService = async (event) => {
+    event.preventDefault()
+    if (await trigger(contactFields, { shouldFocus: true })) {
+      changeStep(2, 'businessName')
+    }
+  }
+
+  // Lỗi thông tin liên hệ có thể được trả về sau khi gửi ở bước dịch vụ.
+  const revealContactError = (fieldErrors) => {
+    const field = contactFields.find((key) => fieldErrors[key])
+    if (field) changeStep(1, field)
+  }
 
   const onSubmit = async (values) => {
     try {
@@ -81,6 +107,7 @@ export const ProviderApplyForm = () => {
           (code === 'APPLICATION_ALREADY_EXISTS'
             ? 'Hồ sơ với email này đang chờ xét duyệt hoặc đã được phê duyệt.'
             : 'Email này đã được sử dụng trong hệ thống.')
+        changeStep(1, 'email')
         setError('email', {
           type: 'manual',
           message,
@@ -104,6 +131,7 @@ export const ProviderApplyForm = () => {
               setError(targetField, { type: 'manual', message })
             }
           })
+          revealContactError(Object.fromEntries(entries))
           toast.error('Vui lòng kiểm tra lại thông tin hồ sơ.')
           return
         }
@@ -118,157 +146,149 @@ export const ProviderApplyForm = () => {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="space-y-5 w-full"
-      noValidate
-    >
-      {/* Nhóm thông tin người đại diện: 2 cột trên sm */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Người đại diện */}
-        <FormField
-          label="Họ và tên người đại diện"
-          htmlFor="applicantName"
-          required
-          error={errors.applicantName?.message}
-        >
-          <Input
-            {...register('applicantName')}
-            placeholder="Nguyễn Văn A"
-            autoComplete="name"
-            leftIcon={<User className="w-4 h-4" />}
-          />
-        </FormField>
-
-        <FormField
-          label="Số điện thoại"
-          htmlFor="phone"
-          required
-          error={errors.phone?.message}
-        >
-          <Input
-            {...register('phone')}
-            type="tel"
-            autoComplete="tel"
-            placeholder="09xx xxx xxx"
-            leftIcon={<Phone className="w-4 h-4" />}
-          />
-        </FormField>
-      </div>
-
-      {/* Email liên hệ (1 cột full-width) */}
-      <FormField
-        label="Email liên hệ"
-        htmlFor="email"
-        required
-        error={errors.email?.message}
+    <>
+      <ApplicationSteps current={step} />
+      <form
+        onSubmit={step === 1 ? continueToService : handleSubmit(onSubmit, revealContactError)}
+        className="mt-5 space-y-4"
+        noValidate
       >
-        <Input
-          {...register('email')}
-          type="email"
-          placeholder="provider@example.com"
-          autoComplete="email"
-          leftIcon={<Mail className="w-4 h-4" />}
-        />
-      </FormField>
+        <fieldset hidden={step !== 1} className="min-w-0 space-y-4">
+          <FormField
+            label="Họ tên người đại diện"
+            htmlFor="applicantName"
+            required
+            error={errors.applicantName?.message}
+          >
+            <Input
+              {...register('applicantName')}
+              placeholder="Nguyễn Văn A"
+              autoComplete="name"
+              leftIcon={<User className="w-4 h-4" />}
+            />
+          </FormField>
+          <FormField
+            label="Số điện thoại"
+            htmlFor="phone"
+            required
+            error={errors.phone?.message}
+          >
+            <Input
+              {...register('phone')}
+              type="tel"
+              autoComplete="tel"
+              placeholder="09xx xxx xxx"
+              leftIcon={<Phone className="w-4 h-4" />}
+            />
+          </FormField>
+          <FormField
+            label="Email liên hệ"
+            htmlFor="email"
+            required
+            error={errors.email?.message}
+          >
+            <Input
+              {...register('email')}
+              type="email"
+              placeholder="provider@example.com"
+              autoComplete="email"
+              leftIcon={<Mail className="w-4 h-4" />}
+            />
+          </FormField>
+        </fieldset>
+        <fieldset hidden={step !== 2} className="min-w-0 space-y-4">
+          <FormField
+            label="Tên cơ sở kinh doanh"
+            htmlFor="businessName"
+            required
+            error={errors.businessName?.message}
+          >
+            <Input
+              {...register('businessName')}
+              placeholder="Điện Lạnh Bách Khoa"
+              leftIcon={<Building2 className="w-4 h-4" />}
+            />
+          </FormField>
+          <FormField
+            label="Khu vực hoạt động"
+            htmlFor="city"
+            required
+            error={errors.city?.message}
+          >
+            <Input
+              {...register('city')}
+              placeholder="Hà Nội"
+              leftIcon={<MapPin className="w-4 h-4" />}
+            />
+          </FormField>
+          <FormField
+            label="Dịch vụ và kinh nghiệm"
+            htmlFor="description"
+            required
+            error={errors.description?.message}
+          >
+            <textarea
+              {...register('description')}
+              id="description"
+              rows={3}
+              placeholder="Mô tả ngắn về công việc, đội ngũ và kinh nghiệm…"
+              className={`w-full rounded-md border px-3.5 py-2.5 text-sm font-sans text-ink outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
+                errors.description
+                  ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                  : 'border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+              }`}
+            />
+          </FormField>
+          <FormField
+            label="Tài liệu năng lực"
+            htmlFor="documentUrl"
+            required
+            error={errors.documentUrl?.message}
+          >
+            <Input
+              {...register('documentUrl')}
+              type="url"
+              aria-describedby="document-help"
+              placeholder="Link Google Drive hoặc Google Docs"
+              leftIcon={<Link2 className="w-4 h-4" />}
+            />
+          </FormField>
+          <p id="document-help" className="text-xs text-neutral-600">
+            Hãy cấp quyền xem tài liệu cho người duyệt hồ sơ.
+          </p>
+        </fieldset>
 
-      {/* Nhóm thông tin cơ sở kinh doanh: 2 cột trên sm */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Tên cơ sở kinh doanh */}
-        <FormField
-          label="Tên cơ sở kinh doanh"
-          htmlFor="businessName"
-          required
-          error={errors.businessName?.message}
-        >
-          <Input
-            {...register('businessName')}
-            placeholder="Điện Lạnh Bách Khoa"
-            leftIcon={<Building2 className="w-4 h-4" />}
-          />
-        </FormField>
-
-        {/* Khu vực hoạt động */}
-        <FormField
-          label="Khu vực hoạt động"
-          htmlFor="city"
-          required
-          error={errors.city?.message}
-        >
-          <Input
-            {...register('city')}
-            placeholder="Hà Nội, Đà Nẵng, TP.HCM..."
-            leftIcon={<MapPin className="w-4 h-4" />}
-          />
-        </FormField>
-      </div>
-
-      {/* Link tài liệu năng lực Google Drive / Docs (1 cột full-width) */}
-      <FormField
-        label="Link tài liệu năng lực (Google Drive / Docs)"
-        htmlFor="documentUrl"
-        required
-        error={errors.documentUrl?.message}
-      >
-        <Input
-          {...register('documentUrl')}
-          type="url"
-          placeholder="https://drive.google.com/drive/folders/..."
-          leftIcon={<Link2 className="w-4 h-4" />}
-        />
-      </FormField>
-
-      {/* Mô tả năng lực & dịch vụ (1 cột full-width) */}
-      <FormField
-        label="Mô tả dịch vụ & năng lực chuyên môn"
-        htmlFor="description"
-        required
-        error={errors.description?.message}
-      >
-        <textarea
-          {...register('description')}
-          id="description"
-          rows={4}
-          placeholder="Mô tả chi tiết về kinh nghiệm, các dịch vụ cung cấp, đội ngũ kỹ thuật viên, trang thiết bị..."
-          className={`w-full rounded-md border px-3.5 py-2.5 text-sm font-sans text-ink outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
-            errors.description
-              ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-              : 'border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-          }`}
-        />
-      </FormField>
-
-      {/* Nút nộp hồ sơ */}
-      <div className="pt-2">
         <Button
           type="submit"
-          variant="primary"
-          size="lg"
           fullWidth
+          size="lg"
           isLoading={isSubmitting}
-          rightIcon={<Send className="w-4 h-4" />}
+          rightIcon={<ArrowRight size={18} aria-hidden="true" />}
         >
-          Nộp hồ sơ đăng ký
+          {step === 1 ? 'Tiếp tục' : 'Nộp hồ sơ đăng ký'}
         </Button>
-      </div>
 
-      {/* Liên kết điều hướng */}
-      <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm font-sans">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 font-medium text-neutral-500 hover:text-primary-600 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Quay lại trang chủ</span>
-        </Link>
-        <Link
-          to="/provider/login"
-          className="font-medium text-primary-600 hover:text-primary-700 underline-offset-4 hover:underline"
-        >
-          Đã được duyệt hồ sơ? Đăng nhập Đối tác
-        </Link>
-      </div>
-    </form>
+        {step === 2 && (
+          <button
+            type="button"
+            disabled={isSubmitting}
+            className="flex w-full items-center justify-center gap-2 py-1 text-sm font-medium text-neutral-600 hover:text-primary-600"
+            onClick={() => changeStep(1, 'applicantName')}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Sửa thông tin liên hệ
+          </button>
+        )}
+        {step === 1 && (
+          <p className="text-center text-sm text-neutral-600">
+            Đã được duyệt?{' '}
+            <Link to="/provider/login" className="font-semibold text-primary-600 hover:underline">
+              Đăng nhập đối tác
+            </Link>
+          </p>
+        )}
+      </form>
+    </>
   )
 }
 

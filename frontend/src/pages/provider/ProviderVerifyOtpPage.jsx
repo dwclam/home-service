@@ -1,13 +1,15 @@
+import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
-import { BrandLogo } from '../../components/ui/BrandLogo'
+import { AuthLayout } from '../../layouts/AuthLayout'
 import { ProviderVerifyOtpForm } from '../../features/provider/components/ProviderVerifyOtpForm'
 import { Button } from '../../components/ui/Button'
 
 export const ProviderVerifyOtpPage = () => {
   const location = useLocation()
   const navigate = useNavigate()
+  const [isPendingReview, setIsPendingReview] = useState(false)
   const { isAuthenticated, isInitialized, account } = useAuthStore()
 
   if (
@@ -43,40 +45,33 @@ export const ProviderVerifyOtpPage = () => {
   )
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      {/* Brand Header */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo size="lg" className="mb-4" />
-
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
-          Xác thực email hồ sơ
-        </h1>
-      </div>
-
-      {/* Card Content */}
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 sm:px-8 shadow-sm border border-neutral-200 rounded-md">
-          {hasValidSession ? (
-            <ProviderVerifyOtpForm initialData={initialData} />
-          ) : (
-            <div className="text-center py-4 font-sans space-y-4">
-              <p className="text-sm text-neutral-600">
-                Không tìm thấy phiên nộp hồ sơ hợp lệ hoặc phiên đã hết hạn. Vui lòng nộp lại hồ sơ để nhận mã xác thực mới.
-              </p>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={() => navigate('/provider/apply')}
-              >
-                Đi đến trang Nộp hồ sơ đối tác
-              </Button>
-            </div>
-          )}
+    <AuthLayout
+      title={isPendingReview ? 'Hồ sơ đang chờ xét duyệt' : 'Xác thực email hồ sơ'}
+      compact
+    >
+      {hasValidSession ? (
+        <ProviderVerifyOtpForm
+          initialData={initialData}
+          isPendingReview={isPendingReview}
+          onVerified={() => setIsPendingReview(true)}
+        />
+      ) : (
+        <div className="text-center py-4 font-sans space-y-4">
+          <p className="text-sm text-neutral-600">
+            Không tìm thấy phiên nộp hồ sơ hợp lệ hoặc phiên đã hết hạn. Vui lòng nộp lại hồ sơ để nhận mã xác thực mới.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            fullWidth
+            onClick={() => navigate('/provider/apply')}
+          >
+            Đi đến trang Nộp hồ sơ đối tác
+          </Button>
         </div>
-      </div>
-    </div>
+      )}
+    </AuthLayout>
   )
 }
 

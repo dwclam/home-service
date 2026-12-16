@@ -11,7 +11,7 @@ import {
 } from '../../features/auth/schemas'
 import { forgotPassword, resetPassword } from '../../features/auth/api'
 import { clearCsrfToken } from '../../lib/http'
-import { BrandLogo } from '../../components/ui/BrandLogo'
+import { AuthLayout } from '../../layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
@@ -632,39 +632,32 @@ export const ForgotPasswordPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo size="lg" className="mb-4" />
-
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
-          {step === 1 ? 'Quên mật khẩu' : 'Đặt lại mật khẩu'}
-        </h1>
-      </div>
-
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-8 shadow-sm border border-neutral-200 rounded-lg">
-          {step === 1 ? (
-            <RequestCodeStep
-              initialEmail={submittedEmail}
-              loginPath={loginPath}
-              rateLimitSeconds={rateLimitSeconds}
-              onRateLimit={setRateLimitSeconds}
-              onCodeSent={handleCodeSent}
-            />
-          ) : (
-            <ResetPasswordStep
-              email={submittedEmail}
-              loginPath={loginPath}
-              resendSeconds={resendSeconds}
-              rateLimitSeconds={rateLimitSeconds}
-              onResendSecondsChange={setResendSeconds}
-              onRateLimit={setRateLimitSeconds}
-              onChangeEmail={handleChangeEmail}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      title={step === 1 ? 'Quên mật khẩu?' : 'Đặt lại mật khẩu'}
+      description={step === 1 ? 'Nhập email đăng ký để nhận mã đặt lại mật khẩu.' : undefined}
+      customer={source === 'customer'}
+      compact={step === 2}
+    >
+      {step === 1 ? (
+        <RequestCodeStep
+          initialEmail={submittedEmail}
+          loginPath={loginPath}
+          rateLimitSeconds={rateLimitSeconds}
+          onRateLimit={setRateLimitSeconds}
+          onCodeSent={handleCodeSent}
+        />
+      ) : (
+        <ResetPasswordStep
+          email={submittedEmail}
+          loginPath={loginPath}
+          resendSeconds={resendSeconds}
+          rateLimitSeconds={rateLimitSeconds}
+          onResendSecondsChange={setResendSeconds}
+          onRateLimit={setRateLimitSeconds}
+          onChangeEmail={handleChangeEmail}
+        />
+      )}
+    </AuthLayout>
   )
 }
 

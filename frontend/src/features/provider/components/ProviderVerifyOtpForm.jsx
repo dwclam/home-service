@@ -5,6 +5,7 @@ import { RotateCw, ArrowLeft, Mail, CheckCircle2 } from 'lucide-react'
 
 import { verifyProviderEmail, resendProviderVerification } from '../api'
 import { Button } from '../../../components/ui/Button'
+import { ApplicationSteps } from './ApplicationSteps'
 
 /**
  * Tính số giây còn lại từ thời điểm ISO resendAvailableAt đến hiện tại.
@@ -21,7 +22,7 @@ const calculateRemainingSeconds = (targetIso) => {
   }
 }
 
-export const ProviderVerifyOtpForm = ({ initialData }) => {
+export const ProviderVerifyOtpForm = ({ initialData, isPendingReview, onVerified }) => {
   // State dữ liệu phiên nộp hồ sơ
   const [email] = useState(initialData?.email || '')
   const [businessName] = useState(initialData?.businessName || '')
@@ -37,7 +38,6 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
   const [isVerifying, setIsVerifying] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [isOtpError, setIsOtpError] = useState(false)
-  const [isPendingReview, setIsPendingReview] = useState(false)
 
   // Đếm ngược gửi lại mã OTP
   const [countdown, setCountdown] = useState(() =>
@@ -163,7 +163,7 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
       )
 
       if (response?.status === 'PENDING_REVIEW' || !response?.status) {
-        setIsPendingReview(true)
+        onVerified()
       }
     } catch (error) {
       setIsOtpError(true)
@@ -263,13 +263,8 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
   if (isPendingReview) {
     return (
       <div className="space-y-5 font-sans">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
-            <h2 className="text-lg font-display font-bold text-ink">
-              Hồ sơ đang chờ xét duyệt
-            </h2>
-          </div>
+        <div className="space-y-3 text-center" role="status">
+          <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden="true" />
           <p className="text-sm text-neutral-600 leading-relaxed">
             Kết quả xét duyệt và thông tin đăng nhập sẽ được gửi tới email{' '}
             <strong className="text-ink break-words">{email}</strong>.
@@ -307,14 +302,14 @@ export const ProviderVerifyOtpForm = ({ initialData }) => {
 
   return (
     <form onSubmit={handleVerify} className="space-y-6 w-full font-sans" noValidate>
-      {/* Thông tin email nhận mã */}
+      <ApplicationSteps current={3} />
       <div className="text-center">
         <p className="text-sm text-neutral-600">
           Mã xác thực gồm 6 chữ số đã được gửi đến email:
         </p>
         <p className="font-semibold text-ink text-base mt-1 flex items-center justify-center gap-1.5">
           <Mail className="w-4 h-4 text-primary-500" />
-          <span>{email || 'Chưa xác định'}</span>
+          <span className="min-w-0 break-words">{email || 'Chưa xác định'}</span>
         </p>
       </div>
 

@@ -1,7 +1,23 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fira+Sans:wght@500;600;700;800&family=Quicksand:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Fira+Sans:wght@500;600;700;800&family=Quicksand:wght@600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  .guest-header-row {
+    @apply mx-auto flex h-16 w-full max-w-7xl items-center px-4 sm:px-6 min-[851px]:h-[76px] lg:px-8;
+    @apply text-sm font-semibold lg:text-[15px];
+  }
+
+  .guest-header-action {
+    @apply min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#1263ed] px-3 text-[#0c5ce5] hover:bg-primary-50;
+    @apply sm:gap-2 min-[851px]:min-h-11 sm:px-4 lg:px-5;
+  }
+}
+
+/* Giữ nguyên lề khi chuyển giữa trang chủ dài và các form ngắn. */
+html:has(.guest-header-row) { scrollbar-gutter: stable; }
+
 body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }

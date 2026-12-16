@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, ArrowRight, BriefcaseBusiness, ShieldCheck } from 'lucide-react'
 
 import { loginSchema } from '../schemas'
 import { login } from '../api'
@@ -19,6 +19,11 @@ export const LoginForm = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const setAuth = useAuthStore((state) => state.setAuth)
+
+  const from = location.state?.from
+  const keyword = typeof from === 'string' && from.startsWith('/services?')
+    ? new URLSearchParams(from.split('?')[1]).get('keyword')
+    : null
 
   const verifiedEmail = location.state?.verifiedEmail || ''
   const [showPassword, setShowPassword] = useState(false)
@@ -74,7 +79,7 @@ export const LoginForm = () => {
       })
       toast.success('Đăng nhập thành công!')
 
-      const redirectPath = resolveCustomerReturnPath(location.state?.from)
+      const redirectPath = resolveCustomerReturnPath(from)
       navigate(redirectPath, { replace: true })
     } catch (error) {
       const errorData = error.response?.data
@@ -108,6 +113,12 @@ export const LoginForm = () => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 w-full" noValidate>
+      {keyword && (
+        <p className="break-words rounded-lg bg-primary-50 px-4 py-2.5 text-center text-sm text-primary-700">
+          Tiếp tục tìm <strong>“{keyword}”</strong>
+        </p>
+      )}
+
       <FormField
         label="Địa chỉ email"
         htmlFor="email"
@@ -126,6 +137,15 @@ export const LoginForm = () => {
 
       <FormField
         label="Mật khẩu"
+        labelAction={
+          <Link
+            to="/forgot-password"
+            state={{ source: 'customer' }}
+            className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 transition-colors"
+          >
+            Quên mật khẩu?
+          </Link>
+        }
         htmlFor="password"
         required
         error={errors.password?.message}
@@ -154,19 +174,10 @@ export const LoginForm = () => {
         />
       </FormField>
 
-      <div className="flex justify-end -mt-1">
-        <Link
-          to="/forgot-password"
-          state={{ source: 'customer' }}
-          className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 transition-colors"
-        >
-          Quên mật khẩu?
-        </Link>
-      </div>
-
       <div className="pt-2">
         <Button
           type="submit"
+          rightIcon={<ArrowRight size={18} aria-hidden="true" />}
           variant="primary"
           size="lg"
           fullWidth
@@ -184,24 +195,27 @@ export const LoginForm = () => {
         Chưa có tài khoản?{' '}
         <Link
           to="/register"
+          state={keyword ? { from } : undefined}
           className="text-primary-500 hover:text-primary-600 font-semibold underline-offset-4 hover:underline"
         >
           Đăng ký ngay
         </Link>
       </p>
 
-      <div className="pt-3 border-t border-neutral-100 flex items-center justify-center gap-3 text-xs text-neutral-500 font-sans">
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-neutral-100 pt-5 text-xs text-neutral-600">
         <Link
           to="/provider/login"
-          className="hover:text-primary-600 transition-colors font-medium"
+          className="inline-flex items-center gap-1.5 font-medium hover:text-primary-600"
         >
-          Đăng nhập Đối tác
+          <BriefcaseBusiness size={16} aria-hidden="true" />
+          Đăng nhập đối tác
         </Link>
-        <span className="text-neutral-300" aria-hidden="true">·</span>
+        <span className="hidden h-4 w-px bg-neutral-200 min-[390px]:block" aria-hidden="true" />
         <Link
           to="/admin/login"
-          className="hover:text-primary-600 transition-colors font-medium"
+          className="inline-flex items-center gap-1.5 font-medium hover:text-primary-600"
         >
+          <ShieldCheck size={16} aria-hidden="true" />
           Quản trị viên
         </Link>
       </div>

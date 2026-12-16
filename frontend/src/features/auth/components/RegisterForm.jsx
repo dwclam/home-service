@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Mail, Lock, User, Phone, Eye, EyeOff } from 'lucide-react'
 
@@ -13,6 +13,7 @@ import { FormField } from '../../../components/ui/FormField'
 
 export const RegisterForm = () => {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
@@ -60,7 +61,7 @@ export const RegisterForm = () => {
       }
 
       toast.success('Đăng ký tài khoản thành công! Mã OTP đã được gửi về email.')
-      navigate('/verify-otp', { state: pendingState })
+      navigate('/verify-otp', { state: { ...pendingState, from: state?.from } })
     } catch (error) {
       const errorData = error.response?.data
       const status = error.response?.status
@@ -140,7 +141,7 @@ export const RegisterForm = () => {
 
       {/* Số điện thoại */}
       <FormField
-        label="Số điện thoại"
+        label="Số điện thoại (tùy chọn)"
         htmlFor="phone"
         error={errors.phone?.message}
       >
@@ -163,7 +164,7 @@ export const RegisterForm = () => {
         <Input
           {...register('password')}
           type={showPassword ? 'text' : 'password'}
-          placeholder="Nhập mật khẩu an toàn"
+          placeholder="Từ 8 đến 72 ký tự"
           autoComplete="new-password"
           leftIcon={<Lock className="w-4 h-4" />}
           rightIcon={
@@ -231,6 +232,7 @@ export const RegisterForm = () => {
         Đã có tài khoản?{' '}
         <Link
           to="/login"
+          state={{ from: state?.from }}
           className="text-primary-500 hover:text-primary-600 font-semibold underline-offset-4 hover:underline"
         >
           Đăng nhập ngay

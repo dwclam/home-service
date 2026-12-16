@@ -2,6 +2,10 @@ import { Link } from 'react-router-dom'
 import logoMark from '../../assets/logo/nestify-mark.png'
 
 const SIZES = {
+  guest: {
+    img: 'h-[27px] sm:h-8 lg:h-9 w-auto',
+    text: 'font-sans text-2xl sm:text-[27px] lg:text-[31px] font-extrabold tracking-[-0.05em] text-[#1163ed]',
+  },
   sm: {
     img: 'h-[28px] w-auto',
     text: 'text-[20px]',
@@ -33,7 +37,7 @@ export const BrandLogo = ({
       />
       {showText && (
         <span
-          className={`font-logo font-bold text-primary-600 leading-none select-none ${currentSize.text}`}
+          className={`leading-none select-none ${size === 'guest' ? '' : 'font-logo font-bold text-primary-600'} ${currentSize.text}`}
         >
           Nestify
         </span>
@@ -41,7 +45,7 @@ export const BrandLogo = ({
     </>
   )
 
-  const combinedClasses = `group inline-flex items-center gap-2.5 ${className}`.trim()
+  const combinedClasses = `group inline-flex items-center ${size === 'guest' ? 'shrink-0 gap-1.5 sm:gap-2' : 'gap-2.5'} ${className}`.trim()
 
   if (to) {
     return (

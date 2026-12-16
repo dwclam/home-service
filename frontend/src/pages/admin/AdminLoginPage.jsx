@@ -14,7 +14,7 @@ import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
-import { BrandLogo } from '../../components/ui/BrandLogo'
+import { AuthLayout } from '../../layouts/AuthLayout'
 
 const resolveAdminRedirect = (fromState) => {
   if (
@@ -145,110 +145,88 @@ export const AdminLoginPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      {/* Brand & Title */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo
-          size="lg"
-          to={
-            isAuthenticated && account?.accountType === ROLES.ADMIN
-              ? ROLE_DEFAULT_ROUTES[ROLES.ADMIN]
-              : '/'
-          }
-          className="mb-4"
-        />
+    <AuthLayout title="Quản trị viên" description="Đăng nhập trang quản trị Nestify.">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 w-full" noValidate>
+        {/* Email */}
+        <FormField
+          label="Email quản trị"
+          htmlFor="email"
+          required
+          error={errors.email?.message}
+        >
+          <Input
+            {...register('email')}
+            type="email"
+            placeholder="admin@example.com"
+            autoComplete="email"
+            leftIcon={<Mail className="w-4 h-4" />}
+          />
+        </FormField>
 
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
-          Đăng nhập Quản trị viên
-        </h1>
-      </div>
-
-      {/* Login Card */}
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 sm:px-8 shadow-sm border border-neutral-200 rounded-md">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 w-full" noValidate>
-            {/* Email */}
-            <FormField
-              label="Email quản trị"
-              htmlFor="email"
-              required
-              error={errors.email?.message}
-            >
-              <Input
-                {...register('email')}
-                type="email"
-                placeholder="admin@example.com"
-                autoComplete="email"
-                leftIcon={<Mail className="w-4 h-4" />}
-              />
-            </FormField>
-
-            {/* Mật khẩu */}
-            <FormField
-              label="Mật khẩu"
-              htmlFor="password"
-              required
-              error={errors.password?.message}
-            >
-              <Input
-                {...register('password')}
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Nhập mật khẩu quản trị"
-                autoComplete="current-password"
-                leftIcon={<Lock className="w-4 h-4" />}
-                rightIcon={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded hover:text-neutral-600 transition-colors cursor-pointer"
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                }
-              />
-            </FormField>
-
-            {/* Submit Button */}
-            <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                fullWidth
-                isLoading={isSubmitting}
-                disabled={rateLimitSeconds > 0}
-                leftIcon={
-                  rateLimitSeconds > 0 ? (
-                    <Clock className="w-4 h-4" />
-                  ) : (
-                    <ShieldCheck className="w-4 h-4" />
-                  )
-                }
+        {/* Mật khẩu */}
+        <FormField
+          label="Mật khẩu"
+          htmlFor="password"
+          required
+          error={errors.password?.message}
+        >
+          <Input
+            {...register('password')}
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Nhập mật khẩu quản trị"
+            autoComplete="current-password"
+            leftIcon={<Lock className="w-4 h-4" />}
+            rightIcon={
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded hover:text-neutral-600 transition-colors cursor-pointer"
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
-                {rateLimitSeconds > 0
-                  ? `Chờ thử lại (${rateLimitSeconds}s)`
-                  : 'Đăng nhập Quản trị'}
-              </Button>
-            </div>
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            }
+          />
+        </FormField>
 
-            {/* Back link */}
-            <div className="text-center pt-3 border-t border-neutral-100">
-              <Link
-                to="/login"
-                className="text-sm text-neutral-500 hover:text-primary-600 transition-colors"
-              >
-                ← Quay lại trang Đăng nhập Khách hàng
-              </Link>
-            </div>
-          </form>
+        {/* Submit Button */}
+        <div className="pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            fullWidth
+            isLoading={isSubmitting}
+            disabled={rateLimitSeconds > 0}
+            leftIcon={
+              rateLimitSeconds > 0 ? (
+                <Clock className="w-4 h-4" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )
+            }
+          >
+            {rateLimitSeconds > 0
+              ? `Chờ thử lại (${rateLimitSeconds}s)`
+              : 'Đăng nhập Quản trị'}
+          </Button>
         </div>
-      </div>
-    </div>
+
+        {/* Back link */}
+        <div className="text-center pt-3 border-t border-neutral-100">
+          <Link
+            to="/login"
+            className="text-sm text-neutral-500 hover:text-primary-600 transition-colors"
+          >
+            ← Quay lại trang Đăng nhập Khách hàng
+          </Link>
+        </div>
+      </form>
+    </AuthLayout>
   )
 }
 

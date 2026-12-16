@@ -162,7 +162,7 @@ export const VerifyOtpForm = ({ initialData }) => {
 
       toast.success('Xác thực tài khoản thành công! Vui lòng đăng nhập.')
       navigate('/login', {
-        state: { verifiedEmail: email },
+        state: { verifiedEmail: email, from: initialData?.from },
         replace: true,
       })
     } catch (error) {
@@ -240,7 +240,7 @@ export const VerifyOtpForm = ({ initialData }) => {
   return (
     <div className="w-full flex flex-col items-center">
       {/* Thông tin người nhận email */}
-      <div className="text-center mb-6 font-sans">
+      <div className="min-w-0 max-w-full text-center mb-6 font-sans">
         <p className="text-sm text-neutral-600">
           Mã xác thực gồm 6 chữ số đã được gửi đến email:
         </p>

@@ -28,7 +28,7 @@ import { ROLES, ROLE_DEFAULT_ROUTES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
-import { BrandLogo } from '../../components/ui/BrandLogo'
+import { AuthLayout } from '../../layouts/AuthLayout'
 
 const resolvePostLoginRedirect = (fromState) => {
   if (typeof fromState === 'string' && fromState.startsWith('/provider')) {
@@ -179,6 +179,15 @@ const ProviderCredentialForm = ({
 
       <FormField
         label="Mật khẩu"
+        labelAction={
+          <Link
+            to="/forgot-password"
+            state={{ source: 'provider' }}
+            className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 transition-colors"
+          >
+            Quên mật khẩu?
+          </Link>
+        }
         htmlFor="provider-password"
         required
         error={errors.password?.message}
@@ -207,16 +216,6 @@ const ProviderCredentialForm = ({
           }
         />
       </FormField>
-
-      <div className="flex justify-end -mt-1">
-        <Link
-          to="/forgot-password"
-          state={{ source: 'provider' }}
-          className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 transition-colors"
-        >
-          Quên mật khẩu?
-        </Link>
-      </div>
 
       <div className="pt-2">
         <Button
@@ -534,45 +533,28 @@ export const ProviderLoginPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      {/* Brand Header */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <BrandLogo
-          size="lg"
-          to={
-            isAuthenticated && account?.accountType === ROLES.PROVIDER
-              ? ROLE_DEFAULT_ROUTES[ROLES.PROVIDER]
-              : '/'
-          }
-          className="mb-4"
+    <AuthLayout
+      title={firstChangeSession ? 'Đổi mật khẩu lần đầu' : 'Đăng nhập đối tác'}
+      description={firstChangeSession
+        ? 'Hãy thay mật khẩu tạm trước khi vào cổng đối tác.'
+        : 'Dành cho đối tác đã được duyệt hồ sơ.'}
+    >
+      {!firstChangeSession ? (
+        <ProviderCredentialForm
+          rateLimitSeconds={rateLimitSeconds}
+          onRateLimit={setRateLimitSeconds}
+          onRequireFirstPasswordChange={handleEnterFirstPasswordChange}
         />
-
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink text-center tracking-tight">
-          {firstChangeSession ? 'Đổi mật khẩu lần đầu' : 'Đăng nhập Đối tác'}
-        </h1>
-      </div>
-
-      {/* Card */}
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 sm:px-8 shadow-sm border border-neutral-200 rounded-md">
-          {!firstChangeSession ? (
-            <ProviderCredentialForm
-              rateLimitSeconds={rateLimitSeconds}
-              onRateLimit={setRateLimitSeconds}
-              onRequireFirstPasswordChange={handleEnterFirstPasswordChange}
-            />
-          ) : (
-            <FirstPasswordChangeForm
-              session={firstChangeSession}
-              rateLimitSeconds={rateLimitSeconds}
-              onRateLimit={setRateLimitSeconds}
-              onBackToLogin={handleBackToLogin}
-              onSuccessComplete={handleBackToLogin}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+      ) : (
+        <FirstPasswordChangeForm
+          session={firstChangeSession}
+          rateLimitSeconds={rateLimitSeconds}
+          onRateLimit={setRateLimitSeconds}
+          onBackToLogin={handleBackToLogin}
+          onSuccessComplete={handleBackToLogin}
+        />
+      )}
+    </AuthLayout>
   )
 }
 

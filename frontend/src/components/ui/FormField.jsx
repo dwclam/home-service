@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react'
 
 export const FormField = ({
   label,
+  labelAction,
   htmlFor,
   required = false,
   error = '',
@@ -11,22 +12,28 @@ export const FormField = ({
 }) => {
   const hasError = Boolean(error)
   const errorId = htmlFor ? `${htmlFor}-error` : undefined
+  const fieldLabel = label && (
+    <label
+      htmlFor={htmlFor}
+      className="block mb-1.5 text-sm font-medium text-ink font-sans select-none"
+    >
+      {label}
+      {required && (
+        <span className="text-red-500 ml-1 font-semibold" aria-hidden="true">
+          *
+        </span>
+      )}
+    </label>
+  )
 
   return (
     <div className={`w-full flex flex-col ${className}`.trim()}>
-      {label && (
-        <label
-          htmlFor={htmlFor}
-          className="block text-sm font-medium text-ink font-sans mb-1.5 select-none"
-        >
-          {label}
-          {required && (
-            <span className="text-red-500 ml-1 font-semibold" aria-hidden="true">
-              *
-            </span>
-          )}
-        </label>
-      )}
+      {labelAction ? (
+        <div className="flex items-baseline justify-between gap-2">
+          {fieldLabel}
+          {labelAction}
+        </div>
+      ) : fieldLabel}
 
       {React.isValidElement(children)
         ? React.cloneElement(children, {

@@ -195,7 +195,13 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('input[name="applicantName"]').fill(`Chủ Cơ Sở E2E`)
     await page.locator('input[name="phone"]').fill('0988111222')
     await page.locator('input[name="email"]').fill(PROVIDER_EMAIL)
+    await expect(page.locator('input[name="businessName"]')).toBeHidden()
+    await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
     await page.locator('input[name="businessName"]').fill(`Cơ sở E2E ${RUN_ID}`)
+    await page.getByRole('button', { name: 'Sửa thông tin liên hệ' }).click()
+    await expect(page.locator('input[name="email"]')).toHaveValue(PROVIDER_EMAIL)
+    await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+    await expect(page.locator('input[name="businessName"]')).toHaveValue(`Cơ sở E2E ${RUN_ID}`)
     await page.locator('input[name="city"]').fill('Hà Nội')
     await page.locator('input[name="documentUrl"]').fill('https://drive.google.com/drive/folders/e2e-demo')
     await page.locator('textarea[name="description"]').fill('Đội ngũ kỹ thuật viên sửa chữa bảo dưỡng điện lạnh dân dụng tại Hà Nội chuyên nghiệp.')
@@ -257,8 +263,12 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
   test('[TC-01 + TC-02] Guest xem /, /services?keyword=dien -> Bấm Đăng nhập Khách hàng -> Quay đúng URL', async () => {
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Trở thành nhà cung cấp' }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Trở thành đối tác' }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Đăng nhập' }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Dịch vụ', exact: true }).click()
+    await page.locator('#service-options').getByRole('link', { name: 'Sửa điện', exact: true }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByText(/Tiếp tục tìm/)).toContainText('sửa điện')
 
     await page.goto('/services?keyword=dien')
     await expect(page.getByRole('heading', { name: 'Đăng nhập để xem danh sách dịch vụ' })).toBeVisible()
@@ -270,8 +280,8 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await uiLoginCustomer(page)
     await expect(page).toHaveURL(/\/services\?keyword=dien/)
 
-    // Khi đã đăng nhập Customer: ẩn "Trở thành nhà cung cấp", hiển thị AccountMenu đủ 5 mục
-    await expect(page.getByRole('link', { name: 'Trở thành nhà cung cấp' })).toHaveCount(0)
+    // Khi đã đăng nhập Customer: ẩn "Trở thành đối tác", hiển thị AccountMenu đủ 5 mục
+    await expect(page.getByRole('link', { name: 'Trở thành đối tác' })).toHaveCount(0)
     const menuTrigger = page.locator('header button[aria-haspopup="menu"]').first()
     await menuTrigger.click()
     for (const label of ['Hồ sơ cá nhân', 'Sổ địa chỉ', 'Đơn đặt của tôi', 'Tin nhắn', 'Hỗ trợ & Khiếu nại', 'Đăng xuất']) {
