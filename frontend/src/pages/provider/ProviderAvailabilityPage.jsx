@@ -12,9 +12,6 @@ import {
   ArrowRight,
   Lock,
   Clock,
-  User,
-  MapPin,
-  Phone,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -113,43 +110,14 @@ const formatHoursSummary = (totalMinutes) => {
   return `${formatted}h mở nhận việc`
 }
 
-const getWorkScheduleStatusMeta = (status) => {
-  if (status === BOOKING_STATUS.IN_PROGRESS) {
-    return {
-      badgeText: 'Đang làm việc',
-      badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-      timePillClass: 'bg-emerald-600 text-white',
-    }
-  }
-  if (status === BOOKING_STATUS.COMPLETED) {
-    return {
-      badgeText: 'Đã hoàn thành',
-      badgeClass: 'bg-neutral-200 text-neutral-800 border-neutral-300',
-      timePillClass: 'bg-ink text-white',
-    }
-  }
-  return {
-    badgeText: 'Đã cọc · Chờ đến làm',
-    badgeClass: 'bg-primary-100 text-primary-800 border-primary-300',
-    timePillClass: 'bg-primary-600 text-white',
-  }
-}
-
-const formatWorkLocation = (booking) => {
-  const parts = [booking?.addressLine, booking?.ward, booking?.city].filter(
-    (part) => Boolean(part && String(part).trim())
-  )
-  return parts.join(', ')
-}
-
 const getBookingBlockClass = (status) => {
   if (status === BOOKING_STATUS.IN_PROGRESS) {
-    return 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+    return 'bg-red-700 hover:bg-red-800 text-white border-red-800'
   }
   if (status === BOOKING_STATUS.COMPLETED) {
-    return 'bg-ink hover:bg-neutral-800 text-white border-ink'
+    return 'bg-red-500/90 hover:bg-red-600 text-white border-red-600'
   }
-  return 'bg-primary-600 hover:bg-primary-700 text-white border-primary-700'
+  return 'bg-red-600 hover:bg-red-700 text-white border-red-700'
 }
 
 const fetchProviderBookingsForWindow = async (fromIso, toIso) => {
@@ -662,7 +630,7 @@ export const ProviderAvailabilityPage = () => {
         const rawEndMs = booking.endsAt
           ? new Date(booking.endsAt).getTime()
           : sMs + (booking.durationMinutes || 60) * 60000
-        const eMs = Math.max(sMs + 30 * 60000, rawEndMs)
+        const eMs = rawEndMs > sMs ? rawEndMs : sMs + 60 * 60000
         if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
         if (eMs <= day.startMs || sMs >= day.endMs) return
 
@@ -745,7 +713,7 @@ export const ProviderAvailabilityPage = () => {
             Lịch làm việc
           </h1>
           <p className="text-sm text-neutral-500">
-            Khung xanh lá là lịch rảnh mở cho khách đặt. Khi khách đặt cọc xong, giờ đến làm việc cụ thể cho khách sẽ tự động hiển thị ngay trong bảng (và tự xóa nếu khách hủy đơn).
+            Khung xanh lá là lịch rảnh mở cho khách đặt. Thanh màu đỏ hiển thị đúng khung giờ làm việc sau khi khách đặt cọc — bấm vào thanh màu đỏ để xem chi tiết đơn và khách hàng.
           </p>
         </div>
 
@@ -864,7 +832,7 @@ export const ProviderAvailabilityPage = () => {
                 <span>Khóa lịch</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-[4px] bg-primary-600" />
+                <span className="w-3 h-3 rounded-[4px] bg-red-600" />
                 <span>Lịch đến làm (Đã cọc)</span>
               </span>
             </div>
@@ -995,7 +963,7 @@ export const ProviderAvailabilityPage = () => {
                               {formatHoursSummary(openMinutes)}
                             </p>
                             {hasBookings && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-primary-50 border border-primary-200 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700 tabular-nums">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 tabular-nums">
                                 <Clock className="w-2.5 h-2.5 shrink-0" />
                                 <span>{dayBookings.length} ca đến làm</span>
                               </span>
@@ -1173,13 +1141,14 @@ export const ProviderAvailabilityPage = () => {
                               }
                             )}
 
-                            {/* Lớp 2: Khối giờ cụ thể đến làm việc cho khách trên trục giờ (sau khi khách cọc) */}
+                            {/* Lớp 2: Thanh thời gian làm việc màu đỏ tỷ lệ tương xứng trên trục giờ (bấm để mở cửa sổ thông tin) */}
                             {dayBookings.map(
                               ({
                                 booking,
                                 key,
                                 leftPct,
                                 widthPct,
+                                durationMins,
                                 timeLabel,
                                 statusLabel,
                               }) => {
@@ -1191,126 +1160,37 @@ export const ProviderAvailabilityPage = () => {
                                     key={key}
                                     type="button"
                                     data-testid="timeline-booking"
-                                    onClick={() => setDetailBooking(booking)}
-                                    title={`Đến làm: ${timeLabel} · ${
-                                      booking.serviceTitle || 'Dịch vụ'
-                                    } · Khách: ${
-                                      booking.recipientName || '—'
-                                    } (${statusLabel})`}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setDetailBooking(booking)
+                                    }}
+                                    title={`${timeLabel} (${statusLabel}) — Bấm để xem chi tiết`}
                                     style={{
                                       left: `calc(${leftPct}% + 2px)`,
-                                      width: `max(calc(${widthPct}% - 4px), 84px)`,
+                                      width: `calc(${widthPct}% - 4px)`,
                                     }}
                                     className={`absolute ${
                                       expandFullRow
-                                        ? 'top-2 bottom-2 rounded-md px-2.5 py-1.5 flex-col justify-center items-start'
-                                        : 'bottom-1.5 h-[26px] rounded px-2 items-center'
-                                    } z-20 border text-[11px] font-semibold flex gap-1.5 overflow-hidden shadow-2xs transition-colors cursor-pointer text-left ${getBookingBlockClass(
+                                        ? 'top-2 bottom-2 rounded-md'
+                                        : 'bottom-1.5 h-[26px] rounded'
+                                    } ${
+                                      durationMins <= 60
+                                        ? 'px-0.5 text-[10px] tracking-[-0.02em]'
+                                        : 'px-1.5 text-[11px]'
+                                    } z-20 border font-bold tabular-nums flex items-center justify-center overflow-hidden shadow-2xs transition-colors cursor-pointer ${getBookingBlockClass(
                                       booking.status
                                     )}`}
                                   >
-                                    {expandFullRow ? (
-                                      <>
-                                        <span className="tabular-nums text-xs font-bold leading-tight truncate w-full">
-                                          {timeLabel}
-                                          {booking.recipientName
-                                            ? ` · ${booking.recipientName}`
-                                            : ''}
-                                        </span>
-                                        <span className="text-[11px] font-medium opacity-95 leading-tight truncate w-full">
-                                          {booking.serviceTitle ||
-                                            booking.bookingCode}
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <span className="tabular-nums font-bold shrink-0">
-                                          {timeLabel}
-                                        </span>
-                                        <span className="truncate">
-                                          {booking.recipientName
-                                            ? `${booking.recipientName} · ${booking.serviceTitle || booking.bookingCode}`
-                                            : booking.serviceTitle ||
-                                              booking.bookingCode}
-                                        </span>
-                                      </>
-                                    )}
+                                    <span className="truncate">
+                                      {durationMins < 45
+                                        ? formatTimeVi(booking.startsAt)
+                                        : timeLabel}
+                                    </span>
                                   </button>
                                 )
                               }
                             )}
                           </div>
-
-                          {/* Bảng chi tiết giờ đến làm việc cho khách ngay trong dòng ngày (để nhân viên theo dõi trực tiếp) */}
-                          {hasBookings && (
-                            <div className="border-t border-primary-100/90 bg-[#f6f9ff] px-3 py-2 space-y-1.5">
-                              {dayBookings.map(({ booking, key, timeLabel }) => {
-                                const meta = getWorkScheduleStatusMeta(
-                                  booking.status
-                                )
-                                const locationText = formatWorkLocation(booking)
-
-                                return (
-                                  <button
-                                    key={`detail-${key}`}
-                                    type="button"
-                                    data-testid="timeline-work-item"
-                                    onClick={() => setDetailBooking(booking)}
-                                    className="w-full rounded-lg border border-primary-200/80 bg-white hover:border-primary-400 hover:bg-primary-50/40 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left transition-colors cursor-pointer shadow-2xs"
-                                  >
-                                    <div className="min-w-0 flex flex-wrap items-center gap-2 text-xs">
-                                      <span
-                                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums shrink-0 ${meta.timePillClass}`}
-                                      >
-                                        <Clock className="w-3 h-3 shrink-0" />
-                                        <span>Đến làm: {timeLabel}</span>
-                                      </span>
-
-                                      <span className="font-semibold text-ink truncate max-w-[280px] sm:max-w-[360px]">
-                                        {booking.serviceTitle ||
-                                          booking.bookingCode}
-                                      </span>
-
-                                      {booking.recipientName && (
-                                        <span className="inline-flex items-center gap-1 text-neutral-700 font-medium">
-                                          <User className="w-3 h-3 text-primary-600 shrink-0" />
-                                          <span>Khách: {booking.recipientName}</span>
-                                        </span>
-                                      )}
-
-                                      {booking.recipientPhone && (
-                                        <span className="inline-flex items-center gap-1 text-neutral-600 tabular-nums">
-                                          <Phone className="w-3 h-3 text-neutral-400 shrink-0" />
-                                          <span>{booking.recipientPhone}</span>
-                                        </span>
-                                      )}
-
-                                      {locationText && (
-                                        <span className="inline-flex items-center gap-1 text-neutral-600 truncate max-w-[300px]">
-                                          <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
-                                          <span className="truncate">
-                                            {locationText}
-                                          </span>
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-center gap-2 shrink-0">
-                                      <span
-                                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
-                                      >
-                                        {meta.badgeText}
-                                      </span>
-                                      <span className="text-[11px] font-semibold text-primary-600 inline-flex items-center gap-0.5">
-                                        <span>Chi tiết</span>
-                                        <ArrowRight className="w-3 h-3" />
-                                      </span>
-                                    </div>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          )}
                         </div>
                       </div>
                     )
@@ -1335,7 +1215,7 @@ export const ProviderAvailabilityPage = () => {
             <span>Khóa lịch</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-primary-600" />
+            <span className="w-2.5 h-2.5 rounded-xs bg-red-600" />
             <span>Lịch đến làm (Đã cọc)</span>
           </span>
         </div>
