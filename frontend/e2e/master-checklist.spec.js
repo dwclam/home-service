@@ -492,7 +492,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-state').selectOption('AVAILABLE')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
     await expect(page.locator('[role="dialog"]')).toHaveCount(0)
-    await expect(page.locator('td', { hasText: '08:00' }).first()).toBeVisible()
+    await expect(page.locator('[data-testid="timeline-slot"]', { hasText: '08:00' }).first()).toBeVisible()
 
     // Slot 2: Ngày mai chiều 13:30 - 17:30
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -501,7 +501,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-end').fill('17:30')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
     await expect(page.locator('[role="dialog"]')).toHaveCount(0)
-    await expect(page.locator('td', { hasText: '13:30' }).first()).toBeVisible()
+    await expect(page.locator('[data-testid="timeline-slot"]', { hasText: '13:30' }).first()).toBeVisible()
 
     // Slot 3: Ngày kia 09:00 - 16:00
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -510,7 +510,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-end').fill('16:00')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
     await expect(page.locator('[role="dialog"]')).toHaveCount(0)
-    await expect(page.locator('td', { hasText: '09:00' }).first()).toBeVisible()
+    await expect(page.locator('[data-testid="timeline-slot"]', { hasText: '09:00' }).first()).toBeVisible()
 
     // Slot 4 (chồng lấn 09:00 - 11:00 ngày mai): Backend tự gộp gọn với 08:00–12:00, không tạo dòng trùng
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()
@@ -519,7 +519,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.locator('#slot-end').fill('11:00')
     await page.locator('[role="dialog"]').getByRole('button', { name: 'Thêm khung lịch' }).click()
     await expect(page.getByText('Đã thêm khung lịch mới.').last()).toBeVisible()
-    await expect(page.locator('tbody tr')).toHaveCount(3)
+    await expect(page.locator('[data-testid="timeline-slot"]')).toHaveCount(3)
 
     // Kiểm tra validation: giờ kết thúc < giờ bắt đầu ít nhất 30 phút
     await page.getByRole('button', { name: 'Thêm khung lịch' }).first().click()

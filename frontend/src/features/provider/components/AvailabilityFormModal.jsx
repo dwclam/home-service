@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { X, Calendar, Clock, Save } from 'lucide-react'
+import { X, Calendar, Clock, Save, Trash2 } from 'lucide-react'
 
 import { providerAvailabilitySchema } from '../schemas'
 import { AVAILABILITY_STATE } from '../../../constants/status'
@@ -39,9 +39,12 @@ export const AvailabilityFormModal = ({
   isOpen,
   onClose,
   onSubmitSlot,
+  onDeleteSlot,
   initialSlot = null,
+  presetDraft = null,
 }) => {
   const isEditing = Boolean(initialSlot?.id)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const {
     register,
@@ -70,6 +73,13 @@ export const AvailabilityFormModal = ({
         endTime: endParts.time,
         state: initialSlot.state || AVAILABILITY_STATE.AVAILABLE,
       })
+    } else if (presetDraft) {
+      reset({
+        date: presetDraft.date || getTomorrowDateStr(),
+        startTime: presetDraft.startTime || '08:00',
+        endTime: presetDraft.endTime || '12:00',
+        state: presetDraft.state || AVAILABILITY_STATE.AVAILABLE,
+      })
     } else {
       reset({
         date: getTomorrowDateStr(),
@@ -78,7 +88,7 @@ export const AvailabilityFormModal = ({
         state: AVAILABILITY_STATE.AVAILABLE,
       })
     }
-  }, [isOpen, initialSlot, reset])
+  }, [isOpen, initialSlot, presetDraft, reset])
 
   if (!isOpen) return null
 
@@ -103,6 +113,18 @@ export const AvailabilityFormModal = ({
     })
   }
 
+  const handleDeleteClick = async () => {
+    if (!initialSlot?.id || !onDeleteSlot) return
+    setIsDeleting(true)
+    try {
+      await onDeleteSlot(initialSlot)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const isBusy = isSubmitting || isDeleting
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
@@ -110,7 +132,7 @@ export const AvailabilityFormModal = ({
       aria-modal="true"
       aria-labelledby="availability-modal-title"
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden transition-all duration-200">
+      <div className="bg-white border border-neutral-200 rounded-xl shadow-lg w-full max-w-lg overflow-hidden transition-all duration-200">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
           <h3
             id="availability-modal-title"
@@ -121,7 +143,8 @@ export const AvailabilityFormModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+            disabled={isBusy}
+            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
             aria-label="Đóng hộp thoại"
           >
             <X className="w-5 h-5" />
@@ -221,23 +244,42 @@ export const AvailabilityFormModal = ({
             </Select>
           </FormField>
 
-          <div className="pt-4 border-t border-neutral-200 flex items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSubmitting}
-              leftIcon={<Save className="w-4 h-4" />}
-            >
-              {isEditing ? 'Lưu thay đổi' : 'Thêm khung lịch'}
-            </Button>
+          <div className="pt-4 border-t border-neutral-200 flex items-center justify-between gap-3">
+            <div>
+              {isEditing && onDeleteSlot && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  isLoading={isDeleting}
+                  disabled={isSubmitting}
+                  onClick={handleDeleteClick}
+                  leftIcon={<Trash2 className="w-4 h-4" />}
+                >
+                  Xóa khung lịch
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                disabled={isBusy}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSubmitting}
+                disabled={isDeleting}
+                leftIcon={<Save className="w-4 h-4" />}
+              >
+                {isEditing ? 'Lưu thay đổi' : 'Thêm khung lịch'}
+              </Button>
+            </div>
           </div>
         </form>
       </div>

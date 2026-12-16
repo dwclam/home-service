@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Plus,
-  CalendarClock,
   CalendarRange,
-  Pencil,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
   Trash2,
   AlertTriangle,
+  AlertCircle,
   ArrowRight,
+  Lock,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -18,15 +21,29 @@ import {
   updateAvailabilitySlot,
   deleteAvailabilitySlot,
 } from '../../features/provider/api'
+import { getMyProviderBookings } from '../../features/booking/api'
 import {
   AVAILABILITY_STATE,
-  AVAILABILITY_STATE_CONFIG,
+  BOOKING_STATUS,
+  BOOKING_STATUS_CONFIG,
 } from '../../constants/status'
-import { DataTable } from '../../components/ui/DataTable'
-import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { AvailabilityFormModal } from '../../features/provider/components/AvailabilityFormModal'
-import { formatWeekdayDateVi, formatTimeVi } from '../../lib/date'
+import { formatTimeVi, toLocalDateInputValue } from '../../lib/date'
+
+const DAYS_IN_MATRIX = 7
+const DEFAULT_START_HOUR = 6
+const DEFAULT_END_HOUR = 22
+
+const WEEKDAY_NAMES_VI = [
+  'Chủ nhật',
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+]
 
 const STATE_FILTERS = [
   { key: 'ALL', label: 'Tất cả' },
@@ -34,42 +51,141 @@ const STATE_FILTERS = [
   { key: AVAILABILITY_STATE.BLOCKED, label: 'Khóa lịch' },
 ]
 
-const formatDurationLabel = (startsAt, endsAt) => {
-  const diffMs = new Date(endsAt).getTime() - new Date(startsAt).getTime()
-  const mins = Math.max(0, Math.round(diffMs / 60000))
-  if (mins >= 60 && mins % 60 === 0) {
-    return `${mins / 60} giờ`
+const ACTIVE_MATRIX_BOOKING_STATUSES = new Set([
+  BOOKING_STATUS.PENDING_PROVIDER,
+  BOOKING_STATUS.PENDING_DEPOSIT,
+  BOOKING_STATUS.CONFIRMED,
+  BOOKING_STATUS.IN_PROGRESS,
+  BOOKING_STATUS.COMPLETED,
+])
+
+const BLOCKED_STRIPE_STYLE = {
+  backgroundImage:
+    'repeating-linear-gradient(-45deg, rgba(100,116,139,0.12) 0px, rgba(100,116,139,0.12) 5px, transparent 5px, transparent 10px)',
+}
+
+const getStartOfLocalDay = (baseDate = new Date(), addDays = 0) =>
+  new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate() + addDays,
+    0,
+    0,
+    0,
+    0
+  )
+
+const formatDayMonthVi = (date) => {
+  const dd = String(date.getDate()).padStart(2, '0')
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  return `${dd}/${mm}`
+}
+
+const formatFullDateVi = (date) =>
+  `${formatDayMonthVi(date)}/${date.getFullYear()}`
+
+const formatHoursSummary = (totalMinutes) => {
+  if (totalMinutes <= 0) return 'Chưa mở lịch'
+  const hours = totalMinutes / 60
+  const formatted = Number.isInteger(hours)
+    ? String(hours)
+    : hours.toFixed(1).replace(/\.0$/, '')
+  return `${formatted}h mở nhận việc`
+}
+
+const getBookingBlockClass = (status) => {
+  if (
+    status === BOOKING_STATUS.PENDING_PROVIDER ||
+    status === BOOKING_STATUS.PENDING_DEPOSIT
+  ) {
+    return 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
   }
-  return `${mins} phút`
+  if (status === BOOKING_STATUS.COMPLETED) {
+    return 'bg-ink hover:bg-neutral-800 text-white border-ink'
+  }
+  return 'bg-primary-600 hover:bg-primary-700 text-white border-primary-700'
 }
 
 export const ProviderAvailabilityPage = () => {
+  const navigate = useNavigate()
+  const [dayOffset, setDayOffset] = useState(0)
   const [slots, setSlots] = useState([])
+  const [bookings, setBookings] = useState([])
   const [stateFilter, setStateFilter] = useState('ALL')
   const [reloadTick, setReloadTick] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isBatchCreating, setIsBatchCreating] = useState(false)
   const [error, setError] = useState('')
   const [conflictAlert, setConflictAlert] = useState('')
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingSlot, setEditingSlot] = useState(null)
+  const [presetDraft, setPresetDraft] = useState(null)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const todayIso = useMemo(() => toLocalDateInputValue(new Date(nowMs)), [nowMs])
+
+  const matrixDays = useMemo(() => {
+    const base = new Date()
+    return Array.from({ length: DAYS_IN_MATRIX }, (_, idx) => {
+      const startDate = getStartOfLocalDay(base, dayOffset + idx)
+      const endDate = getStartOfLocalDay(base, dayOffset + idx + 1)
+      const iso = toLocalDateInputValue(startDate)
+      return {
+        iso,
+        dateObj: startDate,
+        startMs: startDate.getTime(),
+        endMs: endDate.getTime(),
+        weekdayLabel: WEEKDAY_NAMES_VI[startDate.getDay()],
+        dayMonthLabel: formatDayMonthVi(startDate),
+        isToday: iso === todayIso,
+      }
+    })
+  }, [dayOffset, todayIso])
+
+  const windowFromIso = useMemo(
+    () => new Date(matrixDays[0].startMs).toISOString(),
+    [matrixDays]
+  )
+  const windowToIso = useMemo(
+    () => new Date(matrixDays[matrixDays.length - 1].endMs).toISOString(),
+    [matrixDays]
+  )
 
   useEffect(() => {
     let isMounted = true
 
-    const fetchAvailability = async () => {
+    const fetchMatrixData = async () => {
       try {
-        const res = await getMyAvailabilityList({ state: stateFilter })
+        const [availRes, bookingsRes] = await Promise.all([
+          getMyAvailabilityList({
+            from: windowFromIso,
+            to: windowToIso,
+            state: stateFilter,
+          }),
+          getMyProviderBookings({ page: 0, size: 100 }).catch(() => ({
+            items: [],
+          })),
+        ])
         if (!isMounted) return
-        setSlots(res.items || [])
+        setSlots(availRes.items || [])
+        setBookings(
+          (bookingsRes.items || []).filter((b) =>
+            ACTIVE_MATRIX_BOOKING_STATUSES.has(b.status)
+          )
+        )
         setError('')
       } catch (err) {
         if (!isMounted) return
         setError(
           err?.response?.data?.message ||
             err?.message ||
-            'Không thể tải danh sách lịch làm việc.'
+            'Không thể tải dữ liệu lịch làm việc.'
         )
       } finally {
         if (isMounted) {
@@ -78,12 +194,11 @@ export const ProviderAvailabilityPage = () => {
       }
     }
 
-    fetchAvailability()
-
+    fetchMatrixData()
     return () => {
       isMounted = false
     }
-  }, [stateFilter, reloadTick])
+  }, [windowFromIso, windowToIso, stateFilter, reloadTick])
 
   const triggerReload = () => {
     setIsLoading(true)
@@ -91,21 +206,57 @@ export const ProviderAvailabilityPage = () => {
     setReloadTick((prev) => prev + 1)
   }
 
+  const handleShiftWeek = (deltaDays) => {
+    setIsLoading(true)
+    setError('')
+    setDayOffset((prev) => prev + deltaDays)
+  }
+
+  const handleGoToday = () => {
+    if (dayOffset === 0) return
+    setIsLoading(true)
+    setError('')
+    setDayOffset(0)
+  }
+
   const handleStateTabChange = (nextState) => {
     setIsLoading(true)
     setStateFilter(nextState)
   }
 
-  const handleOpenCreate = () => {
+  const handleOpenCreate = (draft = null) => {
     setConflictAlert('')
     setEditingSlot(null)
+    setPresetDraft(draft)
     setModalOpen(true)
   }
 
   const handleOpenEdit = (slot) => {
     setConflictAlert('')
+    setPresetDraft(null)
     setEditingSlot(slot)
     setModalOpen(true)
+  }
+
+  const handleCellQuickCreate = (day, hour) => {
+    const cellEndMs = day.startMs + (hour + 1) * 3600 * 1000
+    if (cellEndMs <= nowMs) return
+
+    let startHour = hour
+    if (day.isToday) {
+      const currentHour = new Date(nowMs).getHours() + 1
+      startHour = Math.max(hour, Math.min(22, currentHour))
+    }
+    const endHour = Math.min(23, Math.max(startHour + 1, startHour + 3))
+    handleOpenCreate({
+      date: day.iso,
+      startTime: `${String(startHour).padStart(2, '0')}:00`,
+      endTime: `${String(endHour).padStart(2, '0')}:00`,
+      state:
+        stateFilter === AVAILABILITY_STATE.BLOCKED
+          ? AVAILABILITY_STATE.BLOCKED
+          : AVAILABILITY_STATE.AVAILABLE,
+    })
   }
 
   const handleSaveSlot = async (payload) => {
@@ -120,6 +271,20 @@ export const ProviderAvailabilityPage = () => {
       }
       setModalOpen(false)
       setEditingSlot(null)
+      setPresetDraft(null)
+
+      const savedDate = new Date(payload.startsAt)
+      if (!Number.isNaN(savedDate.getTime())) {
+        const todayStart = getStartOfLocalDay(new Date(), 0)
+        const slotDayStart = getStartOfLocalDay(savedDate, 0)
+        const diffDays = Math.round(
+          (slotDayStart.getTime() - todayStart.getTime()) / (24 * 3600 * 1000)
+        )
+        if (diffDays < dayOffset || diffDays >= dayOffset + DAYS_IN_MATRIX) {
+          setDayOffset(Math.floor(diffDays / DAYS_IN_MATRIX) * DAYS_IN_MATRIX)
+        }
+      }
+
       triggerReload()
     } catch (err) {
       const code = err?.response?.data?.code || err?.code
@@ -131,6 +296,27 @@ export const ProviderAvailabilityPage = () => {
       if (code === 'DATA_CONFLICT' || err?.response?.status === 409) {
         setConflictAlert(msg)
       }
+      toast.error(msg)
+    }
+  }
+
+  const handleDeleteSlot = async (slot, event) => {
+    if (event) {
+      event.stopPropagation()
+    }
+    try {
+      setConflictAlert('')
+      await deleteAvailabilitySlot(slot.id)
+      toast.success('Đã xóa khung lịch.')
+      setModalOpen(false)
+      setEditingSlot(null)
+      triggerReload()
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể xóa khung lịch đang có đơn đặt.'
+      setConflictAlert(msg)
       toast.error(msg)
     }
   }
@@ -206,97 +392,165 @@ export const ProviderAvailabilityPage = () => {
     }
   }
 
-  const handleDeleteSlot = async (slot) => {
-    try {
-      setConflictAlert('')
-      await deleteAvailabilitySlot(slot.id)
-      toast.success('Đã xóa khung lịch.')
-      triggerReload()
-    } catch (err) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Không thể xóa khung lịch đang có đơn đặt.'
-      setConflictAlert(msg)
-      toast.error(msg)
-    }
-  }
+  // Tự động mở rộng trục giờ nếu có ca làm việc hoặc đơn đặt ngoài khung 06:00 - 22:00
+  const { startHour, endHour, hours } = useMemo(() => {
+    let minH = DEFAULT_START_HOUR
+    let maxH = DEFAULT_END_HOUR
 
-  const columns = [
-    {
-      key: 'date',
-      title: 'Ngày',
-      render: (row) => (
-        <div className="flex items-center gap-2.5">
-          <CalendarClock className="w-4 h-4 text-primary-600 shrink-0" />
-          <span className="font-semibold text-ink">
-            {formatWeekdayDateVi(row.startsAt)}
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: 'interval',
-      title: 'Khung giờ',
-      render: (row) => (
-        <span className="font-medium text-ink">
-          {formatTimeVi(row.startsAt)} – {formatTimeVi(row.endsAt)}
-        </span>
-      ),
-    },
-    {
-      key: 'duration',
-      title: 'Thời lượng',
-      align: 'center',
-      render: (row) => (
-        <span className="text-xs font-medium text-neutral-600">
-          {formatDurationLabel(row.startsAt, row.endsAt)}
-        </span>
-      ),
-    },
-    {
-      key: 'state',
-      title: 'Trạng thái',
-      render: (row) => (
-        <StatusBadge
-          status={row.state}
-          configMap={AVAILABILITY_STATE_CONFIG}
-        />
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Thao tác',
-      align: 'right',
-      render: (row) => (
-        <div className="inline-flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => handleOpenEdit(row)}
-            aria-label="Sửa"
-            className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0 rounded-none outline-none"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDeleteSlot(row)}
-            aria-label="Xóa"
-            className="p-1 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer bg-transparent border-0 rounded-none outline-none"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ]
+    const windowStart = matrixDays[0].startMs
+    const windowEnd = matrixDays[matrixDays.length - 1].endMs
+
+    const expandForRange = (startsAtIso, endsAtIso) => {
+      const sMs = new Date(startsAtIso).getTime()
+      const eMs = new Date(endsAtIso).getTime()
+      if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
+      if (eMs <= windowStart || sMs >= windowEnd) return
+
+      const sDate = new Date(sMs)
+      const eDate = new Date(eMs)
+      minH = Math.min(minH, sDate.getHours())
+      const endHourCeil =
+        eDate.getMinutes() > 0 ? eDate.getHours() + 1 : eDate.getHours()
+      if (endHourCeil > 0) {
+        maxH = Math.max(maxH, Math.min(24, endHourCeil))
+      }
+    }
+
+    slots.forEach((slot) => expandForRange(slot.startsAt, slot.endsAt))
+    bookings.forEach((b) => expandForRange(b.startsAt, b.endsAt))
+
+    const hourList = Array.from(
+      { length: Math.max(1, maxH - minH) },
+      (_, i) => minH + i
+    )
+
+    return {
+      startHour: minH,
+      endHour: maxH,
+      hours: hourList,
+    }
+  }, [slots, bookings, matrixDays])
+
+  const totalMatrixMinutes = (endHour - startHour) * 60
+
+  const rowsData = useMemo(() => {
+    return matrixDays.map((day) => {
+      const axisStartMs = day.startMs + startHour * 3600 * 1000
+      const axisEndMs = day.startMs + endHour * 3600 * 1000
+
+      const daySlots = []
+      let openMinutes = 0
+
+      slots.forEach((slot) => {
+        const sMs = new Date(slot.startsAt).getTime()
+        const eMs = new Date(slot.endsAt).getTime()
+        if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
+        if (eMs <= day.startMs || sMs >= day.endMs) return
+
+        const clippedDayStart = Math.max(sMs, day.startMs)
+        const clippedDayEnd = Math.min(eMs, day.endMs)
+        if (slot.state === AVAILABILITY_STATE.AVAILABLE) {
+          openMinutes += Math.max(
+            0,
+            Math.round((clippedDayEnd - clippedDayStart) / 60000)
+          )
+        }
+
+        const visStart = Math.max(sMs, axisStartMs)
+        const visEnd = Math.min(eMs, axisEndMs)
+        if (visEnd <= visStart) return
+
+        const leftPct =
+          ((visStart - axisStartMs) / (totalMatrixMinutes * 60000)) * 100
+        const widthPct =
+          ((visEnd - visStart) / (totalMatrixMinutes * 60000)) * 100
+
+        daySlots.push({
+          slot,
+          key: `${slot.id}-${day.iso}`,
+          leftPct,
+          widthPct,
+          durationMins: Math.round((visEnd - visStart) / 60000),
+          timeLabel: `${formatTimeVi(slot.startsAt)} – ${formatTimeVi(slot.endsAt)}`,
+        })
+      })
+
+      const dayBookings = []
+      bookings.forEach((booking) => {
+        const sMs = new Date(booking.startsAt).getTime()
+        const rawEndMs = booking.endsAt
+          ? new Date(booking.endsAt).getTime()
+          : sMs + (booking.durationMinutes || 60) * 60000
+        const eMs = Math.max(sMs + 30 * 60000, rawEndMs)
+        if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
+        if (eMs <= day.startMs || sMs >= day.endMs) return
+
+        const visStart = Math.max(sMs, axisStartMs)
+        const visEnd = Math.min(eMs, axisEndMs)
+        if (visEnd <= visStart) return
+
+        const leftPct =
+          ((visStart - axisStartMs) / (totalMatrixMinutes * 60000)) * 100
+        const widthPct =
+          ((visEnd - visStart) / (totalMatrixMinutes * 60000)) * 100
+
+        dayBookings.push({
+          booking,
+          key: `bk-${booking.id}-${day.iso}`,
+          leftPct,
+          widthPct,
+          timeLabel: `${formatTimeVi(booking.startsAt)}–${formatTimeVi(new Date(eMs).toISOString())}`,
+          statusLabel:
+            BOOKING_STATUS_CONFIG[booking.status]?.label || 'Đơn đặt lịch',
+        })
+      })
+
+      daySlots.sort((a, b) => a.leftPct - b.leftPct)
+      dayBookings.sort((a, b) => a.leftPct - b.leftPct)
+
+      return {
+        day,
+        daySlots,
+        dayBookings,
+        openMinutes,
+      }
+    })
+  }, [matrixDays, slots, bookings, startHour, endHour, totalMatrixMinutes])
+
+  const nowIndicatorLeftPct = useMemo(() => {
+    const now = new Date(nowMs)
+    const minsFromMidnight = now.getHours() * 60 + now.getMinutes()
+    const minsFromAxisStart = minsFromMidnight - startHour * 60
+    if (minsFromAxisStart < 0 || minsFromAxisStart > totalMatrixMinutes) {
+      return null
+    }
+    return (minsFromAxisStart / totalMatrixMinutes) * 100
+  }, [nowMs, startHour, totalMatrixMinutes])
+
+  const rangeLabel = `${formatDayMonthVi(matrixDays[0].dateObj)} – ${formatFullDateVi(
+    matrixDays[matrixDays.length - 1].dateObj
+  )}`
+
+  const totalOpenSlotsInWindow = slots.filter(
+    (s) => s.state === AVAILABILITY_STATE.AVAILABLE
+  ).length
+  const totalBookingsInWindow = rowsData.reduce(
+    (acc, r) => acc + r.dayBookings.length,
+    0
+  )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-sans">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h2 className="font-display text-2xl font-bold text-ink">
-          Lịch làm việc
-        </h2>
+        <div className="space-y-0.5">
+          <h2 className="font-display text-2xl font-bold text-ink">
+            Lịch làm việc
+          </h2>
+          <p className="text-xs text-neutral-500">
+            Bấm trực tiếp vào ô giờ trống trên lịch để mở ca mới hoặc bấm vào ca đã tạo để chỉnh sửa.
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
@@ -312,7 +566,7 @@ export const ProviderAvailabilityPage = () => {
           <Button
             variant="primary"
             size="md"
-            onClick={handleOpenCreate}
+            onClick={() => handleOpenCreate()}
             leftIcon={<Plus className="w-4 h-4" />}
           >
             Thêm khung lịch
@@ -320,6 +574,7 @@ export const ProviderAvailabilityPage = () => {
         </div>
       </div>
 
+      {/* Cảnh báo xung đột với đơn đang giữ chỗ */}
       {conflictAlert && (
         <div className="p-4 rounded-lg bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs text-red-700 leading-relaxed">
@@ -338,53 +593,454 @@ export const ProviderAvailabilityPage = () => {
         </div>
       )}
 
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {STATE_FILTERS.map((tab) => {
-          const active = stateFilter === tab.key
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => handleStateTabChange(tab.key)}
-              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
-                active
-                  ? 'bg-primary-500 text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
-              }`}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
+      {/* Khung Resource Timeline Calendar (Booking Matrix) */}
+      <section className="bg-white border border-neutral-200 rounded-xl shadow-xs overflow-hidden">
+        {/* Thanh điều hướng tuần, bộ lọc & chú giải */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center rounded-md border border-neutral-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => handleShiftWeek(-DAYS_IN_MATRIX)}
+                aria-label="7 ngày trước"
+                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleGoToday}
+                className={`h-8 px-3 border-x border-neutral-200 text-xs font-medium transition-colors cursor-pointer ${
+                  dayOffset === 0
+                    ? 'bg-primary-50 text-primary-600 font-semibold'
+                    : 'text-neutral-700 hover:bg-neutral-50 hover:text-ink'
+                }`}
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShiftWeek(DAYS_IN_MATRIX)}
+                aria-label="7 ngày tới"
+                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
 
-      <DataTable
-        columns={columns}
-        data={slots}
-        isLoading={isLoading}
-        error={error}
-        onRetry={triggerReload}
-        emptyTitle="Chưa có khung lịch nào"
-        emptyAction={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleOpenCreate}
-            leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Thêm khung lịch
-          </Button>
-        }
-      />
+            <span className="text-sm font-semibold text-ink tabular-nums">
+              {rangeLabel}
+            </span>
+
+            <button
+              type="button"
+              onClick={triggerReload}
+              disabled={isLoading}
+              aria-label="Làm mới lịch"
+              className="h-8 w-8 rounded-md border border-neutral-200 bg-white flex items-center justify-center text-neutral-500 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
+              />
+            </button>
+
+            {!isLoading && !error && (
+              <span className="text-xs text-neutral-500 tabular-nums">
+                {totalOpenSlotsInWindow} ca mở
+                {totalBookingsInWindow > 0
+                  ? ` · ${totalBookingsInWindow} đơn đặt`
+                  : ''}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+            {/* Chú giải trực quan */}
+            <div className="hidden sm:flex items-center gap-3.5 text-xs text-neutral-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-xs bg-emerald-100 border border-emerald-400" />
+                <span>Mở nhận việc</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-3 h-3 rounded-xs bg-neutral-100 border border-neutral-400"
+                  style={BLOCKED_STRIPE_STYLE}
+                />
+                <span>Khóa lịch</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-xs bg-primary-600" />
+                <span>Đơn đặt lịch</span>
+              </span>
+            </div>
+
+            {/* Bộ lọc trạng thái */}
+            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-md">
+              {STATE_FILTERS.map((tab) => {
+                const active = stateFilter === tab.key
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => handleStateTabChange(tab.key)}
+                    className={`h-7 px-2.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white text-ink font-semibold shadow-2xs'
+                        : 'text-neutral-600 hover:text-ink'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Trạng thái lỗi hoặc Ma trận Timeline */}
+        {error ? (
+          <div className="p-10 text-center space-y-3">
+            <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
+            <p className="text-sm text-neutral-700">{error}</p>
+            <Button variant="secondary" size="sm" onClick={triggerReload}>
+              Thử lại
+            </Button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[880px]">
+              {/* Trục giờ (X-Axis Header) */}
+              <div className="flex border-b border-neutral-200 bg-neutral-50/90">
+                <div className="w-40 sm:w-44 shrink-0 sticky left-0 z-20 bg-neutral-50 border-r border-neutral-200 px-3.5 py-2.5 flex items-center">
+                  <span className="text-xs font-semibold text-neutral-500">
+                    Ngày / Khung giờ
+                  </span>
+                </div>
+
+                <div
+                  className="flex-1 grid"
+                  style={{
+                    gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {hours.map((hour) => (
+                    <div
+                      key={hour}
+                      className={`px-1 py-2.5 text-[11px] font-medium tabular-nums border-r last:border-r-0 ${
+                        hour === 12
+                          ? 'border-neutral-200 text-ink font-semibold'
+                          : 'border-neutral-100 text-neutral-500'
+                      }`}
+                    >
+                      {String(hour).padStart(2, '0')}:00
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Các dòng ngày (Y-Axis Resource Rows) */}
+              {isLoading ? (
+                <div className="divide-y divide-neutral-100">
+                  {Array.from({ length: DAYS_IN_MATRIX }).map((_, idx) => (
+                    <div key={idx} className="flex h-[74px] animate-pulse">
+                      <div className="w-40 sm:w-44 shrink-0 border-r border-neutral-200 p-3.5 space-y-2">
+                        <div className="h-3.5 w-20 bg-neutral-200 rounded" />
+                        <div className="h-3 w-24 bg-neutral-100 rounded" />
+                      </div>
+                      <div className="flex-1 p-3">
+                        <div className="h-full w-1/3 bg-neutral-100 rounded-md" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="divide-y divide-neutral-200/80">
+                  {rowsData.map(({ day, daySlots, dayBookings, openMinutes }) => {
+                    const hasBookings = dayBookings.length > 0
+                    const isPastDay = day.endMs <= nowMs
+
+                    return (
+                      <div
+                        key={day.iso}
+                        data-testid={`timeline-day-${day.iso}`}
+                        className={`flex transition-colors ${
+                          hasBookings ? 'min-h-[86px]' : 'min-h-[72px]'
+                        } ${day.isToday ? 'bg-primary-50/15' : 'bg-white'}`}
+                      >
+                        {/* Cột ngày cố định bên trái */}
+                        <div
+                          className={`w-40 sm:w-44 shrink-0 sticky left-0 z-20 border-r border-neutral-200 px-3.5 py-2.5 flex items-center justify-between gap-2 ${
+                            day.isToday
+                              ? 'bg-primary-50/40 border-l-2 border-l-primary-500'
+                              : 'bg-white'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`text-xs font-semibold truncate ${
+                                  day.isToday ? 'text-primary-700' : 'text-ink'
+                                }`}
+                              >
+                                {day.isToday ? 'Hôm nay' : day.weekdayLabel}
+                              </span>
+                              <span className="text-xs text-neutral-500 tabular-nums">
+                                {day.dayMonthLabel}
+                              </span>
+                            </div>
+                            <p
+                              className={`text-[11px] mt-0.5 truncate tabular-nums ${
+                                openMinutes > 0
+                                  ? 'text-emerald-700 font-medium'
+                                  : 'text-neutral-400'
+                              }`}
+                            >
+                              {formatHoursSummary(openMinutes)}
+                              {hasBookings ? ` · ${dayBookings.length} đơn` : ''}
+                            </p>
+                          </div>
+
+                          {!isPastDay && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenCreate({
+                                  date: day.iso,
+                                  startTime: '08:00',
+                                  endTime: '12:00',
+                                  state: AVAILABILITY_STATE.AVAILABLE,
+                                })
+                              }
+                              title={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
+                              aria-label={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
+                              className="w-6 h-6 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-primary-300 hover:text-primary-600 hover:bg-primary-50 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Làn thời gian theo giờ (Timeline Matrix Track) */}
+                        <div className="relative flex-1">
+                          {/* Lưới ô giờ nền có thể bấm để tạo ca nhanh */}
+                          <div
+                            className="absolute inset-0 grid"
+                            style={{
+                              gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))`,
+                            }}
+                          >
+                            {hours.map((hour) => {
+                              const cellEndMs =
+                                day.startMs + (hour + 1) * 3600 * 1000
+                              const isPastCell = cellEndMs <= nowMs
+                              const nextH = Math.min(23, hour + 3)
+
+                              return (
+                                <button
+                                  key={hour}
+                                  type="button"
+                                  disabled={isPastCell}
+                                  onClick={() =>
+                                    handleCellQuickCreate(day, hour)
+                                  }
+                                  title={
+                                    isPastCell
+                                      ? undefined
+                                      : `Bấm để thêm khung lịch ${String(hour).padStart(2, '0')}:00 – ${String(nextH).padStart(2, '0')}:00 (${day.dayMonthLabel})`
+                                  }
+                                  aria-label={`Ô giờ ${String(hour).padStart(2, '0')}:00 ngày ${day.dayMonthLabel}`}
+                                  className={`h-full border-r last:border-r-0 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary-400 ${
+                                    hour === 12
+                                      ? 'border-neutral-200/80'
+                                      : 'border-neutral-100'
+                                  } ${
+                                    isPastCell
+                                      ? 'bg-neutral-50/40 cursor-default'
+                                      : 'hover:bg-primary-50/35 cursor-pointer group'
+                                  }`}
+                                >
+                                  {!isPastCell && (
+                                    <span className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-primary-500">
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </span>
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+
+                          {/* Vạch chỉ báo thời điểm hiện tại */}
+                          {day.isToday && nowIndicatorLeftPct !== null && (
+                            <div
+                              aria-hidden="true"
+                              className="absolute top-0 bottom-0 z-20 pointer-events-none"
+                              style={{ left: `${nowIndicatorLeftPct}%` }}
+                            >
+                              <span className="block w-2 h-2 rounded-full bg-primary-600 -translate-x-[3.25px]" />
+                              <span className="block w-[1.5px] h-full bg-primary-600/80" />
+                            </div>
+                          )}
+
+                          {/* Lớp 1: Khung lịch Mở nhận việc / Khóa lịch */}
+                          {daySlots.map(
+                            ({
+                              slot,
+                              key,
+                              leftPct,
+                              widthPct,
+                              durationMins,
+                              timeLabel,
+                            }) => {
+                              const isAvailable =
+                                slot.state === AVAILABILITY_STATE.AVAILABLE
+
+                              return (
+                                <div
+                                  key={key}
+                                  data-testid="timeline-slot"
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => handleOpenEdit(slot)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault()
+                                      handleOpenEdit(slot)
+                                    }
+                                  }}
+                                  title={`${
+                                    isAvailable ? 'Mở nhận việc' : 'Khóa lịch'
+                                  }: ${timeLabel} (Bấm để chỉnh sửa)`}
+                                  style={{
+                                    left: `calc(${leftPct}% + 2px)`,
+                                    width: `calc(${widthPct}% - 4px)`,
+                                    ...(isAvailable
+                                      ? {}
+                                      : BLOCKED_STRIPE_STYLE),
+                                  }}
+                                  className={`absolute top-2 ${
+                                    hasBookings ? 'bottom-8' : 'bottom-2'
+                                  } z-10 rounded-md px-2.5 py-1.5 flex items-center justify-between gap-1.5 overflow-hidden transition-colors cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                                    isAvailable
+                                      ? 'bg-emerald-50/95 hover:bg-emerald-100/90 border border-emerald-300 text-emerald-900'
+                                      : 'bg-neutral-100 hover:bg-neutral-200/70 border border-neutral-300 text-neutral-700'
+                                  }`}
+                                >
+                                  <div className="min-w-0 flex items-center gap-1.5">
+                                    {!isAvailable && (
+                                      <Lock className="w-3 h-3 text-neutral-500 shrink-0" />
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold leading-tight truncate tabular-nums">
+                                        {timeLabel}
+                                      </p>
+                                      {!hasBookings && durationMins >= 120 && (
+                                        <p
+                                          className={`text-[11px] leading-tight truncate mt-0.5 ${
+                                            isAvailable
+                                              ? 'text-emerald-700'
+                                              : 'text-neutral-500'
+                                          }`}
+                                        >
+                                          {isAvailable
+                                            ? 'Mở nhận việc'
+                                            : 'Khóa lịch'}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleDeleteSlot(slot, e)}
+                                    aria-label="Xóa"
+                                    title="Xóa khung lịch"
+                                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6 rounded bg-white/90 border border-neutral-200 text-neutral-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-opacity cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )
+                            }
+                          )}
+
+                          {/* Lớp 2: Đơn đặt lịch hiển thị trực tiếp trên ma trận (Booking Matrix Overlay) */}
+                          {dayBookings.map(
+                            ({
+                              booking,
+                              key,
+                              leftPct,
+                              widthPct,
+                              timeLabel,
+                              statusLabel,
+                            }) => (
+                              <button
+                                key={key}
+                                type="button"
+                                data-testid="timeline-booking"
+                                onClick={() => navigate('/provider/bookings')}
+                                title={`${booking.bookingCode} · ${
+                                  booking.serviceTitle || 'Dịch vụ'
+                                } · Khách: ${
+                                  booking.recipientName || '—'
+                                } (${timeLabel} · ${statusLabel})`}
+                                style={{
+                                  left: `calc(${leftPct}% + 2px)`,
+                                  width: `max(calc(${widthPct}% - 4px), 44px)`,
+                                }}
+                                className={`absolute bottom-1.5 h-6 z-20 rounded px-2 border text-[11px] font-semibold flex items-center gap-1.5 overflow-hidden shadow-2xs transition-colors cursor-pointer ${getBookingBlockClass(
+                                  booking.status
+                                )}`}
+                              >
+                                <span className="tabular-nums shrink-0">
+                                  {formatTimeVi(booking.startsAt)}
+                                </span>
+                                <span className="truncate">
+                                  {booking.serviceTitle || booking.bookingCode}
+                                </span>
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Chú giải rút gọn cho màn hình nhỏ (Mobile) */}
+        <div className="sm:hidden px-4 py-2.5 border-t border-neutral-200 bg-neutral-50 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-400" />
+            <span>Mở nhận việc</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="w-2.5 h-2.5 rounded-xs bg-neutral-100 border border-neutral-400"
+              style={BLOCKED_STRIPE_STYLE}
+            />
+            <span>Khóa lịch</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-xs bg-primary-600" />
+            <span>Đơn đặt lịch</span>
+          </span>
+        </div>
+      </section>
 
       <AvailabilityFormModal
         isOpen={modalOpen}
         onClose={() => {
           setModalOpen(false)
           setEditingSlot(null)
+          setPresetDraft(null)
         }}
         onSubmitSlot={handleSaveSlot}
+        onDeleteSlot={handleDeleteSlot}
         initialSlot={editingSlot}
+        presetDraft={presetDraft}
       />
     </div>
   )
