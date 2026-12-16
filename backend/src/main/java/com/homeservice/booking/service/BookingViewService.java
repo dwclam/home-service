@@ -12,6 +12,7 @@ import com.homeservice.booking.mapper.BookingViewMapper;
 import com.homeservice.booking.repository.BookingStatusHistoryRepository;
 import com.homeservice.booking.repository.BookingViewRepository;
 import com.homeservice.common.dto.PageResponse;
+import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.repository.PaymentTransactionRepository;
@@ -43,10 +44,18 @@ public class BookingViewService {
     // Danh sách đơn của khách, dùng BookingResponse của Thuỷ
     @Transactional(readOnly = true)
     public PageResponse<BookingResponse> listForCustomer(Long customerId, BookingListRequest req) {
-        Pageable pageable = toPageable(req);
-        Page<Booking> page = (req.getStatus() == null)
-                ? bookingViewRepository.findByCustomerId(customerId, pageable)
-                : bookingViewRepository.findByCustomerIdAndStatus(customerId, req.getStatus(), pageable);
+        boolean hasRange = hasDateRange(req);
+        Pageable pageable = toPageable(req, hasRange);
+        Page<Booking> page;
+        if (hasRange) {
+            page = (req.getStatus() == null)
+                    ? bookingViewRepository.findCustomerBookingsInRange(customerId, req.getFrom(), req.getTo(), pageable)
+                    : bookingViewRepository.findCustomerBookingsInRangeAndStatus(customerId, req.getStatus(), req.getFrom(), req.getTo(), pageable);
+        } else {
+            page = (req.getStatus() == null)
+                    ? bookingViewRepository.findByCustomerId(customerId, pageable)
+                    : bookingViewRepository.findByCustomerIdAndStatus(customerId, req.getStatus(), pageable);
+        }
         return toPageResponse(page.map(bookingMapper::toSummaryResponse));
     }
 
@@ -70,10 +79,18 @@ public class BookingViewService {
     @Transactional(readOnly = true)
     public PageResponse<ProviderBookingListItemResponse> listForProvider(Long providerId, BookingListRequest req) {
         providerAccountGuard.requireActive(providerId);
-        Pageable pageable = toPageable(req);
-        Page<Booking> page = (req.getStatus() == null)
-                ? bookingViewRepository.findByProviderAccountId(providerId, pageable)
-                : bookingViewRepository.findByProviderAccountIdAndStatus(providerId, req.getStatus(), pageable);
+        boolean hasRange = hasDateRange(req);
+        Pageable pageable = toPageable(req, hasRange);
+        Page<Booking> page;
+        if (hasRange) {
+            page = (req.getStatus() == null)
+                    ? bookingViewRepository.findProviderBookingsInRange(providerId, req.getFrom(), req.getTo(), pageable)
+                    : bookingViewRepository.findProviderBookingsInRangeAndStatus(providerId, req.getStatus(), req.getFrom(), req.getTo(), pageable);
+        } else {
+            page = (req.getStatus() == null)
+                    ? bookingViewRepository.findByProviderAccountId(providerId, pageable)
+                    : bookingViewRepository.findByProviderAccountIdAndStatus(providerId, req.getStatus(), pageable);
+        }
         return toPageResponse(page.map(bookingViewMapper::toProviderListItem));
     }
 
@@ -91,10 +108,25 @@ public class BookingViewService {
 
     // ===== Hàm dùng chung =====
 
-    // Mới nhất trước; thêm id làm tiêu chí phụ để thứ tự ổn định giữa các trang
-    private Pageable toPageable(BookingListRequest req) {
-        return PageRequest.of(req.getPage(), req.getSize(),
-                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+    private boolean hasDateRange(BookingListRequest req) {
+        if (req.getFrom() == null && req.getTo() == null) {
+            return false;
+        }
+        if (req.getFrom() == null || req.getTo() == null) {
+            throw new BusinessException("Vui lòng truyền đầy đủ cả mốc thời gian bắt đầu (from) và kết thúc (to).");
+        }
+        if (req.getFrom().isAfter(req.getTo())) {
+            throw new BusinessException("Thời gian bắt đầu tìm kiếm phải trước thời gian kết thúc.");
+        }
+        return true;
+    }
+
+    // Khi lọc theo khung giờ lịch làm việc thì ưu tiên sắp theo giờ hẹn tăng dần; mặc định mới nhất trước
+    private Pageable toPageable(BookingListRequest req, boolean sortBySchedule) {
+        Sort sort = sortBySchedule
+                ? Sort.by(Sort.Order.asc("startsAt"), Sort.Order.asc("id"))
+                : Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        return PageRequest.of(req.getPage(), req.getSize(), sort);
     }
 
     // Đổi Page của Spring sang PageResponse dùng chung của nhóm

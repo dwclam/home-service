@@ -195,12 +195,20 @@ export const getServiceAvailableSlots = async (serviceId, { from, to } = {}) => 
 export const getMyProviderBookings = async ({
   status = 'ALL',
   keyword = '',
+  from,
+  to,
   page = 0,
   size = 10,
 } = {}) => {
   const params = { page, size }
   if (status && status !== 'ALL') {
     params.status = status
+  }
+  if (from) {
+    params.from = from
+  }
+  if (to) {
+    params.to = to
   }
 
   const response = await http.get('/v1/provider/bookings', { params })

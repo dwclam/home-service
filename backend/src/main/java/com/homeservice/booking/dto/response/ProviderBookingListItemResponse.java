@@ -18,9 +18,13 @@ public class ProviderBookingListItemResponse {
 
     private String bookingCode;
     private String serviceTitle;
+    private Integer durationMinutes;
 
-    // Người nhận dịch vụ và khu vực
+    // Người nhận dịch vụ và địa chỉ đến làm việc
     private String recipientName;
+    private String recipientPhone;
+    private String addressLine;
+    private String ward;
     private String city;
 
     private Instant startsAt;

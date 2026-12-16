@@ -6,6 +6,7 @@ import com.homeservice.booking.dto.response.BookingViewDetailResponse;
 import com.homeservice.booking.dto.response.ProviderBookingListItemResponse;
 import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.entity.BookingStatusHistory;
+import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.util.PaymentTotals;
 import lombok.RequiredArgsConstructor;
@@ -21,14 +22,22 @@ public class BookingViewMapper {
     // Mapper của Thuỷ, dùng lại để dựng phần chi tiết cơ bản
     private final BookingMapper bookingMapper;
 
-    // Đơn -> một dòng trong danh sách đơn được giao của NCC (UC40)
+    // Đơn -> một dòng trong danh sách đơn được giao của NCC (UC40 & Lịch làm việc)
     public ProviderBookingListItemResponse toProviderListItem(Booking b) {
         ProviderBookingListItemResponse r = new ProviderBookingListItemResponse();
         r.setId(b.getId());
         r.setVersion(b.getVersion());
         r.setBookingCode(b.getBookingCode());
         r.setServiceTitle(b.getServiceTitleSnapshot());
+        r.setDurationMinutes(b.getDurationMinutesSnapshot());
         r.setRecipientName(b.getRecipientName());
+        if (b.getStatus() == BookingStatus.CONFIRMED
+                || b.getStatus() == BookingStatus.IN_PROGRESS
+                || b.getStatus() == BookingStatus.COMPLETED) {
+            r.setRecipientPhone(b.getRecipientPhone());
+            r.setAddressLine(b.getAddressLine());
+            r.setWard(b.getWard());
+        }
         r.setCity(b.getCity());
         r.setStartsAt(b.getStartsAt());
         r.setEndsAt(b.getEndsAt());

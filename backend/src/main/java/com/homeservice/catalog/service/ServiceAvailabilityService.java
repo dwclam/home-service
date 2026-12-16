@@ -14,6 +14,7 @@ import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
 import com.homeservice.provider.entity.ProviderAvailability;
 import com.homeservice.provider.entity.ProviderProfile;
+import com.homeservice.provider.enums.AvailabilityState;
 import com.homeservice.provider.repository.ProviderAvailabilityRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -149,16 +150,20 @@ public class ServiceAvailabilityService {
                 ? service.getDurationMinutes()
                 : 60;
 
-        // 7. Lấy danh sách slot AVAILABLE của NCC trong [searchFrom, to)
+        // 7. Lấy danh sách slot AVAILABLE và BLOCKED của NCC trong [searchFrom, to)
         Long providerId = provider.getAccountId();
         List<ProviderAvailability> rawSlots = providerAvailabilityRepository.findAvailableSlotsInRange(providerId, searchFrom, to);
+        List<ProviderAvailability> blockedSlots = providerAvailabilityRepository.findSlotsInRangeByState(
+                providerId, AvailabilityState.BLOCKED, searchFrom, to
+        );
 
         // 8. Lấy danh sách exclusive bookings của NCC trong [searchFrom, to)
         List<Booking> exclusiveBookings = bookingRepository.findExclusiveBookingsInRange(providerId, searchFrom, to, now);
 
-        // 9. Tính toán các khoảng rảnh khả dụng sau khi trừ booking
+        // 9. Tính toán các khoảng rảnh khả dụng sau khi trừ booking và khung khóa lịch
         List<AvailableSlotRange> availableSlots = computeAvailableSlots(
                 rawSlots,
+                blockedSlots,
                 exclusiveBookings,
                 searchFrom,
                 to,
@@ -178,12 +183,13 @@ public class ServiceAvailabilityService {
     /**
      * Thuật toán trừ khoảng thời gian (Interval Subtraction):
      * - Cắt các slot AVAILABLE theo [searchFrom, searchTo] và gộp các slot chạm/trùng nhau (merge).
-     * - Cắt các exclusive booking theo [searchFrom, searchTo] và gộp các booking chạm/trùng nhau.
-     * - Duyệt từng khoảng AVAILABLE, trừ đi các khoảng booking giao cắt.
+     * - Cắt các khoảng bận (exclusive bookings + BLOCKED slots) theo [searchFrom, searchTo] và merge.
+     * - Duyệt từng khoảng AVAILABLE, trừ đi các khoảng bận giao cắt.
      * - Chỉ giữ lại những khoảng còn lại có độ dài >= durationMinutes.
      */
     private List<AvailableSlotRange> computeAvailableSlots(
             List<ProviderAvailability> rawSlots,
+            List<ProviderAvailability> blockedSlots,
             List<Booking> bookings,
             Instant searchFrom,
             Instant searchTo,
@@ -208,16 +214,27 @@ public class ServiceAvailabilityService {
             return Collections.emptyList();
         }
 
-        // Bước B: Thu gọn bookings vào khung [searchFrom, searchTo] và merge
-        List<TimeInterval> mergedBookings = bookings == null ? Collections.emptyList() : mergeIntervals(
-                bookings.stream()
-                        .map(b -> new TimeInterval(
-                                b.getStartsAt().isAfter(searchFrom) ? b.getStartsAt() : searchFrom,
-                                b.getEndsAt().isBefore(searchTo) ? b.getEndsAt() : searchTo
-                        ))
-                        .filter(i -> i.startsAt.isBefore(i.endsAt))
-                        .collect(Collectors.toList())
-        );
+        // Bước B: Thu gọn bookings và BLOCKED slots vào khung [searchFrom, searchTo] và merge
+        List<TimeInterval> busyRaw = new ArrayList<>();
+        if (bookings != null) {
+            bookings.forEach(b -> {
+                Instant s = b.getStartsAt().isAfter(searchFrom) ? b.getStartsAt() : searchFrom;
+                Instant e = b.getEndsAt().isBefore(searchTo) ? b.getEndsAt() : searchTo;
+                if (s.isBefore(e)) {
+                    busyRaw.add(new TimeInterval(s, e));
+                }
+            });
+        }
+        if (blockedSlots != null) {
+            blockedSlots.forEach(bs -> {
+                Instant s = bs.getStartsAt().isAfter(searchFrom) ? bs.getStartsAt() : searchFrom;
+                Instant e = bs.getEndsAt().isBefore(searchTo) ? bs.getEndsAt() : searchTo;
+                if (s.isBefore(e)) {
+                    busyRaw.add(new TimeInterval(s, e));
+                }
+            });
+        }
+        List<TimeInterval> mergedBookings = mergeIntervals(busyRaw);
 
         // Bước C: Trừ booking khỏi từng khoảng AVAILABLE
         List<AvailableSlotRange> result = new ArrayList<>();
