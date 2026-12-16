@@ -19,6 +19,11 @@ import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
 import { CreateComplaintModal } from '../../features/support/components/CreateComplaintModal'
+import {
+  SlidingTabs,
+  SpotlightCard,
+  StaggerItem,
+} from '../../components/motion/MotionPrimitives'
 import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
@@ -111,12 +116,17 @@ export const CustomerComplaintsPage = () => {
   const complaints = pageData.items || []
 
   return (
-    <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
+    <div className="flex-1 py-10 font-sans">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-            Hỗ trợ & Khiếu nại
-          </h1>
+        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+              Hỗ trợ & Khiếu nại
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              Gửi yêu cầu và theo dõi phản hồi trực tiếp từ bộ phận hỗ trợ Nestify.
+            </p>
+          </div>
 
           <Button
             type="button"
@@ -129,31 +139,20 @@ export const CustomerComplaintsPage = () => {
           </Button>
         </div>
 
-        <div className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {STATUS_TABS.map((tab) => {
-              const active = statusFilter === tab.key
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(tab.key)
-                    setCurrentPage(0)
-                  }}
-                  className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-primary-500 text-white'
-                      : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
+        <div className="nestify-card nestify-section-enter px-4 pt-2 pb-3 sm:px-5 sm:pt-2 sm:pb-2 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <SlidingTabs
+            items={STATUS_TABS}
+            value={statusFilter}
+            onChange={(key) => {
+              setStatusFilter(key)
+              setCurrentPage(0)
+            }}
+            variant="underline"
+            ariaLabel="Lọc trạng thái khiếu nại"
+            className="border-b-0 flex-1 min-w-0"
+          />
 
-          <div className="w-full md:w-56 shrink-0">
+          <div className="w-full md:w-56 shrink-0 md:pb-1">
             <Select
               value={categoryFilter}
               onChange={(e) => {
@@ -161,6 +160,7 @@ export const CustomerComplaintsPage = () => {
                 setCurrentPage(0)
               }}
               aria-label="Lọc danh mục hỗ trợ"
+              className="h-9 text-xs"
             >
               <option value="ALL">Tất cả danh mục</option>
               {Object.values(COMPLAINT_CATEGORY).map((cat) => (
@@ -173,7 +173,7 @@ export const CustomerComplaintsPage = () => {
         </div>
 
         {errorMessage ? (
-          <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-3">
+          <div className="nestify-card nestify-section-enter p-8 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
             <p className="text-sm text-neutral-700">{errorMessage}</p>
             <Button
@@ -190,12 +190,12 @@ export const CustomerComplaintsPage = () => {
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-28 bg-white border border-neutral-200 rounded-md animate-pulse"
+                className="nestify-card h-28 animate-pulse"
               />
             ))}
           </div>
         ) : complaints.length === 0 ? (
-          <div className="bg-white border border-neutral-200 rounded-md">
+          <div className="nestify-card nestify-section-enter">
             <EmptyState
               title="Chưa có yêu cầu hỗ trợ nào"
               description="Khi cần hỗ trợ về đơn đặt lịch hoặc thanh toán, bạn có thể tạo yêu cầu tại đây."
@@ -213,67 +213,72 @@ export const CustomerComplaintsPage = () => {
             />
           </div>
         ) : (
-          <div className="space-y-3">
-            {complaints.map((item) => (
-              <Link
-                key={item.id}
-                to={`/customer/complaints/${item.id}`}
-                className="block bg-white border border-neutral-200 rounded-md p-5 hover:border-primary-300 transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-xs font-medium text-neutral-500">
-                        {COMPLAINT_CATEGORY_LABELS[item.category] ||
-                          item.category}
-                      </span>
-                      {item.bookingCode && (
-                        <span className="text-xs text-primary-600 font-medium tabular-nums">
-                          Đơn {item.bookingCode}
+          <div key={`${statusFilter}-${categoryFilter}-${currentPage}`} className="space-y-3.5">
+            {complaints.map((item, index) => (
+              <StaggerItem key={item.id} index={index}>
+                <SpotlightCard
+                  as={Link}
+                  to={`/customer/complaints/${item.id}`}
+                  topAccent
+                  className="block p-5 sm:p-6"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="text-xs font-semibold text-primary-600">
+                          {COMPLAINT_CATEGORY_LABELS[item.category] ||
+                            item.category}
                         </span>
+                        {item.bookingCode && (
+                          <span className="text-xs text-primary-600 font-semibold tabular-nums">
+                            Đơn {item.bookingCode}
+                          </span>
+                        )}
+                        <StatusBadge
+                          status={item.status}
+                          configMap={COMPLAINT_STATUS_CONFIG}
+                        />
+                      </div>
+                      <h2 className="text-base font-bold text-ink truncate">
+                        {item.subject}
+                      </h2>
+                      {item.lastMessagePreview && (
+                        <p className="text-xs text-neutral-600 truncate flex items-center gap-1.5">
+                          <MessageSquare className="w-3.5 h-3.5 text-primary-500/75 shrink-0" />
+                          <span className="truncate">{item.lastMessagePreview}</span>
+                        </p>
                       )}
-                      <StatusBadge
-                        status={item.status}
-                        configMap={COMPLAINT_STATUS_CONFIG}
-                      />
                     </div>
-                    <h2 className="text-base font-semibold text-ink truncate">
-                      {item.subject}
-                    </h2>
-                    {item.lastMessagePreview && (
-                      <p className="text-xs text-neutral-600 truncate flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                        <span className="truncate">{item.lastMessagePreview}</span>
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="text-xs text-neutral-500 shrink-0 sm:text-right space-y-1">
-                    <p className="inline-flex items-center gap-1 tabular-nums">
-                      <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                      <span>
-                        {formatDateTimeVi(item.lastMessageAt || item.createdAt)}
-                      </span>
-                    </p>
-                    {item.assignedAdminName && (
-                      <p className="text-neutral-600">
-                        Phụ trách: {item.assignedAdminName}
+                    <div className="text-xs text-neutral-500 shrink-0 sm:text-right space-y-1">
+                      <p className="inline-flex items-center gap-1 tabular-nums">
+                        <Calendar className="w-3.5 h-3.5 text-primary-500/75" />
+                        <span>
+                          {formatDateTimeVi(item.lastMessageAt || item.createdAt)}
+                        </span>
                       </p>
-                    )}
+                      {item.assignedAdminName && (
+                        <p className="text-neutral-600">
+                          Phụ trách: {item.assignedAdminName}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Link>
+                </SpotlightCard>
+              </StaggerItem>
             ))}
 
-            <div className="bg-white border border-neutral-200 rounded-md overflow-hidden">
-              <Pagination
-                page={pageData.page}
-                size={pageData.size}
-                totalElements={pageData.totalElements}
-                totalPages={pageData.totalPages}
-                onPageChange={(nextPage) => setCurrentPage(nextPage)}
-              />
-            </div>
+            {pageData.totalPages > 1 && (
+              <div className="nestify-card overflow-hidden">
+                <Pagination
+                  page={pageData.page}
+                  size={pageData.size}
+                  totalElements={pageData.totalElements}
+                  totalPages={pageData.totalPages}
+                  onPageChange={(nextPage) => setCurrentPage(nextPage)}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

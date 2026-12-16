@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Search,
-  RefreshCw,
-  Calendar,
   ArrowRight,
   Landmark,
 } from 'lucide-react'
@@ -19,6 +17,7 @@ import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInputVi } from '../../components/ui/DateInputVi'
 import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 20
@@ -315,54 +314,44 @@ export const AdminRefundsPage = () => {
   ]
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
-          Hoàn tiền khách hàng
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link to="/admin/payments?pendingRefundObligation=true">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-            >
-              Giao dịch còn nợ hoàn
-            </Button>
-          </Link>
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            leftIcon={<RefreshCw className="w-4 h-4" />}
-            onClick={triggerReload}
-            disabled={isLoading}
-          >
-            Làm mới
-          </Button>
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+            Hoàn tiền khách hàng
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Lập lệnh hoàn tiền cho các giao dịch đủ điều kiện và xác nhận kết quả chuyển khoản.
+          </p>
         </div>
+
+        <Link
+          to="/admin/payments?pendingRefundObligation=true"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#dce7f5] bg-white px-4 text-sm font-semibold text-ink hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors shrink-0"
+        >
+          <span>Giao dịch còn nợ hoàn</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
       </div>
 
-      {/* Giao dịch đang chờ lập lệnh hoàn tiền (để Admin thấy ngay đơn khách vừa gửi STK) */}
+      {/* Giao dịch đang chờ lập lệnh hoàn tiền */}
       {pendingObligations.length > 0 && (
-        <section className="bg-white border border-amber-200 rounded-md overflow-hidden">
-          <div className="px-5 py-3.5 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <section className="nestify-card nestify-section-enter overflow-hidden !border-amber-200/90">
+          <div className="px-5 py-3.5 bg-amber-50/70 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Landmark className="w-4 h-4 text-amber-700 shrink-0" />
-              <h2 className="text-sm font-semibold text-ink">
+              <h2 className="text-sm font-bold text-ink">
                 Giao dịch chờ lập lệnh hoàn tiền ({pendingObligations.length})
               </h2>
             </div>
             <Link
               to="/admin/payments?pendingRefundObligation=true"
-              className="text-xs font-medium text-primary-600 hover:underline"
+              className="text-xs font-semibold text-primary-700 hover:underline"
             >
               Xem tất cả giao dịch còn nợ hoàn →
             </Link>
           </div>
-          <div className="divide-y divide-neutral-100">
+          <div className="divide-y divide-[#edf3fc]">
             {pendingObligations.map((item) => {
               const remainingVnd =
                 (item.refundDueVnd ?? 0) - (item.refundedAmountVnd ?? 0)
@@ -379,7 +368,7 @@ export const AdminRefundsPage = () => {
                       >
                         {item.bookingCode}
                       </Link>
-                      <span className="text-xs font-medium text-ink">
+                      <span className="text-xs font-semibold text-ink">
                         {item.customerDisplayName || item.customerEmail || 'Khách hàng'}
                       </span>
                       <span className="text-xs font-semibold text-red-600 tabular-nums">
@@ -401,20 +390,18 @@ export const AdminRefundsPage = () => {
 
                   <Link
                     to={`/admin/payments/${item.id}`}
-                    className="shrink-0"
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors shrink-0 ${
+                      item.refundBankAccountSubmitted
+                        ? 'bg-primary-600 text-white hover:bg-primary-700'
+                        : 'border border-[#dce7f5] bg-white text-ink hover:bg-[#f4f8ff]'
+                    }`}
                   >
-                    <Button
-                      type="button"
-                      variant={
-                        item.refundBankAccountSubmitted ? 'primary' : 'secondary'
-                      }
-                      size="sm"
-                      rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                    >
+                    <span>
                       {item.refundBankAccountSubmitted
                         ? 'Xem STK & Tạo lệnh hoàn'
                         : 'Xem giao dịch'}
-                    </Button>
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               )
@@ -423,129 +410,130 @@ export const AdminRefundsPage = () => {
         </section>
       )}
 
-      {/* Filter Tabs trạng thái */}
-      <div className="flex flex-wrap items-center gap-2">
-        {STATUS_TABS.map((tab) => {
-          const isActive = statusTab === tab.key
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setStatusTab(tab.key)
-                setPage(0)
-              }}
-              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-primary-500 text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
-              }`}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Bộ lọc chi tiết */}
+      {/* Bộ lọc gộp gọn */}
       <form
         onSubmit={handleApplyFilters}
-        className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col lg:flex-row lg:items-end gap-3"
+        className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4"
       >
-        <div className="flex-1 min-w-[220px]">
-          <label
-            htmlFor="refund-keyword"
-            className="block text-xs font-medium text-neutral-600 mb-1"
-          >
-            Tìm kiếm
-          </label>
-          <Input
-            id="refund-keyword"
-            value={draft.keyword}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, keyword: e.target.value }))
-            }
-            placeholder="Mã đơn, mã lệnh hoàn hoặc mã chuyển khoản..."
-            leftIcon={<Search className="w-4 h-4" />}
-          />
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_TABS.map((tab) => {
+            const isActive = statusTab === tab.key
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setStatusTab(tab.key)
+                  setPage(0)
+                }}
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
+                  isActive
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
         </div>
 
-        <div className="w-full lg:w-44">
-          <label
-            htmlFor="refund-requested-from"
-            className="block text-xs font-medium text-neutral-600 mb-1"
-          >
-            Từ ngày
-          </label>
-          <Input
-            id="refund-requested-from"
-            type="date"
-            max={draft.requestedTo || undefined}
-            value={draft.requestedFrom}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, requestedFrom: e.target.value }))
-            }
-            leftIcon={<Calendar className="w-4 h-4" />}
-          />
-        </div>
-
-        <div className="w-full lg:w-44">
-          <label
-            htmlFor="refund-requested-to"
-            className="block text-xs font-medium text-neutral-600 mb-1"
-          >
-            Đến ngày
-          </label>
-          <Input
-            id="refund-requested-to"
-            type="date"
-            min={draft.requestedFrom || undefined}
-            value={draft.requestedTo}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, requestedTo: e.target.value }))
-            }
-            leftIcon={<Calendar className="w-4 h-4" />}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button type="submit" variant="primary" size="md">
-            Tìm kiếm
-          </Button>
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={handleResetFilters}
+        <div className="flex flex-col lg:flex-row lg:items-end gap-3">
+          <div className="flex-1 min-w-[220px]">
+            <label
+              htmlFor="refund-keyword"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
             >
-              Đặt lại
+              Tìm kiếm
+            </label>
+            <Input
+              id="refund-keyword"
+              value={draft.keyword}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, keyword: e.target.value }))
+              }
+              placeholder="Mã đơn, mã lệnh hoàn hoặc mã chuyển khoản..."
+              leftIcon={<Search className="w-4 h-4" />}
+            />
+          </div>
+
+          <div className="w-full lg:w-48">
+            <label
+              htmlFor="refund-requested-from"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
+            >
+              Từ ngày
+            </label>
+            <DateInputVi
+              id="refund-requested-from"
+              max={draft.requestedTo || undefined}
+              value={draft.requestedFrom}
+              onChange={(nextIso) =>
+                setDraft((prev) => ({ ...prev, requestedFrom: nextIso }))
+              }
+              placeholder="dd/mm/yyyy"
+            />
+          </div>
+
+          <div className="w-full lg:w-48">
+            <label
+              htmlFor="refund-requested-to"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
+            >
+              Đến ngày
+            </label>
+            <DateInputVi
+              id="refund-requested-to"
+              min={draft.requestedFrom || undefined}
+              value={draft.requestedTo}
+              onChange={(nextIso) =>
+                setDraft((prev) => ({ ...prev, requestedTo: nextIso }))
+              }
+              placeholder="dd/mm/yyyy"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button type="submit" variant="primary" size="md">
+              Tìm kiếm
             </Button>
-          )}
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={handleResetFilters}
+              >
+                Đặt lại
+              </Button>
+            )}
+          </div>
         </div>
       </form>
 
-      <DataTable
-        columns={columns}
-        data={refundsData.items}
-        rowKey="id"
-        isLoading={isLoading}
-        error={errorMessage}
-        onRetry={triggerReload}
-        emptyTitle="Chưa có lệnh hoàn tiền nào"
-        emptyDescription="Các lệnh hoàn tiền được lập từ giao dịch còn nợ hoàn sẽ hiển thị tại đây."
-        pagination={
-          refundsData.totalElements > 0
-            ? {
-                page: refundsData.page,
-                size: refundsData.size,
-                totalElements: refundsData.totalElements,
-                totalPages: Math.max(1, refundsData.totalPages),
-              }
-            : null
-        }
-        onPageChange={(nextPage) => setPage(nextPage)}
-      />
+      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+        <DataTable
+          columns={columns}
+          data={refundsData.items}
+          rowKey="id"
+          isLoading={isLoading}
+          error={errorMessage}
+          onRetry={triggerReload}
+          emptyTitle="Chưa có lệnh hoàn tiền nào"
+          emptyDescription="Các lệnh hoàn tiền được lập từ giao dịch còn nợ hoàn sẽ hiển thị tại đây."
+          pagination={
+            refundsData.totalElements > 0
+              ? {
+                  page: refundsData.page,
+                  size: refundsData.size,
+                  totalElements: refundsData.totalElements,
+                  totalPages: Math.max(1, refundsData.totalPages),
+                }
+              : null
+          }
+          onPageChange={(nextPage) => setPage(nextPage)}
+        />
+      </div>
     </div>
   )
 }

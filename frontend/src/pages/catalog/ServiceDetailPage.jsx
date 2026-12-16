@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
-  Clock,
   MapPin,
   Building,
   ShieldCheck,
@@ -22,11 +21,11 @@ import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
+import {
+  SpotlightCard,
+  CountUpVnd,
+} from '../../components/motion/MotionPrimitives'
 import { formatWeekdayAndDayMonthVi } from '../../lib/date'
-
-const formatVnd = (amount) => {
-  return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
-}
 
 export const ServiceDetailPage = () => {
   const { serviceId } = useParams()
@@ -221,7 +220,7 @@ export const ServiceDetailPage = () => {
 
   if (showLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 font-sans">
+      <div className="flex-1 flex items-center justify-center py-24 font-sans">
         <p className="text-sm text-neutral-500">Đang tải thông tin dịch vụ...</p>
       </div>
     )
@@ -229,16 +228,18 @@ export const ServiceDetailPage = () => {
 
   if (needsCustomerLogin) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center">
-        <div className="max-w-md w-full bg-white p-8 rounded-md border border-neutral-200 shadow-xs space-y-4">
-          <LogIn className="w-8 h-8 text-primary-500 mx-auto" aria-hidden="true" />
+      <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 font-sans text-center">
+        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 sm:p-10 space-y-4">
+          <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
+            <LogIn className="w-6 h-6" aria-hidden="true" />
+          </div>
           <h2 className="text-xl font-bold font-display text-ink">
             Đăng nhập để xem chi tiết dịch vụ
           </h2>
-          <p className="text-sm text-neutral-500 leading-relaxed">
+          <p className="text-sm text-neutral-600 leading-relaxed">
             Vui lòng đăng nhập bằng tài khoản Khách hàng để xem thông tin chi tiết, lịch rảnh và đặt dịch vụ này.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
             <Button
               type="button"
               variant="primary"
@@ -265,20 +266,22 @@ export const ServiceDetailPage = () => {
 
   if (!service) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center space-y-4">
-        <h2 className="text-xl font-bold font-display text-ink">
-          Không tìm thấy dịch vụ
-        </h2>
-        <p className="text-sm text-neutral-500 max-w-sm">
-          Dịch vụ không tồn tại hoặc đã tạm dừng phục vụ. Vui lòng quay lại danh sách dịch vụ.
-        </p>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => navigate('/services')}
-        >
-          Khám phá dịch vụ khác
-        </Button>
+      <div className="flex-1 flex flex-col items-center justify-center py-20 px-4 font-sans text-center">
+        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 space-y-4">
+          <h2 className="text-xl font-bold font-display text-ink">
+            Không tìm thấy dịch vụ
+          </h2>
+          <p className="text-sm text-neutral-600">
+            Dịch vụ không tồn tại hoặc đã tạm dừng phục vụ. Vui lòng quay lại danh sách dịch vụ.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => navigate('/services')}
+          >
+            Khám phá dịch vụ khác
+          </Button>
+        </div>
       </div>
     )
   }
@@ -301,12 +304,13 @@ export const ServiceDetailPage = () => {
     .trim()
     .charAt(0)
     .toUpperCase()
+  const activeDateInfo = activeDate ? formatWeekdayAndDayMonthVi(activeDate) : null
 
   return (
-    <div className="min-h-screen bg-neutral-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-neutral-500 flex-wrap">
+        <nav aria-label="Breadcrumb" className="nestify-section-enter flex items-center gap-2 text-xs text-neutral-500 flex-wrap">
           <Link to="/" className="hover:text-primary-600 transition-colors">
             Trang chủ
           </Link>
@@ -328,12 +332,13 @@ export const ServiceDetailPage = () => {
         {/* 2-Column Detail Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Cột trái (7 cols) — Chi tiết dịch vụ & NCC */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Gallery ảnh dịch vụ (chỉ hiển thị khi có ảnh thật hợp lệ) */}
+          <div className="lg:col-span-7 space-y-6 nestify-section-enter">
+            {/* Gallery ảnh dịch vụ với crossfade mượt (chỉ hiển thị khi có ảnh thật hợp lệ) */}
             {currentImage && (
-              <div className="bg-white p-4 rounded-md border border-neutral-200 shadow-xs space-y-3">
-                <div className="relative h-72 sm:h-96 rounded-md overflow-hidden bg-neutral-100">
+              <div className="nestify-card p-4 space-y-3">
+                <div className="relative h-72 sm:h-96 rounded-[6px] overflow-hidden bg-[#f4f8ff] ring-1 ring-[#e1ebf7]">
                   <img
+                    key={currentImage.imageUrl}
                     src={currentImage.imageUrl}
                     alt={service.title}
                     onError={() =>
@@ -342,7 +347,7 @@ export const ServiceDetailPage = () => {
                         [currentImage.imageUrl]: true,
                       }))
                     }
-                    className="w-full h-full object-cover"
+                    className="nestify-photo-enter w-full h-full object-cover"
                   />
                 </div>
 
@@ -355,10 +360,10 @@ export const ServiceDetailPage = () => {
                         type="button"
                         onClick={() => setSelectedImageIndex(idx)}
                         aria-label={`Xem ảnh ${idx + 1}`}
-                        className={`relative w-20 h-16 rounded-md overflow-hidden border-2 transition-opacity transition-colors shrink-0 cursor-pointer ${
+                        className={`relative w-20 h-16 rounded-[6px] overflow-hidden border-2 transition-[border-color,opacity,transform] duration-200 shrink-0 cursor-pointer hover:-translate-y-0.5 ${
                           selectedImageIndex === idx
-                            ? 'border-primary-500 shadow-xs'
-                            : 'border-transparent opacity-70 hover:opacity-100'
+                            ? 'border-primary-600 shadow-sm opacity-100'
+                            : 'border-transparent opacity-65 hover:opacity-100'
                         }`}
                       >
                         <img
@@ -379,26 +384,25 @@ export const ServiceDetailPage = () => {
               </div>
             )}
 
-            {/* Thông tin tiêu đề & Thông số */}
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <div className="space-y-2">
-                <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink leading-tight">
+            {/* Thông tin tiêu đề & Mô tả */}
+            <SpotlightCard interactive={false} topAccent className="p-6 sm:p-7 space-y-5">
+              <div className="space-y-3">
+                <span className="inline-block text-xs font-semibold uppercase tracking-wide text-primary-600">
+                  {service.categoryName || 'Dịch vụ'}
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink leading-tight">
                   {service.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-500">
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-neutral-400" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-primary-500/80" />
                     <span>Khu vực: <strong className="text-ink">{service.providerCity || 'Toàn quốc'}</strong></span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>Thời lượng ước tính: <strong className="text-ink tabular-nums">~{service.durationMinutes} phút</strong></span>
                   </span>
                 </div>
               </div>
 
               {/* Mô tả dịch vụ */}
-              <div className="border-t border-neutral-100 pt-4 space-y-2">
+              <div className="border-t border-[#edf3fc] pt-5 space-y-2.5">
                 <h2 className="font-display font-bold text-base text-ink">
                   Mô tả dịch vụ
                 </h2>
@@ -406,13 +410,15 @@ export const ServiceDetailPage = () => {
                   {service.description}
                 </p>
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* Thẻ Hồ sơ Nhà cung cấp công khai (UC07 + UC13 link) */}
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
-                <h3 className="font-display font-bold text-base text-ink flex items-center gap-2">
-                  <Building className="w-4 h-4 text-neutral-400 shrink-0" />
+            <SpotlightCard interactive={false} topAccent className="p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[#edf3fc] pb-3.5">
+                <h3 className="font-display font-bold text-base text-ink flex items-center gap-2.5">
+                  <span className="nestify-icon-tile flex h-8 w-8 items-center justify-center">
+                    <Building className="w-4 h-4 shrink-0" />
+                  </span>
                   <span>Đơn vị cung cấp dịch vụ</span>
                 </h3>
                 <StatusText icon={ShieldCheck} label="Đối tác xác thực" tone="success" />
@@ -420,7 +426,7 @@ export const ServiceDetailPage = () => {
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-full overflow-hidden bg-primary-500 text-white font-display font-semibold text-base flex items-center justify-center shrink-0 border border-neutral-200">
+                  <div className="w-12 h-12 rounded-[6px] overflow-hidden bg-primary-600 text-white font-display font-semibold text-base flex items-center justify-center shrink-0 ring-1 ring-[#dce7f5]">
                     {showProviderLogo ? (
                       <img
                         src={providerLogoSrc}
@@ -434,7 +440,7 @@ export const ServiceDetailPage = () => {
                   </div>
 
                   <div className="space-y-1 min-w-0">
-                    <h4 className="font-semibold text-ink text-base truncate">
+                    <h4 className="font-bold text-ink text-base truncate">
                       {service.providerName}
                     </h4>
                     <p className="text-xs text-neutral-500">
@@ -472,37 +478,41 @@ export const ServiceDetailPage = () => {
                   </Button>
                 </div>
               </div>
-            </div>
+            </SpotlightCard>
           </div>
 
           {/* Cột phải (5 cols) — Widget Xem Lịch Rảnh Thực Tế & Đặt Lịch (UC38) */}
-          <div className="lg:col-span-5 sticky top-20 space-y-4">
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-5">
+          <div className="lg:col-span-5 sticky top-20 space-y-4 nestify-section-enter" style={{ animationDelay: '75ms' }}>
+            <SpotlightCard interactive={false} topAccent className="is-active p-6 sm:p-7 space-y-5">
               {/* Bảng giá dịch vụ */}
-              <div className="border-b border-neutral-100 pb-4 space-y-1">
-                <p className="text-sm font-medium text-neutral-500">
-                  Giá dịch vụ
-                </p>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
-                    {formatVnd(pricing.total)}
-                  </span>
-                  <span className="text-xs text-neutral-500">/ gói</span>
+              <div className="border-b border-[#edf3fc] pb-5 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary-600">
+                    Giá niêm yết trọn gói
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <CountUpVnd
+                      value={pricing.total}
+                      className="text-3xl font-display font-bold text-ink whitespace-nowrap"
+                    />
+                    <span className="text-xs text-neutral-500">/ gói</span>
+                  </div>
                 </div>
 
-                {/* Financial breakdown */}
-                <div className="pt-2 text-xs text-neutral-500 space-y-1">
+                <div className="nestify-note p-3.5 text-xs text-neutral-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-3">
                     <span>Đặt cọc giữ chỗ (30%):</span>
-                    <strong className="text-ink tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(pricing.deposit)}
-                    </strong>
+                    <CountUpVnd
+                      value={pricing.deposit}
+                      className="font-bold text-primary-800 whitespace-nowrap shrink-0"
+                    />
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span>Thanh toán khi hoàn thành (70%):</span>
-                    <strong className="text-ink tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(pricing.balance)}
-                    </strong>
+                    <CountUpVnd
+                      value={pricing.balance}
+                      className="font-bold text-ink whitespace-nowrap shrink-0"
+                    />
                   </div>
                 </div>
               </div>
@@ -510,25 +520,27 @@ export const ServiceDetailPage = () => {
               {/* Lịch rảnh thực tế */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-display font-bold text-sm text-ink flex items-center gap-1.5">
-                    <CalendarCheck className="w-4 h-4 text-neutral-500 shrink-0" />
+                  <h4 className="font-display font-bold text-sm text-ink flex items-center gap-2">
+                    <span className="nestify-icon-tile flex h-7 w-7 items-center justify-center">
+                      <CalendarCheck className="w-4 h-4 shrink-0" />
+                    </span>
                     <span>Lịch rảnh của thợ trong tuần</span>
                   </h4>
-                  <span className="text-[11px] text-neutral-400">7 ngày tới</span>
+                  <span className="text-[11px] font-medium text-neutral-500">7 ngày tới</span>
                 </div>
 
                 {/* Danh sách ngày có lịch rảnh */}
                 {availableDateKeys.length === 0 ? (
-                  <div className="p-4 bg-neutral-50 rounded-md border border-neutral-200 text-center text-xs text-neutral-500">
+                  <div className="nestify-note p-4 text-center text-xs text-neutral-600">
                     Hiện thợ chưa có khoảng lịch rảnh nào khả dụng trong 7 ngày tới.
                   </div>
                 ) : (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-500 mb-1.5">
+                      <label className="block text-xs font-semibold text-neutral-600 mb-2">
                         1. Chọn ngày thực hiện:
                       </label>
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {availableDateKeys.map((dateKey) => {
                           const { weekday: dayName, dayMonth: dayDate } =
                             formatWeekdayAndDayMonthVi(dateKey)
@@ -542,10 +554,10 @@ export const ServiceDetailPage = () => {
                                 setSelectedDate(dateKey)
                                 setSelectedTime('')
                               }}
-                              className={`p-2 rounded-md border text-center transition-colors cursor-pointer ${
+                              className={`p-2.5 rounded-[6px] border text-center transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
                                 isSelected
-                                  ? 'border-primary-500 bg-primary-50 text-primary-700 font-bold shadow-xs'
-                                  : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300'
+                                  ? 'nestify-slot-selected border-primary-600 bg-[#f0f6ff] text-primary-700 font-bold shadow-xs ring-1 ring-primary-500/25'
+                                  : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:bg-[#f8fbff]'
                               }`}
                             >
                               <p className="text-[11px] uppercase">{dayName}</p>
@@ -558,16 +570,19 @@ export const ServiceDetailPage = () => {
 
                     {/* Danh sách mốc giờ bắt đầu hợp lệ */}
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-500 mb-1.5">
+                      <label className="block text-xs font-semibold text-neutral-600 mb-2">
                         2. Chọn mốc giờ bắt đầu phù hợp:
                       </label>
 
                       {validStartTimesForSelectedDate.length === 0 ? (
-                        <p className="text-xs text-neutral-400 italic p-3 bg-neutral-50 rounded-md">
+                        <p className="text-xs text-neutral-500 italic p-3 bg-[#f4f8ff] rounded-[6px] border border-[#d9e7fb]">
                           Không còn khung giờ trống phù hợp trong ngày này.
                         </p>
                       ) : (
-                        <div className="grid grid-cols-4 gap-1.5 p-1.5 pb-2 bg-neutral-50/50 rounded-md border border-neutral-100">
+                        <div
+                          key={activeDate}
+                          className="nestify-slot-grid-enter grid grid-cols-4 gap-2 p-2.5 bg-[#f8fbff] rounded-[6px] border border-[#e1ebf7]"
+                        >
                           {validStartTimesForSelectedDate.map((timeStr) => {
                             const isTimeSelected = selectedTime === timeStr
                             return (
@@ -575,10 +590,10 @@ export const ServiceDetailPage = () => {
                                 key={timeStr}
                                 type="button"
                                 onClick={() => setSelectedTime(timeStr)}
-                                className={`py-2 px-1 text-center rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
+                                className={`py-2 px-1 text-center rounded-[5px] text-xs font-semibold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
                                   isTimeSelected
-                                    ? 'bg-primary-500 border-primary-500 text-white font-bold shadow-xs'
-                                    : 'bg-white border-neutral-200 text-ink hover:border-neutral-300'
+                                    ? 'nestify-slot-selected bg-primary-600 border-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.5)]'
+                                    : 'bg-white border-[#dce7f5] text-ink hover:border-primary-300 hover:text-primary-700'
                                 }`}
                               >
                                 {timeStr}
@@ -588,11 +603,23 @@ export const ServiceDetailPage = () => {
                         </div>
                       )}
                     </div>
+
+                    {selectedTime && activeDateInfo && (
+                      <div
+                        key={`${activeDate}-${selectedTime}`}
+                        className="nestify-value-tick flex items-center justify-between gap-2 rounded-[6px] border border-primary-200 bg-[#f4f8ff] px-3.5 py-2.5 text-xs"
+                      >
+                        <span className="text-neutral-600">Khung giờ đã chọn</span>
+                        <span className="font-bold text-primary-700 tabular-nums">
+                          {selectedTime} · {activeDateInfo.weekday}, {activeDateInfo.dayMonth}
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
 
                 {/* Nút Đặt lịch */}
-                <div className="pt-2">
+                <div className="pt-1">
                   <Button
                     type="button"
                     variant="primary"
@@ -606,7 +633,7 @@ export const ServiceDetailPage = () => {
                   </Button>
                 </div>
               </div>
-            </div>
+            </SpotlightCard>
           </div>
         </div>
       </div>

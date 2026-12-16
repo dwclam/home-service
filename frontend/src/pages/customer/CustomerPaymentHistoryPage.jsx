@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Loader2,
   Receipt,
-  RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -35,6 +34,7 @@ import { DateInputVi } from '../../components/ui/DateInputVi'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
+import { StaggerItem } from '../../components/motion/MotionPrimitives'
 
 const PAGE_SIZE = 20
 const POSITIVE_INT_RE = /^[1-9]\d*$/
@@ -360,13 +360,18 @@ export const CustomerPaymentHistoryPage = () => {
   const items = pageData.items || []
 
   return (
-    <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
+    <div className="flex-1 py-10 font-sans">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-            Lịch sử thanh toán
-          </h1>
+        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+              Lịch sử thanh toán
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              Tra cứu toàn bộ biên lai đặt cọc 30%, thanh toán 70% và yêu cầu hoàn tiền.
+            </p>
+          </div>
 
           {hasActiveFilters && (
             <Button
@@ -382,7 +387,7 @@ export const CustomerPaymentHistoryPage = () => {
         </div>
 
         {/* Bộ lọc đồng bộ URL */}
-        <div className="bg-white border border-neutral-200 rounded-md p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="nestify-card nestify-section-enter p-5 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-end gap-3">
             {/* Lọc theo ID đơn */}
             <form
@@ -391,7 +396,7 @@ export const CustomerPaymentHistoryPage = () => {
             >
               <label
                 htmlFor="filter-booking-id"
-                className="block text-xs font-medium text-neutral-600"
+                className="block text-xs font-semibold text-neutral-600"
               >
                 Lọc theo đơn
               </label>
@@ -408,7 +413,7 @@ export const CustomerPaymentHistoryPage = () => {
                       if (bookingIdInputError) setBookingIdInputError('')
                     }}
                     placeholder="Nhập ID đơn hàng (VD: 12)"
-                    leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
+                    leftIcon={<Search className="w-4 h-4 text-primary-500/75" aria-hidden="true" />}
                     rightIcon={
                       bookingIdInput ? (
                         <button
@@ -451,24 +456,6 @@ export const CustomerPaymentHistoryPage = () => {
                   ? `Bộ lọc (${activeSecondaryCount})`
                   : 'Bộ lọc'}
               </Button>
-
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                disabled={isListLoading || isBookingLoading}
-                leftIcon={
-                  <RefreshCw
-                    className={`w-4 h-4 ${
-                      isListLoading || isBookingLoading ? 'animate-spin' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                }
-                onClick={handleRefreshAll}
-              >
-                Làm mới
-              </Button>
             </div>
           </div>
 
@@ -479,7 +466,7 @@ export const CustomerPaymentHistoryPage = () => {
           {isFiltersPanelOpen && (
             <div
               id="payment-secondary-filters"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-neutral-100"
+              className="nestify-panel-switch grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#edf3fc]"
             >
               {/* Loại thanh toán */}
               <div className="space-y-1">
@@ -608,9 +595,9 @@ export const CustomerPaymentHistoryPage = () => {
 
         {/* Danh sách giao dịch phân trang (ẩn khi đã hiện BookingPaymentsPanel trọn vẹn cho bookingId mà không có lọc phụ) */}
         {(!validBookingId || hasSecondaryFilterParams) && (
-          <div className="bg-white border border-neutral-200 rounded-md shadow-xs overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-ink text-sm">
+          <div className="nestify-card nestify-section-enter overflow-hidden" style={{ animationDelay: '60ms' }}>
+            <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between gap-2 text-xs text-neutral-500">
+              <span className="font-bold text-ink text-sm">
                 Danh sách giao dịch
               </span>
               {!isListLoading && !listError && !isUrlBookingIdInvalid && !isDateRangeInvalid && (
@@ -629,7 +616,7 @@ export const CustomerPaymentHistoryPage = () => {
             ) : isListLoading ? (
               <div className="flex items-center justify-center gap-2 py-14 text-sm text-neutral-500">
                 <Loader2
-                  className="w-5 h-5 text-primary-500 animate-spin"
+                  className="w-5 h-5 text-primary-600 animate-spin"
                   aria-hidden="true"
                 />
                 <span>Đang tải danh sách giao dịch...</span>
@@ -682,8 +669,8 @@ export const CustomerPaymentHistoryPage = () => {
               />
             ) : (
             <>
-              <div className="divide-y divide-neutral-100">
-                {items.map((item) => {
+              <div className="divide-y divide-[#edf3fc]">
+                {items.map((item, index) => {
                   const refunds = Array.isArray(item.refunds) ? item.refunds : []
                   const hasRefundInfo =
                     item.refundDueVnd === null ||
@@ -696,264 +683,263 @@ export const CustomerPaymentHistoryPage = () => {
                     Number(item.bookingId) === validBookingId
 
                   return (
-                    <div
-                      key={item.id}
-                      className="px-5 py-4 space-y-2 hover:bg-neutral-50/50 transition-colors"
-                    >
-                      {/* Hàng 1: Loại thanh toán, Mã đơn, Trạng thái & Số tiền nổi bật */}
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
-                          <span className="text-sm font-semibold text-ink">
-                            {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
-                          </span>
-                          <span className="text-neutral-300" aria-hidden="true">
-                            ·
-                          </span>
-                          <Link
-                            to={`/customer/bookings/${item.bookingId}`}
-                            className="font-mono text-xs font-semibold text-neutral-700 hover:text-primary-600 hover:underline tabular-nums"
-                          >
-                            {item.bookingCode || `BK-${item.bookingId}`}
-                          </Link>
-                          <StatusBadge
-                            status={getPaymentDisplayStatus(
-                              item.status,
-                              item.allocationStatus
-                            )}
-                            configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
-                          />
-                          <StatusBadge
-                            status={item.bookingStatus}
-                            configMap={BOOKING_STATUS_CONFIG}
-                          />
-                        </div>
-
-                        <div className="shrink-0 sm:text-right">
-                          <span className="text-sm font-bold text-ink tabular-nums whitespace-nowrap">
-                            {formatVndExact(
-                              item.receivedAmountVnd !== null &&
-                                item.receivedAmountVnd !== undefined
-                                ? item.receivedAmountVnd
-                                : item.expectedAmountVnd
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Hàng 2: Mã tham chiếu kỹ thuật, chi tiết số tiền, thời gian & hành động */}
-                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs text-neutral-600">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-                          <span className="font-mono text-neutral-500 tabular-nums break-all">
-                            {item.merchantReference}
-                          </span>
-                          <span className="tabular-nums text-neutral-500">
-                            {formatDateTimeVi(item.createdAt)}
-                          </span>
-                          <span>
-                            Yêu cầu:{' '}
-                            <span className="font-medium text-ink tabular-nums">
-                              {formatVndExact(item.expectedAmountVnd)}
+                    <StaggerItem key={item.id} index={index} stepMs={30}>
+                      <div className="px-6 py-4 space-y-2 border-l-2 border-l-transparent hover:border-l-primary-500 hover:bg-[#f8fbff] transition-[background-color,border-color] duration-150">
+                        {/* Hàng 1: Loại thanh toán, Mã đơn, Trạng thái & Số tiền nổi bật */}
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+                            <span className="text-sm font-semibold text-ink">
+                              {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
                             </span>
-                          </span>
-                          <span>
-                            Thực thu:{' '}
-                            <span
-                              className={`tabular-nums ${
-                                item.receivedAmountVnd === null
-                                  ? 'text-neutral-600'
-                                  : 'font-semibold text-ink'
-                              }`}
+                            <span className="text-neutral-300" aria-hidden="true">
+                              ·
+                            </span>
+                            <Link
+                              to={`/customer/bookings/${item.bookingId}`}
+                              className="font-mono text-xs font-semibold text-neutral-700 hover:text-primary-600 hover:underline tabular-nums"
                             >
-                              {formatVndExact(item.receivedAmountVnd)}
+                              {item.bookingCode || `BK-${item.bookingId}`}
+                            </Link>
+                            <StatusBadge
+                              status={getPaymentDisplayStatus(
+                                item.status,
+                                item.allocationStatus
+                              )}
+                              configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
+                            />
+                            <StatusBadge
+                              status={item.bookingStatus}
+                              configMap={BOOKING_STATUS_CONFIG}
+                            />
+                          </div>
+
+                          <div className="shrink-0 sm:text-right">
+                            <span className="text-sm font-bold text-ink tabular-nums whitespace-nowrap">
+                              {formatVndExact(
+                                item.receivedAmountVnd !== null &&
+                                  item.receivedAmountVnd !== undefined
+                                  ? item.receivedAmountVnd
+                                  : item.expectedAmountVnd
+                              )}
                             </span>
-                          </span>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 shrink-0">
-                          <Link
-                            to={`/payments/result?paymentId=${item.id}`}
-                            className="font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 whitespace-nowrap"
-                          >
-                            Chi tiết
-                          </Link>
-                          {!isFilteredByThisBooking &&
-                            item.bookingId &&
-                            item.remainingRefundVnd > 0 &&
-                            !item.hasPendingRefund && (
+                        {/* Hàng 2: Mã tham chiếu kỹ thuật, chi tiết số tiền, thời gian & hành động */}
+                        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs text-neutral-600">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+                            <span className="font-mono text-neutral-500 tabular-nums break-all">
+                              {item.merchantReference}
+                            </span>
+                            <span className="tabular-nums text-neutral-500">
+                              {formatDateTimeVi(item.createdAt)}
+                            </span>
+                            <span>
+                              Yêu cầu:{' '}
+                              <span className="font-medium text-ink tabular-nums">
+                                {formatVndExact(item.expectedAmountVnd)}
+                              </span>
+                            </span>
+                            <span>
+                              Thực thu:{' '}
+                              <span
+                                className={`tabular-nums ${
+                                  item.receivedAmountVnd === null
+                                    ? 'text-neutral-600'
+                                    : 'font-semibold text-ink'
+                                }`}
+                              >
+                                {formatVndExact(item.receivedAmountVnd)}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3 shrink-0">
+                            <Link
+                              to={`/payments/result?paymentId=${item.id}`}
+                              className="font-medium text-primary-600 hover:text-primary-700 hover:underline underline-offset-4 whitespace-nowrap"
+                            >
+                              Chi tiết
+                            </Link>
+                            {!isFilteredByThisBooking &&
+                              item.bookingId &&
+                              item.remainingRefundVnd > 0 &&
+                              !item.hasPendingRefund && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleFilterByBooking(item.bookingId)
+                                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                                  }}
+                                  className="font-semibold text-ink hover:text-primary-600 hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                                >
+                                  Tài khoản nhận hoàn
+                                </button>
+                              )}
+                            {!isFilteredByThisBooking && item.bookingId && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  handleFilterByBooking(item.bookingId)
-                                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                                }}
-                                className="font-semibold text-ink hover:text-primary-600 hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                                onClick={() => handleFilterByBooking(item.bookingId)}
+                                className="font-medium text-neutral-600 hover:text-ink hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
                               >
-                                Tài khoản nhận hoàn
+                                Lọc theo đơn
                               </button>
                             )}
-                          {!isFilteredByThisBooking && item.bookingId && (
-                            <button
-                              type="button"
-                              onClick={() => handleFilterByBooking(item.bookingId)}
-                              className="font-medium text-neutral-600 hover:text-ink hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                            >
-                              Lọc theo đơn
-                            </button>
-                          )}
+                          </div>
                         </div>
-                      </div>
 
-                      {/* Thông báo lỗi nếu có */}
-                      {item.failureReason && (
-                        <p
-                          className={`text-xs ${
-                            item.status === 'UNKNOWN'
-                              ? 'text-neutral-700'
-                              : 'text-red-600'
-                          }`}
-                        >
-                          {item.failureReason}
-                        </p>
-                      )}
+                        {/* Thông báo lỗi nếu có */}
+                        {item.failureReason && (
+                          <p
+                            className={`text-xs ${
+                              item.status === 'UNKNOWN'
+                                ? 'text-neutral-700'
+                                : 'text-red-600'
+                            }`}
+                          >
+                            {item.failureReason}
+                          </p>
+                        )}
 
-                      {/* Nghĩa vụ hoàn / Đã hoàn / Còn lại */}
-                      {hasRefundInfo && (
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
-                          <span>
-                            Nghĩa vụ hoàn:{' '}
-                            {item.refundDueVnd === null ? (
-                              <span className="text-neutral-600 font-medium">
-                                Chưa xác định
-                              </span>
-                            ) : (
+                        {/* Nghĩa vụ hoàn / Đã hoàn / Còn lại */}
+                        {hasRefundInfo && (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
+                            <span>
+                              Nghĩa vụ hoàn:{' '}
+                              {item.refundDueVnd === null ? (
+                                <span className="text-neutral-600 font-medium">
+                                  Chưa xác định
+                                </span>
+                              ) : (
+                                <strong className="text-ink tabular-nums">
+                                  {formatVndExact(item.refundDueVnd)}
+                                </strong>
+                              )}
+                            </span>
+                            <span>
+                              Đã hoàn:{' '}
                               <strong className="text-ink tabular-nums">
-                                {formatVndExact(item.refundDueVnd)}
+                                {formatVndExact(item.refundedAmountVnd)}
                               </strong>
-                            )}
-                          </span>
-                          <span>
-                            Đã hoàn:{' '}
-                            <strong className="text-ink tabular-nums">
-                              {formatVndExact(item.refundedAmountVnd)}
-                            </strong>
-                          </span>
-                          <span>
-                            Còn lại:{' '}
-                            {renderRemainingRefund(item.remainingRefundVnd)}
-                          </span>
-                          {item.refundReason && (
-                            <span className="text-neutral-500">
-                              Lý do:{' '}
-                              <span className="text-neutral-700">
-                                {REFUND_REASON_LABELS[item.refundReason] ||
-                                  'Cần đối soát hoàn tiền'}
+                            </span>
+                            <span>
+                              Còn lại:{' '}
+                              {renderRemainingRefund(item.remainingRefundVnd)}
+                            </span>
+                            {item.refundReason && (
+                              <span className="text-neutral-500">
+                                Lý do:{' '}
+                                <span className="text-neutral-700">
+                                  {REFUND_REASON_LABELS[item.refundReason] ||
+                                    'Cần đối soát hoàn tiền'}
+                                </span>
                               </span>
-                            </span>
-                          )}
-                        </div>
-                      )}
+                            )}
+                          </div>
+                        )}
 
-                      {/* Danh sách lần hoàn con hoặc cờ hoàn tiền đang chờ */}
-                      {(refunds.length > 0 || item.hasPendingRefund) && (
-                        <div className="border-t border-neutral-100 pt-2 space-y-1.5 text-xs">
-                          {item.hasPendingRefund && refunds.length === 0 && (
-                            <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium">
-                              <AlertTriangle
-                                className="w-3.5 h-3.5 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>Đang có yêu cầu hoàn tiền chờ xử lý</span>
-                            </span>
-                          )}
-
-                          {refunds.map((refund) => (
-                            <div key={refund.id} className="space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <span className="font-mono font-medium text-ink tabular-nums">
-                                  {refund.merchantRefundReference}
-                                </span>
-                                <StatusBadge
-                                  status={refund.status}
-                                  configMap={REFUND_STATUS_CONFIG}
+                        {/* Danh sách lần hoàn con hoặc cờ hoàn tiền đang chờ */}
+                        {(refunds.length > 0 || item.hasPendingRefund) && (
+                          <div className="border-t border-neutral-100 pt-2 space-y-1.5 text-xs">
+                            {item.hasPendingRefund && refunds.length === 0 && (
+                              <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium">
+                                <AlertTriangle
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  aria-hidden="true"
                                 />
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
-                                <span>
-                                  Yêu cầu hoàn:{' '}
-                                  <strong className="text-ink tabular-nums">
-                                    {formatVndExact(refund.amountVnd)}
-                                  </strong>
-                                </span>
-                                <span>
-                                  Thực hoàn:{' '}
-                                  <strong
-                                    className={`tabular-nums ${
-                                      refund.settledAmountVnd === null
-                                        ? 'text-neutral-500 font-normal'
-                                        : 'text-ink'
-                                    }`}
-                                  >
-                                    {formatVndExact(refund.settledAmountVnd)}
-                                  </strong>
-                                </span>
-                                <span className="tabular-nums">
-                                  Yêu cầu lúc:{' '}
-                                  {formatDateTimeVi(refund.requestedAt)}
-                                </span>
-                                <span className="tabular-nums">
-                                  Hoàn thành:{' '}
-                                  {refund.settledAt
-                                    ? formatDateTimeVi(refund.settledAt)
-                                    : '—'}
-                                </span>
-                              </div>
-                              {(refund.bankNameSnapshot ||
-                                refund.maskedAccountNumberSnapshot ||
-                                refund.accountHolderNameSnapshot ||
-                                refund.externalRefundId) && (
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
-                                  {(refund.bankNameSnapshot ||
-                                    refund.maskedAccountNumberSnapshot ||
-                                    refund.accountHolderNameSnapshot) && (
-                                    <span>
-                                      Tài khoản nhận:{' '}
-                                      <strong className="text-ink font-medium">
-                                        {[
-                                          refund.bankNameSnapshot,
-                                          refund.maskedAccountNumberSnapshot,
-                                          refund.accountHolderNameSnapshot,
-                                        ]
-                                          .filter(Boolean)
-                                          .join(' · ')}
-                                      </strong>
-                                    </span>
-                                  )}
-                                  {refund.externalRefundId && (
-                                    <span>
-                                      Mã chuyển khoản:{' '}
-                                      <span className="font-mono font-medium text-ink tabular-nums">
-                                        {refund.externalRefundId}
-                                      </span>
-                                    </span>
-                                  )}
+                                <span>Đang có yêu cầu hoàn tiền chờ xử lý</span>
+                              </span>
+                            )}
+
+                            {refunds.map((refund) => (
+                              <div key={refund.id} className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <span className="font-mono font-medium text-ink tabular-nums">
+                                    {refund.merchantRefundReference}
+                                  </span>
+                                  <StatusBadge
+                                    status={refund.status}
+                                    configMap={REFUND_STATUS_CONFIG}
+                                  />
                                 </div>
-                              )}
-                              {refund.failureReason && (
-                                <p
-                                  className={
-                                    refund.status === 'UNKNOWN'
-                                      ? 'text-amber-700'
-                                      : 'text-red-600'
-                                  }
-                                >
-                                  {refund.failureReason}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
+                                  <span>
+                                    Yêu cầu hoàn:{' '}
+                                    <strong className="text-ink tabular-nums">
+                                      {formatVndExact(refund.amountVnd)}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    Thực hoàn:{' '}
+                                    <strong
+                                      className={`tabular-nums ${
+                                        refund.settledAmountVnd === null
+                                          ? 'text-neutral-500 font-normal'
+                                          : 'text-ink'
+                                      }`}
+                                    >
+                                      {formatVndExact(refund.settledAmountVnd)}
+                                    </strong>
+                                  </span>
+                                  <span className="tabular-nums">
+                                    Yêu cầu lúc:{' '}
+                                    {formatDateTimeVi(refund.requestedAt)}
+                                  </span>
+                                  <span className="tabular-nums">
+                                    Hoàn thành:{' '}
+                                    {refund.settledAt
+                                      ? formatDateTimeVi(refund.settledAt)
+                                      : '—'}
+                                  </span>
+                                </div>
+                                {(refund.bankNameSnapshot ||
+                                  refund.maskedAccountNumberSnapshot ||
+                                  refund.accountHolderNameSnapshot ||
+                                  refund.externalRefundId) && (
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-neutral-600">
+                                    {(refund.bankNameSnapshot ||
+                                      refund.maskedAccountNumberSnapshot ||
+                                      refund.accountHolderNameSnapshot) && (
+                                      <span>
+                                        Tài khoản nhận:{' '}
+                                        <strong className="text-ink font-medium">
+                                          {[
+                                            refund.bankNameSnapshot,
+                                            refund.maskedAccountNumberSnapshot,
+                                            refund.accountHolderNameSnapshot,
+                                          ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                        </strong>
+                                      </span>
+                                    )}
+                                    {refund.externalRefundId && (
+                                      <span>
+                                        Mã chuyển khoản:{' '}
+                                        <span className="font-mono font-medium text-ink tabular-nums">
+                                          {refund.externalRefundId}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                {refund.failureReason && (
+                                  <p
+                                    className={
+                                      refund.status === 'UNKNOWN'
+                                        ? 'text-amber-700'
+                                        : 'text-red-600'
+                                    }
+                                  >
+                                    {refund.failureReason}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </StaggerItem>
                   )
                 })}
               </div>

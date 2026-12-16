@@ -66,16 +66,16 @@ export const CancelBookingModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs font-sans"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cancel-booking-modal-title"
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden transition-colors duration-200">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+      <div className="nestify-modal-pop bg-white border border-[#dce7f5] rounded-[8px] shadow-2xl w-full max-w-lg overflow-hidden transition-colors duration-200">
+        <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between">
           <h3
             id="cancel-booking-modal-title"
-            className="text-[17px] font-semibold text-ink"
+            className="text-[17px] font-bold text-ink"
           >
             Hủy đơn {booking.bookingCode}
           </h3>
@@ -96,12 +96,12 @@ export const CancelBookingModal = ({
         >
           <input type="hidden" {...register('version')} />
 
-          <div className="p-4 rounded-md bg-neutral-50 border border-neutral-200 space-y-2 text-sm">
+          <div className="nestify-note p-4 space-y-2 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-ink">{booking.serviceTitle}</span>
               <StatusBadge status={booking.status} />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 pt-1 border-t border-neutral-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 pt-1.5 border-t border-[#d9e7fb]">
               <span>Giờ hẹn: {formatDateTimeVi(booking.startsAt)}</span>
               <span>
                 Tiền cọc:{' '}

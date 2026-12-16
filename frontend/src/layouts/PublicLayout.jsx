@@ -24,6 +24,8 @@ import { GuestHeader } from '../components/layout/GuestHeader'
 import { AccountMenu } from '../components/layout/AccountMenu'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
 import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
+import { useCustomerNavBadges } from '../features/notifications/useNavBadges'
+import { ScrollProgressBar } from '../components/motion/MotionPrimitives'
 
 const navLinks = [
   { label: 'Dịch vụ', to: '/services' },
@@ -53,6 +55,7 @@ function CustomerHeader() {
 
   const { account, clearAuth } = useAuthStore()
   const unreadChatCount = useUnreadChatCount(ROLES.CUSTOMER)
+  const customerBadges = useCustomerNavBadges()
 
   const handleLogout = async () => {
     setMenuOpen(false)
@@ -89,6 +92,7 @@ function CustomerHeader() {
       label: 'Đơn đặt của tôi',
       to: '/customer/bookings',
       icon: ClipboardList,
+      badge: customerBadges.bookings,
     },
     {
       label: 'Lịch sử thanh toán',
@@ -109,7 +113,7 @@ function CustomerHeader() {
   ]
 
   return (
-    <header id="top" className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
+    <header id="top" className="sticky top-0 z-40 border-b border-[#e1ebf7]/90 bg-white/92 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-3">
           <div className="flex items-center gap-10">
@@ -137,7 +141,28 @@ function CustomerHeader() {
             </nav>
           </div>
 
-          <div className="hidden items-center gap-3 sm:flex font-sans">
+          <div className="hidden items-center gap-2 sm:flex font-sans">
+            <Link
+              to="/customer/bookings"
+              aria-label={
+                customerBadges.bookings > 0
+                  ? `Đơn đặt của tôi (${customerBadges.bookings} cần đặt cọc)`
+                  : 'Đơn đặt của tôi'
+              }
+              title="Đơn đặt của tôi"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-[6px] border bg-white/90 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                customerBadges.bookings > 0
+                  ? 'border-primary-200 text-primary-600 bg-[#f4f8ff]'
+                  : 'border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-600 hover:border-primary-200'
+              }`}
+            >
+              <ClipboardList className="w-[18px] h-[18px]" aria-hidden="true" />
+              {customerBadges.bookings > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none shadow-sm">
+                  {customerBadges.bookings > 99 ? '99+' : customerBadges.bookings}
+                </span>
+              )}
+            </Link>
             <Link
               to="/customer/messages"
               aria-label={
@@ -146,11 +171,15 @@ function CustomerHeader() {
                   : 'Tin nhắn'
               }
               title="Tin nhắn"
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 text-neutral-700 hover:bg-neutral-100 hover:text-ink transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-[6px] border bg-white/90 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                unreadChatCount > 0
+                  ? 'border-primary-200 text-primary-600 bg-[#f4f8ff]'
+                  : 'border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-600 hover:border-primary-200'
+              }`}
             >
               <MessageCircle className="w-[18px] h-[18px]" aria-hidden="true" />
               {unreadChatCount > 0 && (
-                <span className="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none shadow-sm">
                   {unreadChatCount > 99 ? '99+' : unreadChatCount}
                 </span>
               )}
@@ -164,6 +193,22 @@ function CustomerHeader() {
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
+            <Link
+              to="/customer/bookings"
+              aria-label={
+                customerBadges.bookings > 0
+                  ? `Đơn đặt của tôi (${customerBadges.bookings} cần đặt cọc)`
+                  : 'Đơn đặt của tôi'
+              }
+              className="relative flex h-10 w-10 items-center justify-center rounded-md border border-neutral-200 text-neutral-700 hover:bg-neutral-50 sm:hidden"
+            >
+              <ClipboardList className="w-[18px] h-[18px]" aria-hidden="true" />
+              {customerBadges.bookings > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                  {customerBadges.bookings > 99 ? '99+' : customerBadges.bookings}
+                </span>
+              )}
+            </Link>
             <Link
               to="/customer/messages"
               aria-label={
@@ -245,7 +290,7 @@ function CustomerHeader() {
                       {Icon && <Icon className="w-4 h-4 text-primary-600" />}
                       <span>{item.label}</span>
                       {badgeCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums">
+                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-red-600 text-white text-[11px] font-semibold tabular-nums">
                           {badgeCount > 99 ? '99+' : badgeCount}
                         </span>
                       )}
@@ -255,7 +300,7 @@ function CustomerHeader() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 h-10 rounded-md bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-[6px] bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   Đăng xuất
@@ -277,7 +322,7 @@ function Footer() {
     : footerGroups
 
   return (
-    <footer id="footer" className="border-t border-neutral-200 bg-neutral-50 font-sans">
+    <footer id="footer" className="border-t border-[#e1ebf7] bg-white/85 backdrop-blur-sm font-sans">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div
           className={`grid gap-8 ${
@@ -319,7 +364,7 @@ function Footer() {
           ))}
         </div>
 
-        <div className="mt-12 border-t border-neutral-200 pt-8">
+        <div className="mt-12 border-t border-[#edf3fc] pt-8">
           <p className="text-sm text-neutral-500">© 2026 Nestify. Bảo lưu mọi quyền.</p>
         </div>
       </div>
@@ -332,8 +377,8 @@ export const PublicLayout = ({ children }) => {
 
   if (!isInitialized) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 font-sans">
-        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+      <div className="min-h-screen flex flex-col items-center justify-center nestify-page-bg font-sans">
+        <Loader2 className="w-8 h-8 text-primary-600 animate-spin mb-3" />
         <p className="text-sm font-medium text-neutral-500">Đang tải...</p>
       </div>
     )
@@ -353,8 +398,9 @@ export const PublicLayout = ({ children }) => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col nestify-page-bg overflow-x-clip">
       <ScrollToTop />
+      <ScrollProgressBar />
       {isAuthenticated ? <CustomerHeader /> : <GuestHeader />}
       <main className="flex-1 flex flex-col">{children || <Outlet />}</main>
       <Footer />

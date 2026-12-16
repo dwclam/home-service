@@ -17,10 +17,10 @@ export const Select = forwardRef(
 
     const stateClasses = hasError
       ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-      : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+      : 'border-[#dce7f5] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15'
 
     const selectClasses = [
-      'w-full h-10 pl-3 pr-9 text-[14px] font-sans text-ink bg-white rounded-md border outline-none appearance-none cursor-pointer',
+      'w-full h-10 pl-3.5 pr-9 text-[14px] font-sans text-ink bg-white rounded-[6px] border outline-none appearance-none cursor-pointer',
       'transition-colors duration-150',
       'disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed',
       stateClasses,

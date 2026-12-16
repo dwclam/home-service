@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
 import { StatusText } from '../../components/ui/StatusText'
+import { SpotlightCard } from '../../components/motion/MotionPrimitives'
 import { formatDateVi } from '../../lib/date'
 
 const formatJoinedDate = (isoString) => formatDateVi(isoString)
@@ -140,16 +141,21 @@ export const CustomerProfilePage = () => {
     .toUpperCase()
 
   return (
-    <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-3xl mx-auto space-y-6">
-        <h1 className="font-display text-2xl font-bold text-ink">
-          Hồ sơ cá nhân
-        </h1>
+        <div className="nestify-section-enter">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+            Hồ sơ cá nhân
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Cập nhật họ tên hiển thị và số điện thoại liên hệ cho các đơn đặt dịch vụ.
+          </p>
+        </div>
 
         {isLoading ? (
-          <div className="bg-white rounded-md border border-neutral-200 shadow-xs p-12 flex flex-col items-center justify-center gap-3">
+          <div className="nestify-card p-12 flex flex-col items-center justify-center gap-3">
             <Loader2
-              className="w-6 h-6 text-primary-500 animate-spin"
+              className="w-6 h-6 text-primary-600 animate-spin"
               aria-hidden="true"
             />
             <p className="text-sm text-neutral-500">
@@ -157,7 +163,7 @@ export const CustomerProfilePage = () => {
             </p>
           </div>
         ) : loadError || !profile ? (
-          <div className="bg-white rounded-md border border-neutral-200 shadow-xs p-10 text-center space-y-4">
+          <div className="nestify-card nestify-section-enter p-10 text-center space-y-4">
             <AlertCircle
               className="w-8 h-8 text-red-500 mx-auto"
               aria-hidden="true"
@@ -177,19 +183,24 @@ export const CustomerProfilePage = () => {
             </div>
           </div>
         ) : (
-          <div className="bg-white rounded-md border border-neutral-200 shadow-xs divide-y divide-neutral-100">
+          <SpotlightCard
+            interactive={false}
+            topAccent
+            className="is-active nestify-section-enter divide-y divide-[#edf3fc]"
+            style={{ animationDelay: '50ms' }}
+          >
             {/* Phần 1 — Thông tin tài khoản cố định */}
-            <section className="p-6 space-y-4">
+            <section className="p-6 sm:p-7 space-y-4">
               <div className="flex items-center gap-4 min-w-0">
                 <div
-                  className="w-12 h-12 rounded-full bg-primary-500 text-white font-semibold text-base flex items-center justify-center shrink-0"
+                  className="w-14 h-14 rounded-[6px] bg-primary-600 text-white font-display font-bold text-lg flex items-center justify-center shrink-0 shadow-[0_8px_18px_-6px_rgba(17,99,237,0.45)]"
                   aria-hidden="true"
                 >
                   {initialLetter}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 className="text-base font-semibold text-ink truncate">
+                    <h2 className="text-lg font-bold text-ink truncate">
                       {profile.displayName}
                     </h2>
                     {profile.emailVerifiedAt ? (
@@ -230,7 +241,7 @@ export const CustomerProfilePage = () => {
             </section>
 
             {/* Phần 2 — Biểu mẫu cập nhật thông tin liên hệ */}
-            <section className="p-6">
+            <section className="p-6 sm:p-7">
               <h2 className="font-display text-base font-bold text-ink mb-5">
                 Thông tin liên hệ
               </h2>
@@ -270,7 +281,7 @@ export const CustomerProfilePage = () => {
                   />
                 </FormField>
 
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-100">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#edf3fc]">
                   <Button
                     type="button"
                     variant="secondary"
@@ -292,18 +303,18 @@ export const CustomerProfilePage = () => {
             </section>
 
             {/* Phần 3 — Liên kết nhanh Sổ địa chỉ */}
-            <div className="px-6 py-4 flex items-center justify-between gap-4">
+            <div className="px-6 sm:px-7 py-4 flex items-center justify-between gap-4 bg-[#f8fbff]/70 rounded-b-[8px]">
               <span className="text-sm font-medium text-ink">
                 Sổ địa chỉ nhận dịch vụ
               </span>
               <Link
                 to="/customer/addresses"
-                className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
+                className="text-sm font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
               >
                 Quản lý sổ địa chỉ
               </Link>
             </div>
-          </div>
+          </SpotlightCard>
         )}
       </div>
     </div>

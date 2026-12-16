@@ -46,12 +46,12 @@ function ServiceColumn({ services, reverse = false }) {
               to={`/services?keyword=${encodeURIComponent(service.title.toLowerCase())}`}
               aria-hidden={isDuplicate || undefined}
               tabIndex={isDuplicate ? -1 : undefined}
-              className="group flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-4 shadow-sm transition-colors hover:border-neutral-300 hover:bg-neutral-50"
+              className="nestify-card-interactive group flex items-center gap-3.5 p-4"
             >
               <img
                 src={service.image}
                 alt=""
-                className="h-14 w-14 flex-none rounded-md bg-neutral-100 object-cover"
+                className="h-14 w-14 flex-none rounded-xl bg-[#f4f8ff] object-cover ring-1 ring-[#e1ebf7]"
               />
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-semibold leading-tight text-ink transition-colors group-hover:text-primary-600">
@@ -85,13 +85,13 @@ export function Hero() {
   }
 
   return (
-    <section className="relative overflow-hidden bg-white border-b border-neutral-200/80">
-      <div className="mx-auto max-w-7xl px-4 pb-16 pt-14 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+    <section className="relative overflow-hidden border-b border-[#e1ebf7]/80">
+      <div className="mx-auto max-w-7xl px-4 pb-16 pt-14 sm:px-6 lg:px-8 lg:pb-24 lg:pt-20">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Cột trái: Tiêu đề typewriter + mô tả + thanh tìm kiếm + CTA */}
           <div className="lg:col-span-6">
             <h1
-              className={`typewriter font-display font-bold text-[40px] leading-[1.15] tracking-[-0.02em] text-ink sm:text-[56px] lg:text-[72px] ${
+              className={`typewriter font-display font-bold text-[40px] leading-[1.14] tracking-[-0.025em] text-ink sm:text-[56px] lg:text-[68px] ${
                 fading ? 'is-fading' : ''
               }`}
               aria-label={heading.replaceAll('\n', ' ')}
@@ -109,15 +109,15 @@ export function Hero() {
             {/* Thanh tìm kiếm nhu cầu ngay trong Hero */}
             <form
               onSubmit={handleSubmit}
-              className="hero-fade mt-7 max-w-xl"
+              className="hero-fade mt-8 max-w-xl"
               style={{ animationDelay: '.75s' }}
               role="search"
               aria-label="Tìm dịch vụ tại nhà"
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:rounded-lg sm:border sm:border-neutral-300 sm:bg-white sm:p-1.5 sm:focus-within:border-primary-500 sm:focus-within:ring-2 sm:focus-within:ring-primary-500/20">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:rounded-2xl sm:border sm:border-[#d9e7fb] sm:bg-white sm:p-2 sm:shadow-[0_14px_34px_-14px_rgba(17,63,142,0.18)] sm:transition-all sm:duration-200 sm:focus-within:border-primary-500 sm:focus-within:ring-4 sm:focus-within:ring-primary-500/10">
                 <div className="relative flex-1">
                   <Search
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-primary-500/75"
                     aria-hidden="true"
                   />
                   <input
@@ -126,29 +126,29 @@ export function Hero() {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Bạn cần dọn nhà, vệ sinh điều hòa hay sửa điện nước?"
                     aria-label="Nhập nhu cầu dịch vụ"
-                    className="h-11 w-full rounded-md border border-neutral-300 bg-white pl-10 pr-3 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 sm:h-10 sm:border-0 sm:focus:ring-0"
+                    className="h-11 w-full rounded-xl border border-[#dce7f5] bg-white pl-10 pr-3 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 sm:h-11 sm:border-0 sm:focus:ring-0"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary-500 px-5 text-sm font-medium text-white transition-colors hover:bg-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 sm:h-10 cursor-pointer"
+                  className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-semibold text-white shadow-[0_8px_18px_-6px_rgba(17,99,237,0.45)] transition-all duration-200 hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 cursor-pointer"
                 >
                   <span>Tìm dịch vụ</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
               </div>
             </form>
 
             <div
-              className="hero-fade mt-6 flex flex-wrap items-center gap-4"
+              className="hero-fade mt-6 flex flex-wrap items-center gap-6"
               style={{ animationDelay: '.95s' }}
             >
               <Link
                 to="/services"
-                className="inline-flex h-10 items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-primary-600"
+                className="group inline-flex h-10 items-center gap-1.5 text-sm font-semibold text-primary-700 transition-colors hover:text-primary-800"
               >
                 <span>Khám phá tất cả dịch vụ</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
               <a
                 href="/#how-it-works"

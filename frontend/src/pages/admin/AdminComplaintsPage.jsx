@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, RefreshCw, Eye } from 'lucide-react'
+import { Search, Eye } from 'lucide-react'
 
 import { getAdminComplaints } from '../../features/admin/operationsApi'
 import { useAuthStore } from '../../features/auth/authStore'
@@ -182,26 +182,18 @@ export const AdminComplaintsPage = () => {
   ]
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Quản lý khiếu nại & hỗ trợ
         </h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={triggerReload}
-          disabled={isLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Tiếp nhận yêu cầu từ khách hàng, trao đổi trực tiếp và chốt phương án xử lý.
+        </p>
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.key
             return (
@@ -213,10 +205,10 @@ export const AdminComplaintsPage = () => {
                   setStatusFilter(tab.key)
                   setCurrentPage(0)
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -281,20 +273,22 @@ export const AdminComplaintsPage = () => {
         </form>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={pageData.items}
-        isLoading={isLoading}
-        error={errorMessage}
-        onRetry={triggerReload}
-        emptyTitle="Chưa có khiếu nại phù hợp"
-        emptyDescription="Các yêu cầu hỗ trợ hoặc khiếu nại của khách hàng sẽ xuất hiện tại đây."
-        pagination={pageData}
-        onPageChange={(nextPage) => {
-          setIsLoading(true)
-          setCurrentPage(nextPage)
-        }}
-      />
+      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+        <DataTable
+          columns={columns}
+          data={pageData.items}
+          isLoading={isLoading}
+          error={errorMessage}
+          onRetry={triggerReload}
+          emptyTitle="Chưa có khiếu nại phù hợp"
+          emptyDescription="Các yêu cầu hỗ trợ hoặc khiếu nại của khách hàng sẽ xuất hiện tại đây."
+          pagination={pageData}
+          onPageChange={(nextPage) => {
+            setIsLoading(true)
+            setCurrentPage(nextPage)
+          }}
+        />
+      </div>
     </div>
   )
 }

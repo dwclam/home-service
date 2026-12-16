@@ -24,6 +24,7 @@ import {
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { ChatThreadPanel, useChatThread } from '../../components/chat'
+import { SpotlightCard } from '../../components/motion/MotionPrimitives'
 import { formatDateTimeVi } from '../../lib/date'
 
 const SUPPORT_CHAT_ROLE_LABELS = {
@@ -122,11 +123,11 @@ export const CustomerComplaintDetailPage = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
+      <div className="flex-1 py-10 font-sans">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <div className="bg-white border border-neutral-200 rounded-md p-12 flex flex-col items-center justify-center gap-3">
+          <div className="nestify-card p-12 flex flex-col items-center justify-center gap-3">
             <Loader2
-              className="w-6 h-6 text-primary-500 animate-spin"
+              className="w-6 h-6 text-primary-600 animate-spin"
               aria-hidden="true"
             />
             <p className="text-sm text-neutral-500">
@@ -140,8 +141,8 @@ export const CustomerComplaintDetailPage = () => {
 
   if (errorMessage || !complaint) {
     return (
-      <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-10 font-sans">
-        <div className="mx-auto max-w-2xl px-4 bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4">
+      <div className="flex-1 py-14 font-sans">
+        <div className="nestify-card nestify-section-enter mx-auto max-w-2xl p-8 text-center space-y-4">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto" aria-hidden="true" />
           <p className="text-sm text-neutral-700">
             {errorMessage || 'Không tìm thấy yêu cầu hỗ trợ.'}
@@ -165,12 +166,12 @@ export const CustomerComplaintDetailPage = () => {
   }
 
   return (
-    <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 font-sans">
+    <div className="flex-1 py-10 font-sans">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
-        <div>
+        <div className="nestify-section-enter">
           <Link
             to="/customer/complaints"
-            className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-primary-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-600 hover:text-primary-600 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Danh sách yêu cầu hỗ trợ</span>
@@ -178,11 +179,16 @@ export const CustomerComplaintDetailPage = () => {
         </div>
 
         {/* Chi tiết yêu cầu */}
-        <section className="bg-white border border-neutral-200 rounded-md p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+        <SpotlightCard
+          as="section"
+          interactive={false}
+          topAccent
+          className="is-active nestify-section-enter p-6 sm:p-7 space-y-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#edf3fc] pb-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-xs font-medium text-neutral-500">
+                <span className="text-xs font-semibold text-primary-600">
                   {COMPLAINT_CATEGORY_LABELS[complaint.category] ||
                     complaint.category}
                 </span>
@@ -223,9 +229,11 @@ export const CustomerComplaintDetailPage = () => {
           })()}
 
           {complaint.booking && (
-            <div className="border-t border-neutral-100 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="border-t border-[#edf3fc] pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 min-w-0">
-                <ClipboardList className="w-4 h-4 text-neutral-400 shrink-0" aria-hidden="true" />
+                <span className="nestify-icon-tile flex h-8 w-8 items-center justify-center shrink-0">
+                  <ClipboardList className="w-4 h-4" aria-hidden="true" />
+                </span>
                 <div className="min-w-0">
                   <p className="font-semibold text-ink tabular-nums">
                     Đơn hàng {complaint.booking.bookingCode}
@@ -242,7 +250,7 @@ export const CustomerComplaintDetailPage = () => {
                 />
                 <Link
                   to={`/customer/bookings/${complaint.booking.id}`}
-                  className="text-primary-600 font-medium hover:underline whitespace-nowrap"
+                  className="text-primary-600 font-semibold hover:underline whitespace-nowrap"
                 >
                   Xem đơn
                 </Link>
@@ -251,7 +259,7 @@ export const CustomerComplaintDetailPage = () => {
           )}
 
           {complaint.resolution && (
-            <div className="border-t border-neutral-100 pt-4 space-y-1 text-sm">
+            <div className="nestify-note p-4 space-y-1 text-sm">
               <p className="font-semibold text-ink flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                 <span>Kết quả xử lý</span>
@@ -266,7 +274,7 @@ export const CustomerComplaintDetailPage = () => {
               )}
             </div>
           )}
-        </section>
+        </SpotlightCard>
 
         {/* Trao đổi hỗ trợ bằng Shared Chat */}
         <ChatThreadPanel

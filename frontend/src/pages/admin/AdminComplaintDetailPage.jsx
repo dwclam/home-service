@@ -238,8 +238,8 @@ export const AdminComplaintDetailPage = () => {
       <div className="space-y-4 font-sans">
         <div className="h-10 w-64 bg-neutral-200 rounded-md animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="h-56 bg-white border border-neutral-200 rounded-md animate-pulse lg:col-span-2" />
-          <div className="h-56 bg-white border border-neutral-200 rounded-md animate-pulse" />
+          <div className="h-56 nestify-card animate-pulse lg:col-span-2" />
+          <div className="h-56 nestify-card animate-pulse" />
         </div>
       </div>
     )
@@ -247,7 +247,7 @@ export const AdminComplaintDetailPage = () => {
 
   if (errorMessage || !complaint) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4 font-sans">
+      <div className="nestify-card p-8 text-center space-y-4 font-sans">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-sm text-neutral-700">
           {errorMessage || 'Không tìm thấy thông tin khiếu nại.'}
@@ -345,7 +345,7 @@ export const AdminComplaintDetailPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Cột trái: Nội dung khiếu nại & Chat hỗ trợ */}
         <div className="lg:col-span-8 space-y-6">
-          <section className="bg-white border border-neutral-200 rounded-md p-6 space-y-4">
+          <section className="nestify-card p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 border-b border-neutral-100 pb-3">
               <span>
                 Danh mục:{' '}
@@ -379,7 +379,7 @@ export const AdminComplaintDetailPage = () => {
           </section>
 
           {/* Khung trao đổi hỗ trợ */}
-          <section className="bg-white border border-neutral-200 rounded-md overflow-hidden flex flex-col">
+          <section className="nestify-card overflow-hidden flex flex-col">
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">
                 Trao đổi với khách hàng
@@ -511,7 +511,7 @@ export const AdminComplaintDetailPage = () => {
 
         {/* Cột phải: Khách hàng, Đơn liên quan & Nhật ký kiểm toán */}
         <div className="lg:col-span-4 space-y-4">
-          <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3 text-xs">
+          <section className="nestify-card p-5 space-y-3 text-xs">
             <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
               <User className="w-4 h-4 text-primary-600" />
               <span>Khách hàng & Phụ trách</span>
@@ -534,7 +534,7 @@ export const AdminComplaintDetailPage = () => {
           </section>
 
           {complaint.booking && (
-            <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3 text-xs">
+            <section className="nestify-card p-5 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-primary-600" />
@@ -586,7 +586,7 @@ export const AdminComplaintDetailPage = () => {
 
           {Array.isArray(complaint.adminAuditLogs) &&
             complaint.adminAuditLogs.length > 0 && (
-              <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+              <section className="nestify-card overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-primary-600" />
                   <h2 className="text-sm font-semibold text-ink">

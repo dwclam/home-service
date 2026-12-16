@@ -452,14 +452,17 @@ export const AdminUsersPage = () => {
   return (
     <>
       <div className="max-w-7xl mx-auto space-y-6 font-sans">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-ink">
+        <div className="nestify-section-enter">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
             Quản lý người dùng
           </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Tra cứu tài khoản khách hàng, nhà cung cấp và quản trị trạng thái hoạt động.
+          </p>
         </div>
 
         {/* Thanh tìm kiếm & lọc */}
-        <div className="bg-white border border-neutral-200 rounded-lg p-4 shadow-xs">
+        <div className="nestify-card nestify-section-enter p-5">
           <div className="flex flex-col lg:flex-row lg:items-center gap-3">
             <form
               onSubmit={handleSearchSubmit}
@@ -471,7 +474,7 @@ export const AdminUsersPage = () => {
                   placeholder="Tìm theo email hoặc tên hiển thị..."
                   value={keywordInput}
                   onChange={(e) => setKeywordInput(e.target.value)}
-                  leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
+                  leftIcon={<Search className="w-4 h-4 text-primary-500/75" aria-hidden="true" />}
                   rightIcon={
                     keywordInput ? (
                       <button

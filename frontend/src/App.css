@@ -13,21 +13,446 @@
 .h-marquee-wrap { mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent); }
 .h-marquee { display: flex; gap: 20px; width: max-content; animation: scrollLeft 60s linear infinite; will-change: transform; }
 @keyframes scrollLeft { to { transform: translateX(-50%); } }
+
+/* Custom range slider — architectural precision thumb */
+.price-range-input { -webkit-appearance: none; appearance: none; pointer-events: none; background: transparent; }
+.price-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; pointer-events: auto;
+  height: 16px; width: 16px; border-radius: 4px;
+  background: #ffffff; border: 2px solid #2563eb;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, background-color 150ms ease;
+}
+.price-range-input::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14), 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.price-range-input::-webkit-slider-thumb:active {
+  transform: scale(1.06);
+  background: #eff6ff;
+}
+.price-range-input::-moz-range-thumb {
+  pointer-events: auto; height: 16px; width: 16px; border-radius: 4px;
+  background: #ffffff; border: 2px solid #2563eb;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+}
+.price-range-input::-moz-range-thumb:hover {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14), 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+/* ==========================================================================
+   Nestify Architectural Surface & Motion System (Crisp Precision — Zero Slop)
+   ========================================================================== */
+::selection {
+  background: rgba(37, 99, 235, 0.16);
+  color: #0b1437;
+}
+
+.nestify-page-bg {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    180deg,
+    rgba(17, 99, 237, 0.06) 0%,
+    rgba(246, 250, 255, 0.78) 12%,
+    #ffffff 30%,
+    #ffffff 88%,
+    rgba(17, 99, 237, 0.04) 100%
+  );
+}
+.nestify-page-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle 340px at 8% 10%, rgba(37, 99, 235, 0.085) 0%, rgba(37, 99, 235, 0.01) 55%, transparent 78%),
+    radial-gradient(circle 360px at 94% 46%, rgba(14, 165, 233, 0.065) 0%, rgba(37, 99, 235, 0.008) 55%, transparent 78%);
+  background-repeat: no-repeat;
+}
+
+/* Crisp 8px architectural card — sharp, executive, never puffy */
+.nestify-card {
+  background: #ffffff;
+  border: 1px solid #dde7f5;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgba(11, 20, 55, 0.04),
+    0 10px 26px -16px rgba(17, 63, 142, 0.11);
+}
+
+.nestify-card-interactive {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #dde7f5;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgba(11, 20, 55, 0.04),
+    0 8px 22px -16px rgba(17, 63, 142, 0.11);
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+.nestify-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #93b8f3;
+  box-shadow:
+    0 4px 10px -2px rgba(11, 20, 55, 0.06),
+    0 18px 34px -16px rgba(17, 99, 237, 0.22);
+}
+
+/* Cursor-tracking specular spotlight surface (Linear / Stripe optical craft) */
+.nestify-spotlight {
+  position: relative;
+  --mx: 50%;
+  --my: 50%;
+  --spot-opacity: 0;
+}
+.nestify-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--spot-opacity);
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(37, 99, 235, 0.085),
+    rgba(37, 99, 235, 0.025) 45%,
+    transparent 75%
+  );
+}
+.nestify-spotlight:hover {
+  --spot-opacity: 1;
+}
+
+/* Precision top accent hairline that draws left-to-right on hover */
+.nestify-top-accent {
+  position: relative;
+  overflow: hidden;
+}
+.nestify-top-accent::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #2563eb 0%, #3b82f6 65%, #0ea5e9 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 3;
+}
+.nestify-top-accent:hover::before,
+.nestify-top-accent:focus-within::before,
+.nestify-top-accent.is-active::before {
+  transform: scaleX(1);
+}
+
+/* Architectural note & icon tile — crisp 6px corners */
+.nestify-note {
+  background: #f5f9ff;
+  border: 1px solid #d7e5fb;
+  border-radius: 6px;
+}
+
+.nestify-icon-tile {
+  background: rgba(17, 99, 237, 0.085);
+  color: #1163ed;
+  border-radius: 6px;
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+.group:hover .nestify-icon-tile {
+  background: rgba(17, 99, 237, 0.14);
+}
+
+/* Primary CTA diagonal specular sheen sweep on hover */
+.nestify-btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.nestify-btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -65%;
+  width: 48%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg) translateX(0);
+  pointer-events: none;
+  z-index: 1;
+}
+.nestify-btn-sheen:hover::after {
+  animation: nestifySheenSweep 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes nestifySheenSweep {
+  from { transform: skewX(-18deg) translateX(0); }
+  to { transform: skewX(-18deg) translateX(460%); }
+}
+
+/* Top reading / scroll progress bar */
+.nestify-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  pointer-events: none;
+  background: transparent;
+}
+.nestify-scroll-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 60%, #38bdf8 100%);
+  will-change: transform;
+}
+
+/* Smooth section & staggered item entrances (exponential ease-out + subtle optical focus) */
+.nestify-section-enter {
+  animation: nestifyFadeUp 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nestify-stagger-item {
+  animation: nestifyStaggerIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Clip-path media curtain reveal + silky image hover zoom */
+.nestify-media-frame {
+  position: relative;
+  overflow: hidden;
+  animation: nestifyCurtainReveal 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyCurtainReveal {
+  from {
+    clip-path: inset(6% 0 0 0);
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+.nestify-media-img {
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.group:hover .nestify-media-img {
+  transform: scale(1.045);
+}
+
+/* Gallery photo crossfade settle */
+.nestify-photo-enter {
+  animation: nestifyPhotoFade 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyPhotoFade {
+  from {
+    opacity: 0.25;
+    transform: scale(1.022);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Time-slot grid transition & lock-in selection pulse */
+.nestify-slot-grid-enter {
+  animation: nestifySlotGridIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifySlotGridIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nestify-slot-selected {
+  animation: nestifySlotLock 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes nestifySlotLock {
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+
+/* Active filter chip slide-in */
+.nestify-chip-enter {
+  animation: nestifyChipIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyChipIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Step content cross-slide (HowItWorks / panels) */
+.nestify-panel-switch {
+  animation: nestifyPanelSlide 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyPanelSlide {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Precision SVG checkmark & circle draw-in */
+.nestify-check-circle {
+  stroke-dasharray: 150;
+  stroke-dashoffset: 150;
+  animation: nestifyStrokeDraw 560ms cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards;
+}
+.nestify-check-path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: nestifyStrokeDraw 340ms cubic-bezier(0.16, 1, 0.3, 1) 280ms forwards;
+}
+@keyframes nestifyStrokeDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Stepper progress line fill */
+.nestify-line-fill {
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: left center;
+}
+
+/* Scroll reveal */
+.nestify-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nestify-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.nestify-modal-pop {
+  animation: nestifyPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nestifyPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.nestify-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nestify-accordion-grid.is-open {
+  grid-template-rows: 1fr;
+}
+.nestify-accordion-inner {
+  overflow: hidden;
+}
+
+/* Value tick emphasis when pricing or slot changes */
+.nestify-value-tick {
+  animation: nestifyValueTick 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes nestifyValueTick {
+  0% { opacity: 0.45; transform: translateY(-3px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Intentional reduced-motion alternative: remove spatial movement & blur while keeping clear state feedback */
 @media (prefers-reduced-motion: reduce) {
   .typewriter { transition: none; }
   .typewriter::after, .v-marquee, .h-marquee { animation: none; }
   .hero-fade { opacity: 1; transform: none; animation: none; }
-}
-.price-range-input { -webkit-appearance: none; appearance: none; pointer-events: none; background: transparent; }
-.price-range-input::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; pointer-events: auto;
-  height: 16px; width: 16px; border-radius: 9999px;
-  background: #ffffff; border: 2px solid #2563eb; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
-  cursor: pointer; transition: transform 120ms ease;
-}
-.price-range-input::-webkit-slider-thumb:hover { transform: scale(1.1); }
-.price-range-input::-moz-range-thumb {
-  pointer-events: auto; height: 16px; width: 16px; border-radius: 9999px;
-  background: #ffffff; border: 2px solid #2563eb; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
-  cursor: pointer; transition: transform 120ms ease;
+  .nestify-section-enter,
+  .nestify-stagger-item,
+  .nestify-media-frame,
+  .nestify-photo-enter,
+  .nestify-slot-grid-enter,
+  .nestify-slot-selected,
+  .nestify-chip-enter,
+  .nestify-panel-switch,
+  .nestify-modal-pop,
+  .nestify-value-tick {
+    animation: none;
+    filter: none;
+    clip-path: none;
+  }
+  .nestify-check-circle,
+  .nestify-check-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .nestify-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .nestify-card-interactive,
+  .nestify-card-interactive:hover,
+  .nestify-media-img,
+  .group:hover .nestify-media-img,
+  .nestify-btn-sheen:hover::after {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+  .nestify-accordion-grid,
+  .nestify-line-fill {
+    transition: none;
+  }
 }

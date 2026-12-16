@@ -315,10 +315,15 @@ export const AdminCategoriesPage = () => {
     <>
       <div className="space-y-6 font-sans">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h1 className="text-2xl font-display font-bold text-ink">
-            Quản lý danh mục dịch vụ
-          </h1>
+        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-ink">
+              Quản lý danh mục dịch vụ
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              Quản lý cây danh mục cha/con và trạng thái hiển thị ngoài sàn.
+            </p>
+          </div>
 
           <Button
             type="button"
@@ -332,27 +337,27 @@ export const AdminCategoriesPage = () => {
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="bg-white p-4 rounded-md border border-neutral-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="w-full sm:w-80">
             <Input
               placeholder="Tìm theo tên hoặc slug..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              leftIcon={<Search className="w-4 h-4 text-neutral-400" />}
+              leftIcon={<Search className="w-4 h-4 text-primary-500/75" />}
             />
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {filterTabs.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => setStatusFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-md text-xs tabular-nums transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold tabular-nums transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                   statusFilter === tab.key
-                    ? 'bg-primary-50 text-primary-700 font-semibold'
-                    : 'font-medium text-neutral-600 hover:bg-neutral-100'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-[#f8fbff] border border-[#dce7f5] text-neutral-600 hover:bg-[#f0f6ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -362,18 +367,18 @@ export const AdminCategoriesPage = () => {
         </div>
 
         {/* Categories Table (Desktop) */}
-        <div className="hidden md:block bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
+        <div className="hidden md:block nestify-card nestify-section-enter overflow-hidden" style={{ animationDelay: '60ms' }}>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50/70 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Tên danh mục</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Danh mục cha</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Thao tác</th>
+                <tr className="border-b border-[#e1ebf7] bg-[#f8fbff] text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+                  <th className="py-3.5 px-4">Tên danh mục</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Danh mục cha</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Trạng thái</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100 text-sm">
+              <tbody className="divide-y divide-[#edf3fc] text-sm">
                 {isLoading ? (
                   <tr>
                     <td colSpan={4} className="py-10 text-center text-neutral-400">
@@ -392,7 +397,7 @@ export const AdminCategoriesPage = () => {
                     return (
                       <tr
                         key={cat.id}
-                        className="hover:bg-neutral-50/60 transition-colors"
+                        className="hover:bg-[#f8fbff] transition-colors"
                       >
                         <td className="py-3 px-4">
                           <div

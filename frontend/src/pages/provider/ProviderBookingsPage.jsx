@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
-  RefreshCw,
   Calendar,
   Clock,
   MapPin,
@@ -36,6 +35,7 @@ import { RejectBookingModal } from '../../features/booking/components/RejectBook
 import { ProviderCancelBookingModal } from '../../features/booking/components/ProviderCancelBookingModal'
 import { ServiceActionModal } from '../../features/booking/components/ServiceActionModal'
 import { ProviderBookingDetailModal } from '../../features/booking/components/ProviderBookingDetailModal'
+import { notifyNavBadgesRefresh } from '../../features/notifications/useNavBadges'
 import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 10
@@ -51,6 +51,8 @@ const STATUS_FILTER_TABS = [
   { key: BOOKING_STATUS.REJECTED, label: 'Từ chối' },
   { key: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
 ]
+
+const VALID_STATUS_KEYS = new Set(STATUS_FILTER_TABS.map((t) => t.key))
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
@@ -70,6 +72,10 @@ const getCountdownMeta = (targetIso, nowMs, activePrefix, expiredLabel) => {
 }
 
 export const ProviderBookingsPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const initialStatus = VALID_STATUS_KEYS.has(statusParam) ? statusParam : 'ALL'
+
   const [pageData, setPageData] = useState({
     items: [],
     page: 0,
@@ -77,7 +83,7 @@ export const ProviderBookingsPage = () => {
     totalElements: 0,
     totalPages: 1,
   })
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [statusFilter, setStatusFilter] = useState(initialStatus)
   const [keyword, setKeyword] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
@@ -136,6 +142,11 @@ export const ProviderBookingsPage = () => {
   const handleStatusChange = (nextStatus) => {
     setStatusFilter(nextStatus)
     setCurrentPage(0)
+    if (nextStatus === 'ALL') {
+      setSearchParams({}, { replace: true })
+    } else {
+      setSearchParams({ status: nextStatus }, { replace: true })
+    }
   }
 
   const handleApiErrorWithConflictReload = async (error, defaultMsg) => {
@@ -147,7 +158,8 @@ export const ProviderBookingsPage = () => {
         apiErr?.message ||
           'Đơn hàng đã thay đổi trạng thái. Đang tải lại dữ liệu...'
       )
-      await loadBookings()
+      loadBookings()
+      notifyNavBadgesRefresh()
       return
     }
     toast.error(apiErr?.message || error?.message || defaultMsg)
@@ -160,7 +172,8 @@ export const ProviderBookingsPage = () => {
         version: booking.version,
       })
       toast.success(res.message || 'Đã chấp nhận đơn đặt lịch.')
-      await loadBookings()
+      loadBookings()
+      notifyNavBadgesRefresh()
     } catch (error) {
       await handleApiErrorWithConflictReload(
         error,
@@ -177,7 +190,8 @@ export const ProviderBookingsPage = () => {
       const res = await rejectProviderBooking(bookingId, { reason, version })
       setRejectingBooking(null)
       toast.success(res.message || 'Đã từ chối đơn đặt lịch.')
-      await loadBookings()
+      loadBookings()
+      notifyNavBadgesRefresh()
     } catch (error) {
       await handleApiErrorWithConflictReload(
         error,
@@ -194,7 +208,8 @@ export const ProviderBookingsPage = () => {
       const res = await cancelProviderBooking(bookingId, { reason, version })
       setCancellingBooking(null)
       toast.success(res.message || 'Đã hủy đơn đặt lịch.')
-      await loadBookings()
+      loadBookings()
+      notifyNavBadgesRefresh()
     } catch (error) {
       await handleApiErrorWithConflictReload(
         error,
@@ -223,7 +238,8 @@ export const ProviderBookingsPage = () => {
             ? 'Đã bắt đầu thực hiện dịch vụ.'
             : 'Đã hoàn thành dịch vụ.')
       )
-      await loadBookings()
+      loadBookings()
+      notifyNavBadgesRefresh()
     } catch (error) {
       await handleApiErrorWithConflictReload(
         error,
@@ -239,26 +255,19 @@ export const ProviderBookingsPage = () => {
   const bookings = pageData.items || []
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Quản lý đơn đặt lịch
         </h1>
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={loadBookings}
-          disabled={isLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Theo dõi yêu cầu mới từ khách hàng, xác nhận lịch hẹn và cập nhật tiến độ thực hiện.
+        </p>
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             {STATUS_FILTER_TABS.map((tab) => {
               const active = statusFilter === tab.key
               return (
@@ -266,10 +275,10 @@ export const ProviderBookingsPage = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => handleStatusChange(tab.key)}
-                  className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-primary-500 text-white'
-                      : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                      : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                   }`}
                 >
                   {tab.label}
@@ -278,11 +287,11 @@ export const ProviderBookingsPage = () => {
             })}
           </div>
 
-          <div className="w-full lg:w-72 shrink-0">
+          <div className="w-full xl:w-72 shrink-0">
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm mã đơn, dịch vụ, khách hàng..."
+              placeholder="Tìm mã đơn, dịch vụ, khách..."
               leftIcon={<Search className="w-4 h-4" />}
             />
           </div>
@@ -290,7 +299,7 @@ export const ProviderBookingsPage = () => {
       </div>
 
       {errorMessage ? (
-        <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-3">
+        <div className="nestify-card p-10 text-center space-y-3">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
           <p className="text-sm text-neutral-700">{errorMessage}</p>
           <Button type="button" variant="secondary" size="sm" onClick={loadBookings}>
@@ -302,19 +311,19 @@ export const ProviderBookingsPage = () => {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-36 bg-white border border-neutral-200 rounded-md animate-pulse"
+              className="h-36 nestify-card animate-pulse"
             />
           ))}
         </div>
       ) : bookings.length === 0 ? (
-        <div className="bg-white border border-neutral-200 rounded-md">
+        <div className="nestify-card nestify-section-enter">
           <EmptyState
             title="Chưa có đơn đặt lịch phù hợp"
             description="Các yêu cầu đặt dịch vụ từ khách hàng sẽ xuất hiện tại đây."
           />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4 nestify-section-enter" style={{ animationDelay: '50ms' }}>
           {bookings.map((booking) => {
             const isBusy = processingId === booking.id
             const requestCountdown =
@@ -339,12 +348,12 @@ export const ProviderBookingsPage = () => {
             return (
               <article
                 key={booking.id}
-                className="bg-white border border-neutral-200 rounded-md p-5 space-y-3.5"
+                className="nestify-card-interactive p-5 sm:p-6 space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-xs font-semibold text-neutral-500 tabular-nums">
+                      <span className="font-mono text-xs font-semibold text-neutral-500 tabular-nums">
                         {booking.bookingCode}
                       </span>
                       <StatusBadge status={booking.status} />
@@ -358,7 +367,7 @@ export const ProviderBookingsPage = () => {
                         {formatDateTimeVi(booking.startsAt)}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-primary-500/75 shrink-0" />
                         {booking.recipientName || '—'}
                         {booking.city ? ` · ${booking.city}` : ''}
                       </span>
@@ -366,17 +375,18 @@ export const ProviderBookingsPage = () => {
                   </div>
 
                   <div className="sm:text-right shrink-0">
-                    <p className="text-lg font-bold text-primary-600 tabular-nums">
+                    <p className="text-xs text-neutral-500">Giá trị đơn</p>
+                    <p className="text-lg font-bold text-ink tabular-nums">
                       {formatVnd(booking.totalAmountVnd)}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 border-t border-neutral-100">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3.5 border-t border-[#edf3fc]">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {requestCountdown && (
                       <span
-                        className={`inline-flex items-center gap-1.5 font-medium tabular-nums ${
+                        className={`inline-flex items-center gap-1.5 font-semibold tabular-nums ${
                           requestCountdown.expired
                             ? 'text-red-600'
                             : 'text-amber-700'
@@ -389,7 +399,7 @@ export const ProviderBookingsPage = () => {
 
                     {booking.status === BOOKING_STATUS.CONFIRMED &&
                       isTooEarlyToStart && (
-                        <span className="inline-flex items-center gap-1.5 text-sky-700 font-medium">
+                        <span className="inline-flex items-center gap-1.5 text-primary-700 font-medium">
                           <Clock className="w-3.5 h-3.5" />
                           Chờ tới giờ hẹn để bắt đầu
                         </span>
@@ -397,15 +407,12 @@ export const ProviderBookingsPage = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Link to={`/provider/messages?bookingId=${booking.id}`}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        leftIcon={<MessageSquare className="w-4 h-4" />}
-                      >
-                        Nhắn tin
-                      </Button>
+                    <Link
+                      to={`/provider/messages?bookingId=${booking.id}`}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      <span>Nhắn tin</span>
                     </Link>
 
                     <Button
@@ -494,7 +501,7 @@ export const ProviderBookingsPage = () => {
             )
           })}
 
-          <div className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+          <div className="nestify-card overflow-hidden">
             <Pagination
               page={pageData.page}
               size={pageData.size}

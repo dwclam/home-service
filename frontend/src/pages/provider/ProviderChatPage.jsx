@@ -404,24 +404,27 @@ export const ProviderChatPage = () => {
   }
 
   return (
-    <div className="space-y-5 font-sans">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-6xl mx-auto space-y-5 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Tin nhắn với khách hàng
         </h1>
+        <p className="text-sm text-neutral-500 mt-1">
+          Trao đổi trực tiếp với khách hàng về lịch hẹn, địa chỉ và yêu cầu dịch vụ.
+        </p>
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[580px]">
+      <div className="nestify-card nestify-section-enter overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[580px]">
         {/* Cột trái: Danh sách hội thoại */}
-        <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col">
-          <div className="p-3.5 border-b border-neutral-200 space-y-2.5">
+        <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e1ebf7] flex flex-col bg-white/80">
+          <div className="p-4 border-b border-[#edf3fc] space-y-3">
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Tìm tên hoặc SĐT khách hàng..."
               leftIcon={<Search className="w-4 h-4" />}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {[
                 { label: 'Tất cả', value: false },
                 { label: 'Chưa đọc', value: true },
@@ -435,10 +438,10 @@ export const ProviderChatPage = () => {
                       setIsLoadingList(true)
                       setUnreadOnly(tab.value)
                     }}
-                    className={`h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    className={`h-8 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-primary-500 text-white'
-                        : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50'
+                        ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                        : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                     }`}
                   >
                     {tab.label}
@@ -448,9 +451,9 @@ export const ProviderChatPage = () => {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-neutral-100 max-h-[500px]">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#edf3fc] max-h-[500px]">
             {listError ? (
-              <div className="p-6 text-center space-y-2 text-xs text-neutral-600">
+              <div className="p-8 text-center space-y-2 text-xs text-neutral-600">
                 <AlertCircle className="w-6 h-6 text-red-500 mx-auto" />
                 <p>{listError}</p>
               </div>
@@ -459,47 +462,83 @@ export const ProviderChatPage = () => {
                 {Array.from({ length: 4 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-14 rounded-md bg-neutral-100 animate-pulse"
+                    className="h-14 rounded-xl bg-[#f4f8ff] animate-pulse"
                   />
                 ))}
               </div>
             ) : conversations.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-500 space-y-2">
-                <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />
-                <p>Chưa có cuộc trò chuyện nào.</p>
+              <div className="p-10 text-center space-y-3">
+                <div className="nestify-icon-tile mx-auto w-11 h-11 flex items-center justify-center">
+                  <MessageSquare className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-ink">
+                    {unreadOnly
+                      ? 'Không có tin nhắn chưa đọc'
+                      : 'Chưa có cuộc trò chuyện nào'}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    Khi khách hàng nhắn tin hỏi về dịch vụ hoặc đơn đặt lịch, hội thoại sẽ hiển thị tại đây.
+                  </p>
+                </div>
               </div>
             ) : (
               conversations.map((conv) => {
                 const isSelected = conv.id === selectedId
                 const name = conv.counterpart?.displayName || 'Khách hàng'
+                const initial = name.trim().charAt(0).toUpperCase()
+                const hasUnread = Number(conv.unreadCount || 0) > 0
                 return (
                   <button
                     key={conv.id}
                     type="button"
                     onClick={() => handleSelectConversation(conv.id)}
-                    className={`w-full text-left p-3.5 transition-colors cursor-pointer ${
+                    className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-primary-50/70'
-                        : 'hover:bg-neutral-50'
+                        ? 'bg-[#f0f6ff]'
+                        : 'hover:bg-[#f8fbff]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-ink truncate">
-                        {name}
-                      </p>
-                      <span className="text-[11px] text-neutral-400 tabular-nums shrink-0">
-                        {formatTimeVi(conv.lastMessageAt || conv.updatedAt)}
-                      </span>
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                        isSelected || hasUnread
+                          ? 'bg-primary-600 text-white'
+                          : 'bg-[#edf4ff] text-primary-700'
+                      }`}
+                    >
+                      {initial}
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <p className="text-xs text-neutral-500 truncate">
-                        {conv.lastMessagePreview || 'Bắt đầu cuộc trò chuyện...'}
-                      </p>
-                      {conv.unreadCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums shrink-0">
-                          {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`text-sm truncate ${
+                            hasUnread || isSelected
+                              ? 'font-bold text-ink'
+                              : 'font-semibold text-ink'
+                          }`}
+                        >
+                          {name}
+                        </p>
+                        <span className="text-[11px] text-neutral-400 tabular-nums shrink-0">
+                          {formatTimeVi(conv.lastMessageAt || conv.updatedAt)}
                         </span>
-                      )}
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <p
+                          className={`text-xs truncate ${
+                            hasUnread
+                              ? 'font-semibold text-ink'
+                              : 'text-neutral-500'
+                          }`}
+                        >
+                          {conv.lastMessagePreview || 'Bắt đầu cuộc trò chuyện...'}
+                        </p>
+                        {hasUnread && (
+                          <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0">
+                            {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 )
@@ -509,38 +548,55 @@ export const ProviderChatPage = () => {
         </aside>
 
         {/* Cột phải: Nội dung cuộc trò chuyện */}
-        <section className="lg:col-span-8 flex flex-col">
+        <section className="lg:col-span-8 flex flex-col bg-white">
           {!selectedId ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-sm text-neutral-500 space-y-2">
-              <MessageSquare className="w-8 h-8 text-neutral-300" />
-              <p>Chọn một cuộc trò chuyện ở bên trái để xem và phản hồi tin nhắn.</p>
+            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-3 bg-[#fafcff]">
+              <div className="nestify-icon-tile w-14 h-14 flex items-center justify-center">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+              <div className="space-y-1 max-w-sm">
+                <p className="text-base font-bold text-ink">
+                  Hộp thư chăm sóc khách hàng
+                </p>
+                <p className="text-xs text-neutral-500 leading-relaxed">
+                  Chọn một cuộc trò chuyện ở danh sách bên trái để xem lịch sử trao đổi và phản hồi ngay cho khách hàng.
+                </p>
+              </div>
             </div>
           ) : (
             <>
-              <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink truncate">
-                    {activeDetail?.counterpart?.displayName || 'Khách hàng'}
-                  </p>
-                  {activeDetail?.counterpart?.phone && (
-                    <p className="text-xs text-neutral-500 inline-flex items-center gap-1 tabular-nums">
-                      <Phone className="w-3 h-3" />
-                      <span>{activeDetail.counterpart.phone}</span>
+              <div className="px-5 py-3.5 border-b border-[#edf3fc] flex items-center justify-between gap-3 bg-white">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#edf4ff] text-primary-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    {(activeDetail?.counterpart?.displayName || 'K')
+                      .trim()
+                      .charAt(0)
+                      .toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-ink truncate">
+                      {activeDetail?.counterpart?.displayName || 'Khách hàng'}
                     </p>
-                  )}
+                    {activeDetail?.counterpart?.phone && (
+                      <p className="text-xs text-neutral-500 inline-flex items-center gap-1 tabular-nums">
+                        <Phone className="w-3 h-3 text-primary-500" />
+                        <span>{activeDetail.counterpart.phone}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
                 {!canSendMessage && activeDetail && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
                     <Lock className="w-3.5 h-3.5" />
                     <span>Đã khóa gửi tin</span>
                   </span>
                 )}
               </div>
 
-              <div className="flex-1 p-5 space-y-3.5 overflow-y-auto bg-neutral-50/60 max-h-[430px]">
+              <div className="flex-1 p-5 space-y-3.5 overflow-y-auto bg-[#fafcff] max-h-[430px]">
                 {isLoadingMessages ? (
                   <div className="flex items-center justify-center py-12 text-xs text-neutral-500 gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+                    <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
                     <span>Đang tải tin nhắn...</span>
                   </div>
                 ) : (
@@ -581,10 +637,10 @@ export const ProviderChatPage = () => {
                               {formatTimeVi(msg.createdAt)}
                             </span>
                             <div
-                              className={`max-w-[80%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                                 isProvider
-                                  ? 'bg-primary-500 text-white'
-                                  : 'bg-white border border-neutral-200 text-ink'
+                                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-8px_rgba(17,99,237,0.5)]'
+                                  : 'bg-white border border-[#dce7f5] text-ink'
                               }`}
                             >
                               {msg.body}
@@ -601,7 +657,7 @@ export const ProviderChatPage = () => {
               {canSendMessage ? (
                 <form
                   onSubmit={handleSubmit(onSendMessage)}
-                  className="p-4 border-t border-neutral-200 bg-white space-y-1.5"
+                  className="p-4 border-t border-[#edf3fc] bg-white space-y-1.5"
                 >
                   <div className="flex items-end gap-2.5">
                     <div className="flex-1">
@@ -624,7 +680,7 @@ export const ProviderChatPage = () => {
                           }
                         }}
                         placeholder="Nhập tin nhắn gửi khách hàng..."
-                        className="w-full rounded-md border border-neutral-200 px-3.5 py-2 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none disabled:bg-neutral-50 disabled:text-neutral-400"
+                        className="w-full rounded-xl border border-[#dce7f5] px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none disabled:bg-neutral-50 disabled:text-neutral-400"
                       />
                     </div>
                     <Button
@@ -642,7 +698,7 @@ export const ProviderChatPage = () => {
                   )}
                 </form>
               ) : (
-                <div className="p-4 border-t border-neutral-200 bg-neutral-50 text-xs text-neutral-500 text-center">
+                <div className="p-4 border-t border-[#edf3fc] bg-[#f8fbff] text-xs text-neutral-500 text-center">
                   {activeDetail?.cannotSendReason ||
                     'Hiện không thể gửi thêm tin nhắn trong cuộc trò chuyện này.'}
                 </div>

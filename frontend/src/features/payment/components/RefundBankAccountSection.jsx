@@ -123,16 +123,16 @@ export const RefundBankAccountSection = ({
   return (
     <div
       id="refund-bank-account"
-      className="border-t border-neutral-100 pt-4 space-y-3.5"
+      className="nestify-note p-4 sm:p-5 space-y-3.5"
     >
       {/* Tiêu đề khối */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <Landmark
-            className="w-4 h-4 shrink-0 text-neutral-500"
+            className="w-4 h-4 shrink-0 text-primary-600"
             aria-hidden="true"
           />
-          <h3 className="text-sm font-semibold text-ink">
+          <h3 className="text-sm font-bold text-ink">
             Tài khoản ngân hàng nhận hoàn tiền
           </h3>
         </div>

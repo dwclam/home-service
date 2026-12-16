@@ -145,7 +145,7 @@ export const AddressFormModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 font-sans overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="address-modal-title"
@@ -155,8 +155,8 @@ export const AddressFormModal = ({
         }
       }}
     >
-      <div className="bg-white rounded-lg border border-neutral-200 shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden overscroll-contain">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-100 shrink-0">
+      <div className="nestify-modal-pop bg-white rounded-[8px] border border-[#dce7f5] shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden overscroll-contain">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf3fc] shrink-0">
           <h2
             id="address-modal-title"
             className="font-display text-lg font-bold text-ink"

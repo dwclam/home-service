@@ -181,10 +181,10 @@ const AdminRefundDetailContent = ({ refundId }) => {
     return (
       <div className="space-y-4 font-sans">
         <div className="h-10 w-72 bg-neutral-200 rounded-md animate-pulse" />
-        <div className="h-44 bg-white border border-neutral-200 rounded-md animate-pulse" />
+        <div className="h-44 nestify-card animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-64 bg-white border border-neutral-200 rounded-md animate-pulse" />
-          <div className="h-64 bg-white border border-neutral-200 rounded-md animate-pulse" />
+          <div className="h-64 nestify-card animate-pulse" />
+          <div className="h-64 nestify-card animate-pulse" />
         </div>
       </div>
     )
@@ -192,7 +192,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
 
   if (errorMessage && !refund) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4 font-sans">
+      <div className="nestify-card p-8 text-center space-y-4 font-sans">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-sm text-neutral-700">{errorMessage}</p>
         <div className="flex items-center justify-center gap-3">
@@ -297,7 +297,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
       )}
 
       {/* Thông tin chuyển khoản nhận hoàn (Snapshot đầy đủ chỉ hiện trên màn chi tiết) */}
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+      <section className="nestify-card p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <Landmark className="w-4 h-4 text-primary-600" />
           <h2 className="text-base font-semibold text-ink">
@@ -399,7 +399,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
       {/* Hai cột thông tin chi tiết */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Thông tin lệnh hoàn */}
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="border-b border-neutral-100 pb-3">
             <h2 className="text-base font-semibold text-ink">
               Thông tin lệnh hoàn
@@ -488,7 +488,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
         </section>
 
         {/* Giao dịch thu gốc */}
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
             <h2 className="text-base font-semibold text-ink">
               Giao dịch thu gốc
@@ -546,7 +546,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
 
       {/* Nhật ký xử lý hoàn tiền (chỉ hiện khi có) */}
       {Array.isArray(refund.auditLogs) && refund.auditLogs.length > 0 && (
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+      <section className="nestify-card p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <History className="w-4 h-4 text-primary-600" />
           <h2 className="text-base font-semibold text-ink">

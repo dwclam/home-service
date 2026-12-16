@@ -25,6 +25,7 @@ import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { StatusText } from '../../components/ui/StatusText'
 import { formatDateTimeVi } from '../../lib/date'
+import { notifyNavBadgesRefresh } from '../../features/notifications/useNavBadges'
 
 const PAGE_SIZE = 10
 
@@ -246,6 +247,7 @@ export const AdminProviderApplicationsPage = () => {
         loadDetailById(selectedDetail.id),
         reloadApplications(statusFilter, page),
       ])
+      notifyNavBadgesRefresh()
     } catch (error) {
       const errorData = error.response?.data
       toast.error(
@@ -256,6 +258,7 @@ export const AdminProviderApplicationsPage = () => {
           loadDetailById(selectedDetail.id),
           reloadApplications(statusFilter, page),
         ])
+        notifyNavBadgesRefresh()
       }
     } finally {
       setIsApproving(false)
@@ -329,6 +332,7 @@ export const AdminProviderApplicationsPage = () => {
         loadDetailById(selectedDetail.id),
         reloadApplications(statusFilter, page),
       ])
+      notifyNavBadgesRefresh()
     } catch (error) {
       const status = error.response?.status
       const errorData = error.response?.data
@@ -381,24 +385,27 @@ export const AdminProviderApplicationsPage = () => {
     <>
       <div className="space-y-6 font-sans">
         {/* Page Header */}
-        <div>
-          <h1 className="text-2xl font-display font-bold text-ink">
+        <div className="nestify-section-enter">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-ink">
             Duyệt hồ sơ nhà cung cấp
           </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Xem xét hồ sơ đăng ký đối tác, phê duyệt kích hoạt hoặc gửi phản hồi từ chối.
+          </p>
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="bg-white p-4 rounded-md border border-neutral-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => handleSelectTab(tab.key)}
-                className={`px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                   statusFilter === tab.key
-                    ? 'bg-primary-50 text-primary-700 font-semibold'
-                    : 'font-medium text-neutral-600 hover:bg-neutral-100'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-[#f8fbff] border border-[#dce7f5] text-neutral-600 hover:bg-[#f0f6ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -412,23 +419,23 @@ export const AdminProviderApplicationsPage = () => {
         </div>
 
         {/* Applications Table (Desktop) */}
-        <div className="hidden md:block bg-white rounded-md border border-neutral-200 shadow-xs overflow-hidden">
+        <div className="hidden md:block nestify-card nestify-section-enter overflow-hidden" style={{ animationDelay: '60ms' }}>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50/70 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Cơ sở kinh doanh</th>
-                  <th className="py-3 px-4">Email liên hệ</th>
-                  <th className="py-3 px-4">Khu vực</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
+                <tr className="border-b border-[#e1ebf7] bg-[#f8fbff] text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+                  <th className="py-3.5 px-4">Cơ sở kinh doanh</th>
+                  <th className="py-3.5 px-4">Email liên hệ</th>
+                  <th className="py-3.5 px-4">Khu vực</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Trạng thái</th>
                   {statusFilter === 'APPROVED' && (
-                    <th className="py-3 px-4 whitespace-nowrap">Gửi mật khẩu</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Gửi mật khẩu</th>
                   )}
-                  <th className="py-3 px-4 whitespace-nowrap">Thời gian nộp</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Thao tác</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Thời gian nộp</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100 text-sm">
+              <tbody className="divide-y divide-[#edf3fc] text-sm">
                 {isLoading ? (
                   <tr>
                     <td
@@ -436,7 +443,7 @@ export const AdminProviderApplicationsPage = () => {
                       className="py-12 text-center text-neutral-400"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
                         <span>Đang tải danh sách hồ sơ...</span>
                       </span>
                     </td>
@@ -470,7 +477,7 @@ export const AdminProviderApplicationsPage = () => {
                     return (
                       <tr
                         key={item.id}
-                        className="hover:bg-neutral-50/60 transition-colors"
+                        className="hover:bg-[#f8fbff] transition-colors"
                       >
                         <td className="py-3 px-4">
                           <p className="font-semibold text-ink">

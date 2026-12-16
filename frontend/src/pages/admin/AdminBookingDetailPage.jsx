@@ -484,8 +484,8 @@ export const AdminBookingDetailPage = () => {
       <div className="space-y-4 font-sans">
         <div className="h-10 w-64 bg-neutral-200 rounded-md animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-56 bg-white border border-neutral-200 rounded-md animate-pulse" />
-          <div className="h-56 bg-white border border-neutral-200 rounded-md animate-pulse" />
+          <div className="h-56 nestify-card animate-pulse" />
+          <div className="h-56 nestify-card animate-pulse" />
         </div>
       </div>
     )
@@ -493,7 +493,7 @@ export const AdminBookingDetailPage = () => {
 
   if (errorMessage || !booking) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4 font-sans">
+      <div className="nestify-card p-8 text-center space-y-4 font-sans">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-sm text-neutral-700">
           {errorMessage || 'Không tìm thấy thông tin đơn hàng.'}
@@ -653,7 +653,7 @@ export const AdminBookingDetailPage = () => {
 
       {/* Dịch vụ, khách hàng, nhà cung cấp */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
+        <section className="nestify-card p-5 space-y-3">
           <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
             <Calendar className="w-4 h-4 text-primary-600" />
             <span>Dịch vụ & Thời gian</span>
@@ -699,7 +699,7 @@ export const AdminBookingDetailPage = () => {
           )}
         </section>
 
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
+        <section className="nestify-card p-5 space-y-3">
           <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
             <User className="w-4 h-4 text-primary-600" />
             <span>Khách hàng & Địa chỉ</span>
@@ -734,7 +734,7 @@ export const AdminBookingDetailPage = () => {
           </div>
         </section>
 
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
+        <section className="nestify-card p-5 space-y-3">
           <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
             <Store className="w-4 h-4 text-primary-600" />
             <span>Nhà cung cấp</span>
@@ -778,7 +778,7 @@ export const AdminBookingDetailPage = () => {
           booking.termination ? 'lg:grid-cols-2' : ''
         } gap-4`}
       >
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
               <Wallet className="w-4 h-4 text-primary-600" />
@@ -950,7 +950,7 @@ export const AdminBookingDetailPage = () => {
         </section>
 
         {booking.termination && (
-          <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3">
+          <section className="nestify-card p-5 space-y-3">
             <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-primary-600" />
               <span>Thông tin hủy / kết thúc</span>
@@ -1006,7 +1006,7 @@ export const AdminBookingDetailPage = () => {
 
       {/* Tài khoản nhận hoàn của khách hàng */}
       {showRefundBankSection && (
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
             <div className="flex items-center gap-2">
               <Landmark className="w-4 h-4 text-primary-600" />
@@ -1082,7 +1082,7 @@ export const AdminBookingDetailPage = () => {
       )}
 
       {/* Giao dịch thanh toán */}
-      <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+      <section className="nestify-card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
           <CreditCard className="w-4 h-4 text-primary-600" />
           <h2 className="text-sm font-semibold text-ink">
@@ -1182,7 +1182,7 @@ export const AdminBookingDetailPage = () => {
           hasAuditLogs ? 'lg:grid-cols-2' : ''
         } gap-4`}
       >
-        <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+        <section className="nestify-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
             <History className="w-4 h-4 text-primary-600" />
             <h2 className="text-sm font-semibold text-ink">
@@ -1228,7 +1228,7 @@ export const AdminBookingDetailPage = () => {
         </section>
 
         {hasAuditLogs && (
-          <section className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+          <section className="nestify-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-primary-600" />
               <h2 className="text-sm font-semibold text-ink">

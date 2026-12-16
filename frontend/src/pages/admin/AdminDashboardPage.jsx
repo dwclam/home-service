@@ -319,11 +319,11 @@ export const AdminDashboardPage = () => {
   const isFiltered = Boolean(appliedRange.from || appliedRange.to)
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-6 font-sans">
       {/* Tiêu đề & điều khiển nhanh */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <header className="nestify-section-enter flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
             Tổng quan vận hành
           </h1>
           <p className="text-xs text-neutral-500 tabular-nums">
@@ -340,21 +340,21 @@ export const AdminDashboardPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/reports"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-neutral-200 bg-white text-xs font-medium text-ink hover:bg-neutral-50 transition-colors whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#dce7f5] bg-white text-xs font-semibold text-ink hover:bg-[#f4f8ff] hover:border-primary-300 hover:text-primary-700 transition-all whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 shadow-xs"
           >
             <span>Báo cáo chi tiết</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
           </Link>
         </div>
       </header>
 
       {/* Thanh chọn kỳ thời gian: chọn nhanh 1 chạm + tùy chọn dd/MM/yyyy */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 nestify-section-enter">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
           <div
             role="group"
             aria-label="Chọn nhanh kỳ báo cáo"
-            className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-neutral-100 border border-neutral-200/80 max-w-full"
+            className="flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white/85 border border-[#dce7f5] shadow-xs max-w-full"
           >
             {PERIOD_PRESETS.map((preset) => {
               const isActive = activePreset === preset.key
@@ -364,10 +364,10 @@ export const AdminDashboardPage = () => {
                   type="button"
                   onClick={() => handleSelectPreset(preset.key)}
                   aria-pressed={isActive}
-                  className={`h-8 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                  className={`h-8 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                     isActive
-                      ? 'bg-white text-ink font-semibold shadow-sm'
-                      : 'text-neutral-600 hover:text-ink'
+                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                      : 'text-neutral-600 hover:text-primary-700 hover:bg-[#f4f8ff]'
                   }`}
                 >
                   {preset.label}
@@ -381,10 +381,10 @@ export const AdminDashboardPage = () => {
               type="button"
               onClick={handleToggleCustom}
               aria-expanded={isCustomOpen}
-              className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+              className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-semibold border transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 shadow-xs ${
                 activePreset === 'CUSTOM' || isCustomOpen
-                  ? 'bg-white border-primary-300 text-primary-700'
-                  : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50 hover:text-ink'
+                  ? 'bg-[#f4f8ff] border-primary-300 text-primary-700'
+                  : 'bg-white border-[#dce7f5] text-neutral-700 hover:bg-[#f8fbff] hover:text-ink'
               }`}
             >
               <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -399,7 +399,7 @@ export const AdminDashboardPage = () => {
               <button
                 type="button"
                 onClick={handleResetToAllTime}
-                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-xs font-medium text-neutral-600 hover:text-ink hover:bg-neutral-100 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl text-xs font-medium text-neutral-600 hover:text-ink hover:bg-white transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Xóa lọc</span>
@@ -411,7 +411,7 @@ export const AdminDashboardPage = () => {
         {isCustomOpen && (
           <form
             onSubmit={handleApplyCustomRange}
-            className="bg-white border border-neutral-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-end gap-3"
+            className="nestify-card nestify-modal-pop p-4 flex flex-col sm:flex-row sm:items-end gap-3"
           >
             <div className="flex-1 min-w-[160px]">
               <label
@@ -468,7 +468,7 @@ export const AdminDashboardPage = () => {
       </div>
 
       {errorMessage ? (
-        <div className="bg-white border border-neutral-200 rounded-xl p-8 text-center space-y-3">
+        <div className="nestify-card p-8 text-center space-y-3">
           <AlertCircle
             className="w-8 h-8 text-red-500 mx-auto"
             aria-hidden="true"
@@ -492,15 +492,15 @@ export const AdminDashboardPage = () => {
         <DashboardSkeleton />
       ) : (
         <div
-          className={`space-y-5 transition-opacity duration-150 ${
+          className={`space-y-6 transition-opacity duration-150 ${
             isLoading ? 'opacity-60 pointer-events-none' : 'opacity-100'
           }`}
         >
-          {/* Dải cảnh báo ngoại lệ — nền trắng viền trung tính, chỉ giữ 1 icon cảnh báo nhỏ */}
+          {/* Dải cảnh báo ngoại lệ */}
           {hasAttentionAlert && (
             <div
               role="status"
-              className="bg-white border border-neutral-300 rounded-xl px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+              className="nestify-note nestify-section-enter px-5 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
             >
               <div className="flex items-start gap-2.5 text-sm text-ink">
                 <AlertTriangle
@@ -541,22 +541,22 @@ export const AdminDashboardPage = () => {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0 text-xs font-medium">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0 text-xs font-semibold">
                 <Link
                   to="/admin/payments?needsAttention=true"
-                  className="text-ink hover:text-primary-600 underline underline-offset-4 decoration-neutral-300 hover:decoration-primary-500 transition-colors"
+                  className="text-primary-700 hover:text-primary-900 underline underline-offset-4 decoration-primary-300 transition-colors"
                 >
                   Đối soát giao dịch
                 </Link>
                 <Link
                   to="/admin/bookings?settlementStatus=ON_HOLD"
-                  className="text-ink hover:text-primary-600 underline underline-offset-4 decoration-neutral-300 hover:decoration-primary-500 transition-colors"
+                  className="text-primary-700 hover:text-primary-900 underline underline-offset-4 decoration-primary-300 transition-colors"
                 >
                   Đơn tạm giữ
                 </Link>
                 <Link
                   to="/admin/refunds"
-                  className="text-ink hover:text-primary-600 underline underline-offset-4 decoration-neutral-300 hover:decoration-primary-500 transition-colors"
+                  className="text-primary-700 hover:text-primary-900 underline underline-offset-4 decoration-primary-300 transition-colors"
                 >
                   Hoàn tiền
                 </Link>
@@ -567,32 +567,32 @@ export const AdminDashboardPage = () => {
           {/* Tầng 1: Bảng tóm tắt tài chính hợp nhất theo kỳ */}
           <section
             aria-labelledby="dashboard-finance-heading"
-            className="bg-white border border-neutral-200 rounded-xl"
+            className="nestify-card nestify-section-enter overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-6 py-4 border-b border-[#edf3fc] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <h2
                   id="dashboard-finance-heading"
-                  className="text-sm font-semibold text-ink"
+                  className="text-sm font-bold text-ink"
                 >
                   Tài chính theo kỳ lọc
                 </h2>
-                <span className="text-xs text-neutral-500 tabular-nums">
+                <span className="text-xs font-medium text-neutral-500 tabular-nums">
                   {activePeriodLabel}
                 </span>
               </div>
               <Link
                 to="/admin/reports"
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-ink transition-colors"
+                className="group inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-900 transition-colors"
               >
                 <span>Phân tích theo nhà cung cấp</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             </div>
 
             {/* 3 chỉ số dòng tiền chính — đồng nhất màu mực tối, không màu mè */}
-            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-neutral-200/80">
-              <div className="p-5 space-y-1.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#edf3fc]">
+              <div className="p-6 space-y-1.5">
                 <p className="text-xs font-medium text-neutral-500">
                   Tổng tiền thực thu
                 </p>
@@ -608,7 +608,7 @@ export const AdminDashboardPage = () => {
                 </p>
               </div>
 
-              <div className="p-5 space-y-1.5">
+              <div className="p-6 space-y-1.5">
                 <p className="text-xs font-medium text-neutral-500">
                   Giá trị đơn hoàn thành
                 </p>
@@ -623,7 +623,7 @@ export const AdminDashboardPage = () => {
                 </p>
               </div>
 
-              <div className="p-5 space-y-1.5">
+              <div className="p-6 space-y-1.5">
                 <p className="text-xs font-medium text-neutral-500">
                   Tổng tiền đã hoàn
                 </p>
@@ -638,7 +638,7 @@ export const AdminDashboardPage = () => {
                         : ''}
                       <Link
                         to="/admin/refunds"
-                        className="font-medium text-ink hover:text-primary-600 underline underline-offset-2 decoration-neutral-300"
+                        className="font-medium text-primary-700 hover:text-primary-900 underline underline-offset-2 decoration-primary-300"
                       >
                         Xem hoàn tiền
                       </Link>
@@ -651,26 +651,26 @@ export const AdminDashboardPage = () => {
             </div>
 
             {/* 3 chỉ số phân bổ đối soát đã chốt */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200/70 border-t border-neutral-200/80 bg-neutral-50/70 rounded-b-xl">
-              <div className="px-5 py-3.5 space-y-0.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#e1ebf7] border-t border-[#edf3fc] bg-[#f8fbff]">
+              <div className="px-6 py-4 space-y-0.5">
                 <p className="text-xs text-neutral-500">
                   Hoa hồng nền tảng đã chốt
                 </p>
-                <p className="text-base font-semibold text-ink tabular-nums">
+                <p className="text-base font-bold text-ink tabular-nums">
                   {formatVnd(platformFeeVnd)}
                 </p>
               </div>
 
-              <div className="px-5 py-3.5 space-y-0.5">
+              <div className="px-6 py-4 space-y-0.5">
                 <p className="text-xs text-neutral-500">
                   Phần nhà cung cấp đã chốt
                 </p>
-                <p className="text-base font-semibold text-ink tabular-nums">
+                <p className="text-base font-bold text-ink tabular-nums">
                   {formatVnd(providerDueVnd)}
                 </p>
               </div>
 
-              <div className="px-5 py-3.5 space-y-0.5">
+              <div className="px-6 py-4 space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs text-neutral-500">
                     Đã chi trả nhà cung cấp
@@ -681,7 +681,7 @@ export const AdminDashboardPage = () => {
                     </span>
                   )}
                 </div>
-                <p className="text-base font-semibold text-ink tabular-nums">
+                <p className="text-base font-bold text-ink tabular-nums">
                   {formatVnd(providerPaidVnd)}
                 </p>
               </div>
@@ -689,17 +689,17 @@ export const AdminDashboardPage = () => {
           </section>
 
           {/* Tầng 2: Bố cục bất đối xứng 7/5 — Trạng thái đơn & Công nợ hiện tại */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch nestify-section-enter" style={{ animationDelay: '70ms' }}>
             {/* Trái (7 cột): Phân bổ đơn đặt lịch theo trạng thái */}
             <section
               aria-labelledby="dashboard-bookings-heading"
-              className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl flex flex-col"
+              className="lg:col-span-7 nestify-card flex flex-col overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <div className="px-6 py-4 border-b border-[#edf3fc] flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                 <div className="flex items-baseline gap-2 min-w-0">
                   <h2
                     id="dashboard-bookings-heading"
-                    className="text-sm font-semibold text-ink"
+                    className="text-sm font-bold text-ink"
                   >
                     Đơn đặt lịch theo trạng thái
                   </h2>
@@ -710,19 +710,19 @@ export const AdminDashboardPage = () => {
 
                 <Link
                   to="/admin/bookings"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 hover:text-ink transition-colors whitespace-nowrap shrink-0"
+                  className="group inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-900 transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>Tất cả đơn</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                 </Link>
               </div>
 
-              {/* Thanh tỷ trọng 3 dải đơn sắc: Đang xử lý (xanh thương hiệu) · Hoàn thành (mực tối) · Đóng/Hủy (xám nhạt) */}
-              <div className="px-5 py-3.5 space-y-2.5 border-b border-neutral-100">
+              {/* Thanh tỷ trọng 3 dải đơn sắc */}
+              <div className="px-6 py-4 space-y-2.5 border-b border-[#edf3fc]">
                 {statusMetrics.total > 0 ? (
                   <>
                     <div
-                      className="h-2 w-full rounded-full bg-neutral-100 overflow-hidden flex gap-0.5"
+                      className="h-2 w-full rounded-full bg-[#eef4fd] overflow-hidden flex gap-0.5"
                       role="img"
                       aria-label={`Tổng ${statusMetrics.total} đơn: ${statusMetrics.activeCount} đang xử lý, ${statusMetrics.completedCount} hoàn thành, ${statusMetrics.closedCount} đã đóng hoặc hủy`}
                     >
@@ -732,7 +732,7 @@ export const AdminDashboardPage = () => {
                           style={{
                             width: `${(statusMetrics.activeCount / statusMetrics.total) * 100}%`,
                           }}
-                          className="h-full first:rounded-l-full last:rounded-r-full bg-primary-500"
+                          className="h-full first:rounded-l-full last:rounded-r-full bg-primary-600"
                         />
                       )}
                       {statusMetrics.completedCount > 0 && (
@@ -758,7 +758,7 @@ export const AdminDashboardPage = () => {
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-neutral-600 tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
                         <span
-                          className="w-2 h-2 rounded-full bg-primary-500"
+                          className="w-2 h-2 rounded-full bg-primary-600"
                           aria-hidden="true"
                         />
                         Đang xử lý:{' '}
@@ -796,14 +796,14 @@ export const AdminDashboardPage = () => {
               </div>
 
               {/* Danh sách trạng thái phân tách bằng đường kẻ mảnh, bấm lọc trực tiếp */}
-              <div className="divide-y divide-neutral-100">
+              <div className="divide-y divide-[#edf3fc]">
                 {statusMetrics.rows.map((row) => {
                   const hasCount = row.count > 0
                   return (
                     <Link
                       key={row.status}
                       to={`/admin/bookings?status=${row.status}`}
-                      className="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-neutral-50 transition-colors duration-150 group"
+                      className="px-6 py-2.5 flex items-center justify-between gap-4 hover:bg-[#f8fbff] transition-colors duration-150 group"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
@@ -826,7 +826,7 @@ export const AdminDashboardPage = () => {
                       <div className="flex items-center gap-3 shrink-0">
                         {statusMetrics.total > 0 && (
                           <>
-                            <div className="hidden sm:block w-24 h-1.5 rounded-full bg-neutral-100 overflow-hidden">
+                            <div className="hidden sm:block w-24 h-1.5 rounded-full bg-[#eef4fd] overflow-hidden">
                               {hasCount && (
                                 <div
                                   style={{
@@ -851,7 +851,7 @@ export const AdminDashboardPage = () => {
                           {row.count}
                         </span>
                         <ChevronRight
-                          className="w-4 h-4 text-neutral-300 group-hover:text-neutral-600 group-hover:translate-x-0.5 transition-colors transition-transform"
+                          className="w-4 h-4 text-neutral-300 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all"
                           aria-hidden="true"
                         />
                       </div>
@@ -864,16 +864,16 @@ export const AdminDashboardPage = () => {
             {/* Phải (5 cột): Bảng cân đối công nợ & nghĩa vụ hiện tại (toàn hệ thống) */}
             <section
               aria-labelledby="dashboard-obligations-heading"
-              className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl flex flex-col"
+              className="lg:col-span-5 nestify-card flex flex-col overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-2">
+              <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between gap-2">
                 <h2
                   id="dashboard-obligations-heading"
-                  className="text-sm font-semibold text-ink"
+                  className="text-sm font-bold text-ink"
                 >
                   Công nợ & nghĩa vụ hiện tại
                 </h2>
-                <span className="text-xs font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded whitespace-nowrap shrink-0">
+                <span className="text-xs font-medium text-neutral-500 whitespace-nowrap shrink-0">
                   Toàn thời gian
                 </span>
               </div>

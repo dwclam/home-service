@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Star, RefreshCw, AlertCircle } from 'lucide-react'
+import { Star, AlertCircle } from 'lucide-react'
 
 import {
   getProviderReviews,
@@ -115,28 +115,20 @@ export const ProviderReviewsPage = () => {
   const totalReviews = Number(summary?.totalReviews || 0)
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Đánh giá từ khách hàng
         </h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={triggerReload}
-          disabled={isLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Tổng hợp điểm hài lòng và nhận xét thực tế từ các đơn dịch vụ đã hoàn thành.
+        </p>
       </div>
 
       {/* Thống kê tổng quan */}
       {summary && !errorMessage && (
-        <section className="bg-white border border-neutral-200 rounded-md p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-4 text-center md:border-r md:border-neutral-200 md:pr-6 space-y-2">
+        <section className="nestify-card nestify-section-enter p-6 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="md:col-span-4 text-center md:border-r md:border-[#edf3fc] md:pr-6 space-y-2">
             <p className="text-4xl font-display font-bold text-ink tabular-nums">
               {Number(summary.averageRating || 0).toFixed(1)}
             </p>
@@ -148,7 +140,7 @@ export const ProviderReviewsPage = () => {
             </p>
           </div>
 
-          <div className="md:col-span-8 space-y-2">
+          <div className="md:col-span-8 space-y-2.5">
             {[5, 4, 3, 2, 1].map((star) => {
               const count = Number(
                 summary.ratingCounts?.[star] ??
@@ -159,12 +151,12 @@ export const ProviderReviewsPage = () => {
                 totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0
               return (
                 <div key={star} className="flex items-center gap-3 text-xs">
-                  <span className="w-12 text-neutral-600 font-medium tabular-nums shrink-0">
+                  <span className="w-12 text-neutral-600 font-semibold tabular-nums shrink-0">
                     {star} sao
                   </span>
-                  <div className="flex-1 h-2 bg-neutral-100 rounded-full overflow-hidden">
+                  <div className="flex-1 h-2 bg-[#edf4ff] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-amber-400 rounded-full transition-all"
+                      className="h-full bg-primary-600 rounded-full transition-[width] duration-300"
                       style={{ width: `${percent}%` }}
                     />
                   </div>
@@ -179,8 +171,8 @@ export const ProviderReviewsPage = () => {
       )}
 
       {/* Bộ lọc */}
-      <div className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           {RATING_TABS.map((tab) => {
             const active = ratingFilter === tab.key
             return (
@@ -192,10 +184,10 @@ export const ProviderReviewsPage = () => {
                   setRatingFilter(tab.key)
                   setCurrentPage(0)
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -225,7 +217,7 @@ export const ProviderReviewsPage = () => {
       </div>
 
       {errorMessage ? (
-        <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-3">
+        <div className="nestify-card p-10 text-center space-y-3">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
           <p className="text-sm text-neutral-700">{errorMessage}</p>
           <Button
@@ -242,28 +234,28 @@ export const ProviderReviewsPage = () => {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-28 bg-white border border-neutral-200 rounded-md animate-pulse"
+              className="h-28 nestify-card animate-pulse"
             />
           ))}
         </div>
       ) : reviews.length === 0 ? (
-        <div className="bg-white border border-neutral-200 rounded-md">
+        <div className="nestify-card nestify-section-enter">
           <EmptyState
             title="Chưa có đánh giá nào"
             description="Đánh giá của khách hàng sau khi hoàn thành dịch vụ sẽ hiển thị tại đây."
           />
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5 nestify-section-enter" style={{ animationDelay: '50ms' }}>
           {reviews.map((review) => (
             <article
               key={review.id}
-              className="bg-white border border-neutral-200 rounded-md p-5 space-y-3"
+              className="nestify-card p-5 sm:p-6 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-semibold text-sm text-ink">
+                    <span className="font-bold text-sm text-ink">
                       {review.customerName || 'Khách hàng'}
                     </span>
                     <StarRow rating={review.rating} />
@@ -287,7 +279,7 @@ export const ProviderReviewsPage = () => {
             </article>
           ))}
 
-          <div className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+          <div className="nestify-card overflow-hidden">
             <Pagination
               page={pageData.page}
               size={pageData.size}

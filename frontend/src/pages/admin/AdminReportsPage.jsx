@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, RefreshCw, Calendar } from 'lucide-react'
+import { Download } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
@@ -16,7 +16,7 @@ import {
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
+import { DateInputVi } from '../../components/ui/DateInputVi'
 import { Select } from '../../components/ui/Select'
 import { formatDateTimeVi } from '../../lib/date'
 
@@ -331,39 +331,32 @@ export const AdminReportsPage = () => {
   const totals = reportData.totals || {}
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
-          Báo cáo & Xuất dữ liệu
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            leftIcon={<RefreshCw className="w-4 h-4" />}
-            onClick={triggerReload}
-            disabled={isLoading}
-          >
-            Làm mới
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            leftIcon={<Download className="w-4 h-4" />}
-            isLoading={isExporting}
-            onClick={handleExportCsv}
-          >
-            Xuất CSV
-          </Button>
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+            Báo cáo & Xuất dữ liệu
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Tổng hợp doanh thu đơn hoàn thành, giao dịch dòng tiền và xuất tệp CSV phục vụ đối soát.
+          </p>
         </div>
+
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          leftIcon={<Download className="w-4 h-4" />}
+          isLoading={isExporting}
+          onClick={handleExportCsv}
+        >
+          Xuất CSV
+        </Button>
       </div>
 
       {/* Bộ lọc */}
-      <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {REPORT_TABS.map((tab) => {
             const active = activeTab === tab.key
             return (
@@ -376,10 +369,10 @@ export const AdminReportsPage = () => {
                   setActiveTab(tab.key)
                   setCurrentPage(0)
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -395,41 +388,39 @@ export const AdminReportsPage = () => {
           <div className="md:col-span-3">
             <label
               htmlFor="report-from"
-              className="block text-xs font-medium text-neutral-600 mb-1"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
             >
               Từ ngày
             </label>
-            <Input
+            <DateInputVi
               id="report-from"
-              type="date"
               max={toInput || undefined}
               value={fromInput}
-              onChange={(e) => setFromInput(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4" />}
+              onChange={(nextIso) => setFromInput(nextIso)}
+              placeholder="dd/mm/yyyy"
             />
           </div>
 
           <div className="md:col-span-3">
             <label
               htmlFor="report-to"
-              className="block text-xs font-medium text-neutral-600 mb-1"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
             >
               Đến ngày
             </label>
-            <Input
+            <DateInputVi
               id="report-to"
-              type="date"
               min={fromInput || undefined}
               value={toInput}
-              onChange={(e) => setToInput(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4" />}
+              onChange={(nextIso) => setToInput(nextIso)}
+              placeholder="dd/mm/yyyy"
             />
           </div>
 
           <div className="md:col-span-4">
             <label
               htmlFor="report-subfilter"
-              className="block text-xs font-medium text-neutral-600 mb-1"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
             >
               {activeTab === 'COMPLETED_BOOKINGS'
                 ? 'Trạng thái đối soát'
@@ -465,90 +456,94 @@ export const AdminReportsPage = () => {
           </div>
 
           <div className="md:col-span-2">
-            <Button type="submit" variant="secondary" size="md" fullWidth>
+            <Button type="submit" variant="primary" size="md" fullWidth>
               Áp dụng
             </Button>
           </div>
         </form>
       </div>
 
-      {/* Tổng hợp toàn kỳ */}
+      {/* Tổng hợp toàn kỳ — thanh 4 cột đồng nhất */}
       {!errorMessage && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {activeTab === 'COMPLETED_BOOKINGS' ? (
-            <>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Số đơn hoàn thành</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">
-                  {totals.count ?? 0}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng giá trị đơn</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">
-                  {formatVnd(totals.totalAmountVnd ?? 0)}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng hoa hồng</p>
-                <p className="text-xl font-bold text-primary-600 mt-1 tabular-nums">
-                  {formatVnd(totals.platformFeeVnd ?? 0)}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng phần NCC</p>
-                <p className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
-                  {formatVnd(totals.providerDueVnd ?? 0)}
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Số giao dịch</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">
-                  {totals.count ?? 0}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng khách trả</p>
-                <p className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
-                  {formatVnd(totals.collectedVnd ?? 0)}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng đã hoàn</p>
-                <p className="text-xl font-bold text-red-600 mt-1 tabular-nums">
-                  {formatVnd(totals.refundedVnd ?? 0)}
-                </p>
-              </div>
-              <div className="bg-white border border-neutral-200 rounded-md p-4">
-                <p className="text-xs text-neutral-500">Tổng đã chi NCC</p>
-                <p className="text-xl font-bold text-primary-600 mt-1 tabular-nums">
-                  {formatVnd(totals.paidVnd ?? 0)}
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <section className="nestify-card nestify-section-enter overflow-hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#edf3fc]">
+            {activeTab === 'COMPLETED_BOOKINGS' ? (
+              <>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Số đơn hoàn thành</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {totals.count ?? 0}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng giá trị đơn</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {formatVnd(totals.totalAmountVnd ?? 0)}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng hoa hồng</p>
+                  <p className="font-display text-2xl font-bold text-primary-700 mt-1.5 tabular-nums">
+                    {formatVnd(totals.platformFeeVnd ?? 0)}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng phần NCC</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {formatVnd(totals.providerDueVnd ?? 0)}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Số giao dịch</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {totals.count ?? 0}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng khách trả</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {formatVnd(totals.collectedVnd ?? 0)}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng đã hoàn</p>
+                  <p className="font-display text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    {formatVnd(totals.refundedVnd ?? 0)}
+                  </p>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-xs font-medium text-neutral-500">Tổng đã chi NCC</p>
+                  <p className="font-display text-2xl font-bold text-primary-700 mt-1.5 tabular-nums">
+                    {formatVnd(totals.paidVnd ?? 0)}
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
       )}
 
-      <DataTable
-        columns={
-          activeTab === 'COMPLETED_BOOKINGS' ? completedColumns : moneyColumns
-        }
-        data={reportData.rows.items}
-        isLoading={isLoading}
-        error={errorMessage}
-        onRetry={triggerReload}
-        emptyTitle="Chưa có dữ liệu báo cáo trong kỳ đã chọn"
-        emptyDescription="Thử mở rộng khoảng ngày hoặc thay đổi điều kiện lọc."
-        pagination={reportData.rows}
-        onPageChange={(nextPage) => {
-          setIsLoading(true)
-          setCurrentPage(nextPage)
-        }}
-      />
+      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+        <DataTable
+          columns={
+            activeTab === 'COMPLETED_BOOKINGS' ? completedColumns : moneyColumns
+          }
+          data={reportData.rows.items}
+          isLoading={isLoading}
+          error={errorMessage}
+          onRetry={triggerReload}
+          emptyTitle="Chưa có dữ liệu báo cáo trong kỳ đã chọn"
+          emptyDescription="Thử mở rộng khoảng ngày hoặc thay đổi điều kiện lọc."
+          pagination={reportData.rows}
+          onPageChange={(nextPage) => {
+            setIsLoading(true)
+            setCurrentPage(nextPage)
+          }}
+        />
+      </div>
     </div>
   )
 }

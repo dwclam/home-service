@@ -19,6 +19,10 @@ import { AddressFormModal } from '../../features/customer/components/AddressForm
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { StatusText } from '../../components/ui/StatusText'
+import {
+  SpotlightCard,
+  StaggerItem,
+} from '../../components/motion/MotionPrimitives'
 
 export const CustomerAddressesPage = () => {
   const account = useAuthStore((state) => state.account)
@@ -145,12 +149,17 @@ export const CustomerAddressesPage = () => {
 
   return (
     <>
-      <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h1 className="font-display text-2xl font-bold text-ink">
-              Sổ địa chỉ
-            </h1>
+          <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+                Sổ địa chỉ
+              </h1>
+              <p className="mt-1 text-sm text-neutral-600">
+                Lưu sẵn các địa chỉ nhận dịch vụ để đặt lịch nhanh chỉ trong một chạm.
+              </p>
+            </div>
             <Button
               type="button"
               variant="primary"
@@ -163,9 +172,9 @@ export const CustomerAddressesPage = () => {
           </div>
 
           {isLoading ? (
-            <div className="bg-white rounded-md border border-neutral-200 shadow-xs p-12 flex flex-col items-center justify-center gap-3">
+            <div className="nestify-card p-12 flex flex-col items-center justify-center gap-3">
               <Loader2
-                className="w-6 h-6 text-primary-500 animate-spin"
+                className="w-6 h-6 text-primary-600 animate-spin"
                 aria-hidden="true"
               />
               <p className="text-sm text-neutral-500">
@@ -173,7 +182,7 @@ export const CustomerAddressesPage = () => {
               </p>
             </div>
           ) : loadError ? (
-            <div className="bg-white rounded-md border border-neutral-200 shadow-xs p-10 text-center space-y-4">
+            <div className="nestify-card nestify-section-enter p-10 text-center space-y-4">
               <AlertCircle
                 className="w-8 h-8 text-red-500 mx-auto"
                 aria-hidden="true"
@@ -191,7 +200,7 @@ export const CustomerAddressesPage = () => {
               </div>
             </div>
           ) : addresses.length === 0 ? (
-            <div className="bg-white rounded-md border border-neutral-200 shadow-xs">
+            <div className="nestify-card nestify-section-enter">
               <EmptyState
                 icon={MapPin}
                 title="Bạn chưa lưu địa chỉ nào"
@@ -209,8 +218,8 @@ export const CustomerAddressesPage = () => {
               />
             </div>
           ) : (
-            <div className="bg-white rounded-md border border-neutral-200 shadow-xs divide-y divide-neutral-100">
-              {addresses.map((item) => {
+            <div className="space-y-4">
+              {addresses.map((item, index) => {
                 const isRowBusy = busyId === item.id
                 const isAnyBusy = Boolean(busyId)
                 const fullAddress = [item.addressLine, item.ward, item.city]
@@ -218,74 +227,78 @@ export const CustomerAddressesPage = () => {
                   .join(', ')
 
                 return (
-                  <div
-                    key={item.id}
-                    className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h2 className="text-base font-semibold text-ink">
-                          {item.label}
-                        </h2>
-                        {item.isDefault && (
-                          <StatusText
-                            icon={Star}
-                            label="Mặc định"
-                            tone="primary"
-                          />
-                        )}
-                      </div>
+                  <StaggerItem key={item.id} index={index}>
+                    <SpotlightCard
+                      topAccent
+                      className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
+                        item.isDefault ? 'is-active' : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <h2 className="text-base font-bold text-ink">
+                            {item.label}
+                          </h2>
+                          {item.isDefault && (
+                            <StatusText
+                              icon={Star}
+                              label="Mặc định"
+                              tone="primary"
+                            />
+                          )}
+                        </div>
 
-                      <div className="space-y-1 text-sm text-neutral-600">
-                        <p className="font-medium text-ink">
-                          {item.recipientName} ·{' '}
-                          <span className="tabular-nums">
-                            {item.recipientPhone}
-                          </span>
-                        </p>
-                        <p>{fullAddress}</p>
-                        {item.instructions && (
-                          <p className="text-xs text-neutral-500">
-                            Chỉ dẫn: {item.instructions}
+                        <div className="space-y-1 text-sm text-neutral-600">
+                          <p className="font-medium text-ink">
+                            {item.recipientName} ·{' '}
+                            <span className="tabular-nums">
+                              {item.recipientPhone}
+                            </span>
                           </p>
-                        )}
+                          <p>{fullAddress}</p>
+                          {item.instructions && (
+                            <p className="text-xs text-neutral-500">
+                              Chỉ dẫn: {item.instructions}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {!item.isDefault && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {!item.isDefault && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            isLoading={isRowBusy && !isArchiving}
+                            disabled={isAnyBusy}
+                            onClick={() => handleSetDefault(item)}
+                          >
+                            Đặt mặc định
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="secondary"
                           size="sm"
-                          isLoading={isRowBusy && !isArchiving}
                           disabled={isAnyBusy}
-                          onClick={() => handleSetDefault(item)}
+                          onClick={() => handleOpenEdit(item)}
                         >
-                          Đặt mặc định
+                          Sửa
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={isAnyBusy}
-                        onClick={() => handleOpenEdit(item)}
-                      >
-                        Sửa
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isAnyBusy}
-                        onClick={() => setConfirmArchiveItem(item)}
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      >
-                        Xóa
-                      </Button>
-                    </div>
-                  </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isAnyBusy}
+                          onClick={() => setConfirmArchiveItem(item)}
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                          Xóa
+                        </Button>
+                      </div>
+                    </SpotlightCard>
+                  </StaggerItem>
                 )
               })}
             </div>
@@ -308,7 +321,7 @@ export const CustomerAddressesPage = () => {
 
       {confirmArchiveItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 font-sans overscroll-contain"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-sans overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="archive-address-title"
@@ -318,8 +331,8 @@ export const CustomerAddressesPage = () => {
             }
           }}
         >
-          <div className="bg-white rounded-lg border border-neutral-200 shadow-xl w-full max-w-md overflow-hidden overscroll-contain">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-100">
+          <div className="nestify-modal-pop bg-white rounded-[8px] border border-[#dce7f5] shadow-2xl w-full max-w-md overflow-hidden overscroll-contain">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf3fc]">
               <h2
                 id="archive-address-title"
                 className="font-display text-base font-bold text-ink"
@@ -344,7 +357,7 @@ export const CustomerAddressesPage = () => {
                 Thao tác này không ảnh hưởng đến các đơn đặt lịch trước đây.
               </p>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-100">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#edf3fc]">
                 <Button
                   type="button"
                   variant="secondary"

@@ -4,7 +4,6 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Search,
-  RefreshCw,
   Landmark,
   Copy,
   Check,
@@ -31,6 +30,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/ui/FormField'
+import { notifyNavBadgesRefresh } from '../../features/notifications/useNavBadges'
 import { formatDateTimeVi } from '../../lib/date'
 
 const PAGE_SIZE = 15
@@ -705,33 +705,25 @@ export const AdminPayoutsPage = () => {
   ]
 
   return (
-    <div className="space-y-5 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Chi trả Nhà cung cấp
         </h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={() => setReloadTick((t) => t + 1)}
-          disabled={activeTab === 'payouts' ? payoutLoading : bankLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Quản lý phiếu chi trả cho đối tác và xác minh tài khoản ngân hàng nhận tiền.
+        </p>
       </div>
 
       {/* Chuyển chế độ */}
-      <div className="flex items-center gap-2 border-b border-neutral-200">
+      <div className="flex items-center gap-1 border-b border-[#e1ebf7] nestify-section-enter">
         <button
           type="button"
           onClick={() => switchTab('payouts')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
             activeTab === 'payouts'
-              ? 'border-primary-600 text-primary-600 font-semibold'
-              : 'border-transparent text-neutral-600 hover:text-ink'
+              ? 'border-primary-600 text-primary-700 font-bold'
+              : 'border-transparent text-neutral-600 font-medium hover:text-ink'
           }`}
         >
           Phiếu chi trả
@@ -739,10 +731,10 @@ export const AdminPayoutsPage = () => {
         <button
           type="button"
           onClick={() => switchTab('banks')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
             activeTab === 'banks'
-              ? 'border-primary-600 text-primary-600 font-semibold'
-              : 'border-transparent text-neutral-600 hover:text-ink'
+              ? 'border-primary-600 text-primary-700 font-bold'
+              : 'border-transparent text-neutral-600 font-medium hover:text-ink'
           }`}
         >
           Tài khoản ngân hàng NCC
@@ -751,8 +743,8 @@ export const AdminPayoutsPage = () => {
 
       {activeTab === 'payouts' ? (
         <>
-          <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5">
               {PAYOUT_STATUS_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -761,10 +753,10 @@ export const AdminPayoutsPage = () => {
                     setPayoutStatus(tab.key)
                     setPayoutPage(0)
                   }}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                     payoutStatus === tab.key
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                      : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                   }`}
                 >
                   {tab.label}
@@ -778,7 +770,7 @@ export const AdminPayoutsPage = () => {
                 setPayoutPage(0)
                 setPayoutKeyword(payoutKeywordInput.trim())
               }}
-              className="flex flex-col sm:flex-row gap-2"
+              className="flex flex-col sm:flex-row gap-2.5"
             >
               <div className="flex-1">
                 <Input
@@ -812,12 +804,12 @@ export const AdminPayoutsPage = () => {
             </form>
 
             {bookingIdParam && (
-              <div className="flex items-center justify-between gap-2 text-xs bg-neutral-50 border border-neutral-200 rounded-md px-3 py-2 text-neutral-700">
+              <div className="flex items-center justify-between gap-2 text-xs bg-[#f8fbff] border border-[#dce7f5] rounded-xl px-3.5 py-2.5 text-neutral-700">
                 <span>Đang lọc các phiếu chi của đơn #{bookingIdParam}.</span>
                 <button
                   type="button"
                   onClick={clearBookingIdFilter}
-                  className="font-semibold text-primary-600 hover:underline cursor-pointer"
+                  className="font-semibold text-primary-700 hover:underline cursor-pointer"
                 >
                   Xem tất cả đơn
                 </button>
@@ -825,32 +817,34 @@ export const AdminPayoutsPage = () => {
             )}
           </div>
 
-          <DataTable
-            columns={payoutColumns}
-            data={payoutData.items}
-            rowKey="id"
-            isLoading={payoutLoading}
-            error={payoutError}
-            onRetry={() => setReloadTick((t) => t + 1)}
-            emptyTitle="Chưa có phiếu chi trả nào"
-            emptyDescription="Các phiếu chi trả được lập từ đơn đã chốt đối soát sẽ xuất hiện tại đây."
-            pagination={
-              payoutData.totalElements > 0
-                ? {
-                    page: payoutData.page,
-                    size: payoutData.size,
-                    totalElements: payoutData.totalElements,
-                    totalPages: Math.max(1, payoutData.totalPages),
-                  }
-                : null
-            }
-            onPageChange={(nextPage) => setPayoutPage(nextPage)}
-          />
+          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+            <DataTable
+              columns={payoutColumns}
+              data={payoutData.items}
+              rowKey="id"
+              isLoading={payoutLoading}
+              error={payoutError}
+              onRetry={() => setReloadTick((t) => t + 1)}
+              emptyTitle="Chưa có phiếu chi trả nào"
+              emptyDescription="Các phiếu chi trả được lập từ đơn đã chốt đối soát sẽ xuất hiện tại đây."
+              pagination={
+                payoutData.totalElements > 0
+                  ? {
+                      page: payoutData.page,
+                      size: payoutData.size,
+                      totalElements: payoutData.totalElements,
+                      totalPages: Math.max(1, payoutData.totalPages),
+                    }
+                  : null
+              }
+              onPageChange={(nextPage) => setPayoutPage(nextPage)}
+            />
+          </div>
         </>
       ) : (
         <>
-          <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5">
               {BANK_STATUS_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -859,10 +853,10 @@ export const AdminPayoutsPage = () => {
                     setBankStatus(tab.key)
                     setBankPage(0)
                   }}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                     bankStatus === tab.key
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                      : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                   }`}
                 >
                   {tab.label}
@@ -876,7 +870,7 @@ export const AdminPayoutsPage = () => {
                 setBankPage(0)
                 setBankKeyword(bankKeywordInput.trim())
               }}
-              className="flex flex-col sm:flex-row gap-2"
+              className="flex flex-col sm:flex-row gap-2.5"
             >
               <div className="flex-1">
                 <Input
@@ -909,27 +903,29 @@ export const AdminPayoutsPage = () => {
             </form>
           </div>
 
-          <DataTable
-            columns={bankColumns}
-            data={bankData.items}
-            rowKey="providerId"
-            isLoading={bankLoading}
-            error={bankError}
-            onRetry={() => setReloadTick((t) => t + 1)}
-            emptyTitle="Không tìm thấy hồ sơ ngân hàng phù hợp"
-            emptyDescription="Danh sách tài khoản ngân hàng nhận tiền của các Nhà cung cấp sẽ hiển thị tại đây."
-            pagination={
-              bankData.totalElements > 0
-                ? {
-                    page: bankData.page,
-                    size: bankData.size,
-                    totalElements: bankData.totalElements,
-                    totalPages: Math.max(1, bankData.totalPages),
-                  }
-                : null
-            }
-            onPageChange={(nextPage) => setBankPage(nextPage)}
-          />
+          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+            <DataTable
+              columns={bankColumns}
+              data={bankData.items}
+              rowKey="providerId"
+              isLoading={bankLoading}
+              error={bankError}
+              onRetry={() => setReloadTick((t) => t + 1)}
+              emptyTitle="Không tìm thấy hồ sơ ngân hàng phù hợp"
+              emptyDescription="Danh sách tài khoản ngân hàng nhận tiền của các Nhà cung cấp sẽ hiển thị tại đây."
+              pagination={
+                bankData.totalElements > 0
+                  ? {
+                      page: bankData.page,
+                      size: bankData.size,
+                      totalElements: bankData.totalElements,
+                      totalPages: Math.max(1, bankData.totalPages),
+                    }
+                  : null
+              }
+              onPageChange={(nextPage) => setBankPage(nextPage)}
+            />
+          </div>
         </>
       )}
 
@@ -938,7 +934,10 @@ export const AdminPayoutsPage = () => {
           key={selectedProviderId}
           providerId={selectedProviderId}
           onClose={() => setSelectedProviderId(null)}
-          onUpdated={() => setReloadTick((t) => t + 1)}
+          onUpdated={() => {
+            setReloadTick((t) => t + 1)
+            notifyNavBadgesRefresh()
+          }}
         />
       )}
     </div>

@@ -15,7 +15,7 @@ export default {
         neutral: { 50: '#F8FAFC', 100: '#F1F5F9', 200: '#E2E8F0', 300: '#CBD5E1', 400: '#94A3B8', 500: '#64748B', 600: '#475569', 700: '#334155', 800: '#1E293B', 900: '#0F172A' },
         accent: { 500: '#F97316' },
       },
-      borderRadius: { md: '8px', lg: '12px', xl: '16px', '2xl': '20px' },
+      borderRadius: { sm: '4px', DEFAULT: '6px', md: '6px', lg: '8px', xl: '8px', '2xl': '10px', '3xl': '12px' },
       boxShadow: {
         xs: '0 1px 2px rgba(15,23,42,0.04)',
         sm: '0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04)',

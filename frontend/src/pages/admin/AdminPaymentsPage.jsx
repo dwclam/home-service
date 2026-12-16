@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
-  RefreshCw,
-  Calendar,
   Eye,
   RotateCcw,
   AlertTriangle,
@@ -28,6 +26,7 @@ import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInputVi } from '../../components/ui/DateInputVi'
 import { Select } from '../../components/ui/Select'
 import { GatewayEventPayloadModal } from '../../features/admin/components/GatewayEventPayloadModal'
 import { formatDateTimeVi } from '../../lib/date'
@@ -679,26 +678,18 @@ export const AdminPaymentsPage = () => {
   ]
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Đối soát giao dịch
         </h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={triggerReload}
-          disabled={activeTab === 'payments' ? paymentsLoading : eventsLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Theo dõi giao dịch thanh toán VNPay, phát hiện bất thường và kiểm tra sự kiện cổng thanh toán.
+        </p>
       </div>
 
       {/* Tab chính */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 nestify-section-enter">
         {MAIN_TABS.map((tab) => {
           const isActive = activeTab === tab.key
           return (
@@ -706,10 +697,10 @@ export const AdminPaymentsPage = () => {
               key={tab.key}
               type="button"
               onClick={() => handleSwitchTab(tab.key)}
-              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                 isActive
-                  ? 'bg-primary-500 text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
               }`}
             >
               {tab.label}
@@ -722,10 +713,10 @@ export const AdminPaymentsPage = () => {
             <button
               type="button"
               onClick={handleToggleNeedsAttention}
-              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
                 paymentApplied.needsAttention
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
               }`}
             >
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -735,10 +726,10 @@ export const AdminPaymentsPage = () => {
             <button
               type="button"
               onClick={handleTogglePendingRefund}
-              className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
                 paymentApplied.pendingRefundObligation
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
               }`}
             >
               <span>Còn nợ hoàn tiền</span>
@@ -751,13 +742,13 @@ export const AdminPaymentsPage = () => {
         <>
           <form
             onSubmit={handleApplyPaymentFilters}
-            className="bg-white border border-neutral-200 rounded-md p-4 space-y-3"
+            className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="md:col-span-2">
                 <label
                   htmlFor="payment-keyword"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Tìm kiếm
                 </label>
@@ -775,7 +766,7 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="payment-kind"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Loại khoản thu
                 </label>
@@ -797,7 +788,7 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="payment-status"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Trạng thái
                 </label>
@@ -822,44 +813,42 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="payment-created-from"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Từ ngày
                 </label>
-                <Input
+                <DateInputVi
                   id="payment-created-from"
-                  type="date"
                   max={paymentDraft.createdTo || undefined}
                   value={paymentDraft.createdFrom}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     setPaymentDraft((prev) => ({
                       ...prev,
-                      createdFrom: e.target.value,
+                      createdFrom: nextIso,
                     }))
                   }
-                  leftIcon={<Calendar className="w-4 h-4" />}
+                  placeholder="dd/mm/yyyy"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="payment-created-to"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Đến ngày
                 </label>
-                <Input
+                <DateInputVi
                   id="payment-created-to"
-                  type="date"
                   min={paymentDraft.createdFrom || undefined}
                   value={paymentDraft.createdTo}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     setPaymentDraft((prev) => ({
                       ...prev,
-                      createdTo: e.target.value,
+                      createdTo: nextIso,
                     }))
                   }
-                  leftIcon={<Calendar className="w-4 h-4" />}
+                  placeholder="dd/mm/yyyy"
                 />
               </div>
             </div>
@@ -881,39 +870,41 @@ export const AdminPaymentsPage = () => {
             </div>
           </form>
 
-          <DataTable
-            columns={paymentColumns}
-            data={paymentsData.items}
-            rowKey="id"
-            isLoading={paymentsLoading}
-            error={paymentsError}
-            onRetry={triggerReload}
-            emptyTitle="Không tìm thấy giao dịch phù hợp"
-            emptyDescription="Thử thay đổi điều kiện lọc hoặc khoảng thời gian."
-            pagination={
-              paymentsData.totalElements > 0
-                ? {
-                    page: paymentsData.page,
-                    size: paymentsData.size,
-                    totalElements: paymentsData.totalElements,
-                    totalPages: Math.max(1, paymentsData.totalPages),
-                  }
-                : null
-            }
-            onPageChange={(nextPage) => setPaymentPage(nextPage)}
-          />
+          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+            <DataTable
+              columns={paymentColumns}
+              data={paymentsData.items}
+              rowKey="id"
+              isLoading={paymentsLoading}
+              error={paymentsError}
+              onRetry={triggerReload}
+              emptyTitle="Không tìm thấy giao dịch phù hợp"
+              emptyDescription="Thử thay đổi điều kiện lọc hoặc khoảng thời gian."
+              pagination={
+                paymentsData.totalElements > 0
+                  ? {
+                      page: paymentsData.page,
+                      size: paymentsData.size,
+                      totalElements: paymentsData.totalElements,
+                      totalPages: Math.max(1, paymentsData.totalPages),
+                    }
+                  : null
+              }
+              onPageChange={(nextPage) => setPaymentPage(nextPage)}
+            />
+          </div>
         </>
       ) : (
         <>
           <form
             onSubmit={handleApplyEventFilters}
-            className="bg-white border border-neutral-200 rounded-md p-4 space-y-3"
+            className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="md:col-span-2">
                 <label
                   htmlFor="event-keyword"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Tìm kiếm
                 </label>
@@ -931,7 +922,7 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="event-processing-status"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Trạng thái xử lý
                 </label>
@@ -956,7 +947,7 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="event-type"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Loại sự kiện
                 </label>
@@ -978,44 +969,42 @@ export const AdminPaymentsPage = () => {
               <div>
                 <label
                   htmlFor="event-received-from"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Nhận từ ngày
                 </label>
-                <Input
+                <DateInputVi
                   id="event-received-from"
-                  type="date"
                   max={eventDraft.receivedTo || undefined}
                   value={eventDraft.receivedFrom}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     setEventDraft((prev) => ({
                       ...prev,
-                      receivedFrom: e.target.value,
+                      receivedFrom: nextIso,
                     }))
                   }
-                  leftIcon={<Calendar className="w-4 h-4" />}
+                  placeholder="dd/mm/yyyy"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="event-received-to"
-                  className="block text-xs font-medium text-neutral-600 mb-1"
+                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
                 >
                   Nhận đến ngày
                 </label>
-                <Input
+                <DateInputVi
                   id="event-received-to"
-                  type="date"
                   min={eventDraft.receivedFrom || undefined}
                   value={eventDraft.receivedTo}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     setEventDraft((prev) => ({
                       ...prev,
-                      receivedTo: e.target.value,
+                      receivedTo: nextIso,
                     }))
                   }
-                  leftIcon={<Calendar className="w-4 h-4" />}
+                  placeholder="dd/mm/yyyy"
                 />
               </div>
 
@@ -1034,7 +1023,7 @@ export const AdminPaymentsPage = () => {
                           : prev.paymentTransactionId,
                       }))
                     }}
-                    className="w-4 h-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                    className="w-4 h-4 rounded border-[#dce7f5] text-primary-600 focus:ring-primary-500"
                   />
                   <span>Chưa khớp giao dịch</span>
                 </label>
@@ -1058,27 +1047,29 @@ export const AdminPaymentsPage = () => {
             </div>
           </form>
 
-          <DataTable
-            columns={eventColumns}
-            data={eventsData.items}
-            rowKey="id"
-            isLoading={eventsLoading}
-            error={eventsError}
-            onRetry={triggerReload}
-            emptyTitle="Chưa có sự kiện nào phù hợp"
-            emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc khoảng thời gian nhận."
-            pagination={
-              eventsData.totalElements > 0
-                ? {
-                    page: eventsData.page,
-                    size: eventsData.size,
-                    totalElements: eventsData.totalElements,
-                    totalPages: Math.max(1, eventsData.totalPages),
-                  }
-                : null
-            }
-            onPageChange={(nextPage) => setEventPage(nextPage)}
-          />
+          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+            <DataTable
+              columns={eventColumns}
+              data={eventsData.items}
+              rowKey="id"
+              isLoading={eventsLoading}
+              error={eventsError}
+              onRetry={triggerReload}
+              emptyTitle="Chưa có sự kiện nào phù hợp"
+              emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc khoảng thời gian nhận."
+              pagination={
+                eventsData.totalElements > 0
+                  ? {
+                      page: eventsData.page,
+                      size: eventsData.size,
+                      totalElements: eventsData.totalElements,
+                      totalPages: Math.max(1, eventsData.totalPages),
+                    }
+                  : null
+              }
+              onPageChange={(nextPage) => setEventPage(nextPage)}
+            />
+          </div>
         </>
       )}
 

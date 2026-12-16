@@ -394,16 +394,16 @@ const AdminPayoutDetailContent = ({ payoutId }) => {
   if (isLoading) {
     return (
       <div className="space-y-5 font-sans">
-        <div className="h-10 w-64 bg-white border border-neutral-200 rounded-md animate-pulse" />
-        <div className="h-44 bg-white border border-neutral-200 rounded-md animate-pulse" />
-        <div className="h-48 bg-white border border-neutral-200 rounded-md animate-pulse" />
+        <div className="h-10 w-64 nestify-card animate-pulse" />
+        <div className="h-44 nestify-card animate-pulse" />
+        <div className="h-48 nestify-card animate-pulse" />
       </div>
     )
   }
 
   if (errorMessage || !payout) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-3 font-sans">
+      <div className="nestify-card p-8 text-center space-y-3 font-sans">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-sm text-neutral-700">
           {errorMessage || 'Không tìm thấy phiếu chi trả.'}
@@ -499,7 +499,7 @@ const AdminPayoutDetailContent = ({ payoutId }) => {
       )}
 
       {/* Thẻ thông tin chuyển khoản ngân hàng */}
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+      <section className="nestify-card p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Landmark className="w-4 h-4 text-primary-600" />
           <h2 className="text-base font-semibold text-ink">
@@ -599,7 +599,7 @@ const AdminPayoutDetailContent = ({ payoutId }) => {
       </section>
 
       {/* Tóm tắt đối chiếu */}
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-3 text-sm">
+      <section className="nestify-card p-5 space-y-3 text-sm">
         <h2 className="text-base font-semibold text-ink">
           Thông tin đối chiếu
         </h2>

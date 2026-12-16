@@ -86,18 +86,18 @@ export function GuestHeader() {
               onClick={() => setServicesOpen(!servicesOpen)}
             >
               Dịch vụ
-              <ChevronDown size={16} className={servicesOpen ? 'rotate-180' : ''} />
+              <ChevronDown size={16} className={`transition-transform duration-200 ${servicesOpen ? 'rotate-180' : ''}`} />
             </button>
             <div
               id="service-options"
-              className={`${servicesOpen ? 'grid' : 'hidden'} grid-cols-2 rounded-2xl bg-white text-sm font-medium min-[851px]:absolute min-[851px]:-left-6 min-[851px]:top-[calc(100%+12px)] min-[851px]:max-h-[calc(100dvh-6rem)] min-[851px]:w-[350px] min-[851px]:overflow-y-auto min-[851px]:border min-[851px]:border-neutral-200 min-[851px]:p-3 min-[851px]:shadow-lg`}
+              className={`${servicesOpen ? 'grid nestify-modal-pop' : 'hidden'} grid-cols-2 rounded-[8px] bg-white text-sm font-medium min-[851px]:absolute min-[851px]:-left-6 min-[851px]:top-[calc(100%+12px)] min-[851px]:max-h-[calc(100dvh-6rem)] min-[851px]:w-[360px] min-[851px]:overflow-y-auto min-[851px]:border min-[851px]:border-[#dce7f5] min-[851px]:p-3 min-[851px]:shadow-xl`}
             >
               {heroServices.map(({ title }) => (
                 <Link
                   key={title}
                   to="/login"
                   state={{ from: `/services?keyword=${encodeURIComponent(title.toLowerCase())}` }}
-                  className="rounded-lg px-3 py-3 hover:bg-primary-50 hover:text-primary-600 focus-visible:bg-primary-50"
+                  className="rounded-[6px] px-3 py-3 hover:bg-primary-50 hover:text-primary-600 focus-visible:bg-primary-50 transition-colors"
                 >
                   {title}
                 </Link>
@@ -109,7 +109,7 @@ export function GuestHeader() {
           </div>
           <Link to="/#how-it-works" className="py-2 hover:text-primary-600">Cách đặt lịch</Link>
           <Link to="/provider/login" className="py-2 hover:text-primary-600 min-[851px]:hidden">Đăng nhập đối tác</Link>
-          <Link to="/provider/apply" className="flex items-center justify-center gap-2 rounded-full border border-primary-600 py-3 text-primary-600 min-[851px]:hidden">
+          <Link to="/provider/apply" className="flex items-center justify-center gap-2 rounded-[6px] border border-primary-600 py-3 text-primary-600 min-[851px]:hidden hover:bg-primary-50 transition-colors">
             Trở thành đối tác <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </nav>

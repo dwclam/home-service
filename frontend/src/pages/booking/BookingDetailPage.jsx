@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   AlertCircle,
+  Check,
   CheckCircle2,
   XCircle,
   Loader2,
@@ -43,7 +44,19 @@ import {
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { StatusText } from '../../components/ui/StatusText'
+import {
+  SpotlightCard,
+  CountUpVnd,
+} from '../../components/motion/MotionPrimitives'
 import { formatDateTimeVi } from '../../lib/date'
+
+const BOOKING_PROGRESS_STAGES = [
+  { key: 'PENDING_PROVIDER', label: 'Chờ xác nhận' },
+  { key: 'PENDING_DEPOSIT', label: 'Chờ đặt cọc' },
+  { key: 'CONFIRMED', label: 'Đã xác nhận' },
+  { key: 'IN_PROGRESS', label: 'Đang thực hiện' },
+  { key: 'COMPLETED', label: 'Hoàn thành' },
+]
 
 const STATUS_BADGE_MAP = {
   PENDING_PROVIDER: {
@@ -102,10 +115,6 @@ const getStatusBadge = (status) => {
       icon: Clock,
     }
   )
-}
-
-const formatVnd = (amount) => {
-  return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
 }
 
 const formatDateTime = (isoStr) => formatDateTimeVi(isoStr, '-')
@@ -661,7 +670,7 @@ export const BookingDetailPage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 font-sans">
+      <div className="flex-1 flex items-center justify-center py-24 font-sans">
         <p className="text-sm text-neutral-500">Đang tải thông tin đơn đặt lịch...</p>
       </div>
     )
@@ -669,21 +678,23 @@ export const BookingDetailPage = () => {
 
   if (!booking) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center space-y-4">
-        <AlertCircle className="w-12 h-12 text-neutral-400" />
-        <h2 className="text-xl font-bold font-display text-ink">
-          Không tìm thấy đơn đặt lịch
-        </h2>
-        <p className="text-sm text-neutral-500 max-w-sm">
-          Đơn đặt lịch không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại đường dẫn.
-        </p>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => navigate('/customer/bookings')}
-        >
-          Quay lại danh sách đơn
-        </Button>
+      <div className="flex-1 flex flex-col items-center justify-center py-20 px-4 font-sans text-center">
+        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 space-y-4">
+          <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
+          <h2 className="text-xl font-bold font-display text-ink">
+            Không tìm thấy đơn đặt lịch
+          </h2>
+          <p className="text-sm text-neutral-600">
+            Đơn đặt lịch không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại đường dẫn.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => navigate('/customer/bookings')}
+          >
+            Quay lại danh sách đơn
+          </Button>
+        </div>
       </div>
     )
   }
@@ -693,16 +704,23 @@ export const BookingDetailPage = () => {
   const canCancel = ['PENDING_PROVIDER', 'PENDING_DEPOSIT', 'CONFIRMED'].includes(booking.status)
   const isCancelled = booking.status === 'CANCELLED'
   const statusBadge = getStatusBadge(booking.status)
+  const activeStageIndex = BOOKING_PROGRESS_STAGES.findIndex(
+    (s) => s.key === booking.status
+  )
+  const showProgressStepper = activeStageIndex >= 0
+  const progressRatio = showProgressStepper
+    ? activeStageIndex / (BOOKING_PROGRESS_STAGES.length - 1)
+    : 0
 
   return (
     <>
-      <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Navigation Breadcrumb */}
-          <div className="flex items-center">
+          <div className="nestify-section-enter flex items-center">
             <Link
               to="/customer/bookings"
-              className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-primary-600 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-primary-600 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Quay lại danh sách đơn</span>
@@ -710,10 +728,14 @@ export const BookingDetailPage = () => {
           </div>
 
           {/* Booking Main Header Card */}
-          <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+          <SpotlightCard
+            interactive={false}
+            topAccent
+            className="is-active nestify-section-enter p-6 sm:p-7 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#edf3fc] pb-4">
               <div>
-                <span className="text-xs text-neutral-500">
+                <span className="text-xs font-medium text-neutral-500">
                   Mã đơn đặt lịch
                 </span>
                 <h1 className="text-2xl font-mono font-bold text-ink tracking-tight mt-0.5 tabular-nums">
@@ -721,7 +743,6 @@ export const BookingDetailPage = () => {
                 </h1>
               </div>
 
-              {/* Trạng thái không nền, không viền */}
               <div>
                 <StatusText
                   icon={statusBadge.icon}
@@ -732,21 +753,76 @@ export const BookingDetailPage = () => {
               </div>
             </div>
 
+            {/* 5-Stage Architectural Order Progress Stepper */}
+            {showProgressStepper && (
+              <div
+                aria-label="Tiến độ xử lý đơn đặt lịch"
+                className="relative pt-1 pb-1"
+              >
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block absolute top-[15px] left-[8%] right-[8%] h-[2px] bg-[#e2ecf9]"
+                >
+                  <div
+                    className="nestify-line-fill h-full w-full bg-primary-600"
+                    style={{ transform: `scaleX(${progressRatio})` }}
+                  />
+                </div>
+                <ol className="relative z-10 grid grid-cols-5 gap-1.5 sm:gap-2">
+                  {BOOKING_PROGRESS_STAGES.map((stage, idx) => {
+                    const isDone = idx < activeStageIndex || booking.status === 'COMPLETED'
+                    const isCurrent = idx === activeStageIndex && booking.status !== 'COMPLETED'
+                    return (
+                      <li
+                        key={stage.key}
+                        className="flex flex-col items-center text-center gap-1.5"
+                      >
+                        <span
+                          className={`flex h-7 w-7 items-center justify-center rounded-[5px] border text-[11px] font-bold tabular-nums transition-colors duration-200 ${
+                            isDone
+                              ? 'bg-primary-600 border-primary-600 text-white shadow-[0_4px_10px_-3px_rgba(17,99,237,0.45)]'
+                              : isCurrent
+                                ? 'bg-white border-primary-600 text-primary-700 ring-2 ring-primary-500/20'
+                                : 'bg-white border-[#dce7f5] text-neutral-400'
+                          }`}
+                        >
+                          {isDone ? (
+                            <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
+                          ) : (
+                            idx + 1
+                          )}
+                        </span>
+                        <span
+                          className={`text-[11px] leading-tight ${
+                            isDone || isCurrent
+                              ? 'font-semibold text-ink'
+                              : 'font-medium text-neutral-400'
+                          }`}
+                        >
+                          {stage.label}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+            )}
+
             {/* Countdown timer for PENDING_PROVIDER */}
             {isPending && (
-              <div className="border-t border-neutral-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="nestify-note p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" aria-hidden="true" />
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-900">
+                    <Clock className="w-3.5 h-3.5 text-primary-600 shrink-0" aria-hidden="true" />
                     <span>Thời gian còn lại để thợ phản hồi</span>
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-600">
                     Nếu nhà cung cấp không phản hồi trước thời hạn, yêu cầu sẽ tự động hết hạn.
                   </p>
                 </div>
 
                 <div className="sm:text-right shrink-0">
-                  <span className="font-mono text-xl font-bold text-ink tabular-nums whitespace-nowrap">
+                  <span className="font-mono text-xl font-bold text-primary-700 tabular-nums whitespace-nowrap">
                     {countdownFormatted}
                   </span>
                 </div>
@@ -754,7 +830,7 @@ export const BookingDetailPage = () => {
             )}
 
             {(isCancelled || booking.status === 'REJECTED' || booking.status === 'EXPIRED') && (
-              <div className="border-t border-neutral-100 pt-3 text-xs text-neutral-600 space-y-1">
+              <div className="border-t border-[#edf3fc] pt-3.5 text-xs text-neutral-600 space-y-1">
                 <p className="font-semibold text-ink">
                   {booking.status === 'REJECTED'
                     ? 'Đơn đặt lịch đã bị từ chối.'
@@ -772,14 +848,17 @@ export const BookingDetailPage = () => {
                 )}
               </div>
             )}
-          </div>
+          </SpotlightCard>
 
           {/* Khối Thanh toán tiền cọc 30% qua VNPay */}
           {isPendingDeposit && (
-            <section
+            <SpotlightCard
+              as="section"
               id="deposit"
+              interactive={false}
+              topAccent
               aria-labelledby="deposit-payment-heading"
-              className="bg-white border border-neutral-200 rounded-md p-6 shadow-xs"
+              className="is-active nestify-section-enter border-primary-300 bg-gradient-to-br from-[#f4f8ff] via-white to-white p-6 sm:p-7"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="space-y-1.5">
@@ -790,9 +869,10 @@ export const BookingDetailPage = () => {
                     Thanh toán tiền cọc 30%
                   </h2>
                   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <p className="text-2xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
-                      {formatVnd(booking.depositAmountVnd)}
-                    </p>
+                    <CountUpVnd
+                      value={booking.depositAmountVnd}
+                      className="text-2xl font-display font-bold text-primary-700 whitespace-nowrap"
+                    />
                     {booking.depositDueAt && (
                       <span
                         className={`inline-flex items-center gap-1.5 text-sm font-medium tabular-nums ${
@@ -824,15 +904,18 @@ export const BookingDetailPage = () => {
                   </Button>
                 </div>
               </div>
-            </section>
+            </SpotlightCard>
           )}
 
           {/* Khối Thanh toán 70% còn lại qua VNPay */}
           {canPayBalance && (
-            <section
+            <SpotlightCard
+              as="section"
               id="balance"
+              interactive={false}
+              topAccent
               aria-labelledby="balance-payment-heading"
-              className="bg-white border border-neutral-200 rounded-md p-6 shadow-xs"
+              className="is-active nestify-section-enter border-primary-300 bg-gradient-to-br from-[#f4f8ff] via-white to-white p-6 sm:p-7"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="space-y-1.5">
@@ -842,9 +925,10 @@ export const BookingDetailPage = () => {
                   >
                     Thanh toán 70% còn lại
                   </h2>
-                  <p className="text-2xl font-display font-bold text-ink tabular-nums whitespace-nowrap">
-                    {formatVnd(booking.balanceAmountVnd)}
-                  </p>
+                  <CountUpVnd
+                    value={booking.balanceAmountVnd}
+                    className="text-2xl font-display font-bold text-primary-700 whitespace-nowrap"
+                  />
                   {booking.balanceDueAt &&
                     (isBalanceOverdue ? (
                       <div className="space-y-0.5">
@@ -864,7 +948,7 @@ export const BookingDetailPage = () => {
                     ) : (
                       <p className="inline-flex items-center gap-1.5 text-sm text-neutral-600 tabular-nums">
                         <Clock
-                          className="w-4 h-4 text-neutral-400 shrink-0"
+                          className="w-4 h-4 text-primary-500 shrink-0"
                           aria-hidden="true"
                         />
                         <span>
@@ -887,27 +971,27 @@ export const BookingDetailPage = () => {
                   </Button>
                 </div>
               </div>
-            </section>
+            </SpotlightCard>
           )}
 
           {/* 2-Column Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 nestify-section-enter" style={{ animationDelay: '60ms' }}>
             {/* Thông tin dịch vụ & Thời gian */}
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-base text-ink border-b border-neutral-100 pb-2">
+            <div className="nestify-card p-6 space-y-4">
+              <h2 className="font-display font-bold text-base text-ink border-b border-[#edf3fc] pb-2.5">
                 Dịch vụ & Lịch hẹn
               </h2>
 
               <div className="space-y-3 text-sm">
                 <div>
                   <p className="text-xs text-neutral-400">Tên gói dịch vụ:</p>
-                  <p className="font-semibold text-ink text-base">
+                  <p className="font-bold text-ink text-base mt-0.5">
                     {booking.serviceTitle || 'Dịch vụ tại nhà'}
                   </p>
                 </div>
 
                 <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <Building className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                  <Building className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
                   <span className="text-neutral-500 whitespace-nowrap shrink-0">
                     Nhà cung cấp:
                   </span>
@@ -926,7 +1010,7 @@ export const BookingDetailPage = () => {
                 </div>
 
                 <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Calendar className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <Calendar className="w-4 h-4 text-primary-500/80 shrink-0" />
                   <span className="text-neutral-500 whitespace-nowrap shrink-0">
                     Giờ bắt đầu:
                   </span>
@@ -936,7 +1020,7 @@ export const BookingDetailPage = () => {
                 </div>
 
                 <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <Clock className="w-4 h-4 text-primary-500/80 shrink-0" />
                   <span className="text-neutral-500 whitespace-nowrap shrink-0">
                     Dự kiến kết thúc:
                   </span>
@@ -948,14 +1032,14 @@ export const BookingDetailPage = () => {
             </div>
 
             {/* Địa chỉ thực hiện & Người nhận */}
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-base text-ink border-b border-neutral-100 pb-2">
+            <div className="nestify-card p-6 space-y-4">
+              <h2 className="font-display font-bold text-base text-ink border-b border-[#edf3fc] pb-2.5">
                 Địa chỉ & Người nhận
               </h2>
 
               <div className="space-y-3 text-sm">
                 <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <User className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                  <User className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
                   <span className="text-neutral-500 whitespace-nowrap shrink-0">
                     Người nhận:
                   </span>
@@ -965,7 +1049,7 @@ export const BookingDetailPage = () => {
                 </div>
 
                 <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <Phone className="w-4 h-4 text-primary-500/80 shrink-0" />
                   <span className="text-neutral-500 whitespace-nowrap shrink-0">
                     Số điện thoại:
                   </span>
@@ -975,7 +1059,7 @@ export const BookingDetailPage = () => {
                 </div>
 
                 <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <MapPin className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <span className="text-neutral-500 whitespace-nowrap">Địa chỉ: </span>
                     <span className="font-medium text-ink break-words">
@@ -987,14 +1071,14 @@ export const BookingDetailPage = () => {
                 </div>
 
                 {booking.addressInstructions && (
-                  <p className="border-t border-neutral-100 pt-3 text-xs text-neutral-600 leading-relaxed">
+                  <p className="border-t border-[#edf3fc] pt-3 text-xs text-neutral-600 leading-relaxed">
                     <span className="font-semibold text-neutral-700">Chỉ dẫn: </span>
                     {booking.addressInstructions}
                   </p>
                 )}
 
                 {booking.customerNote && (
-                  <p className="border-t border-neutral-100 pt-3 text-xs text-neutral-600 leading-relaxed">
+                  <p className="border-t border-[#edf3fc] pt-3 text-xs text-neutral-600 leading-relaxed">
                     <span className="font-semibold text-neutral-700">Ghi chú: </span>
                     {booking.customerNote}
                   </p>
@@ -1004,8 +1088,8 @@ export const BookingDetailPage = () => {
           </div>
 
           {/* Financial Breakdown Table Card */}
-          <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-2">
+          <div className="nestify-card nestify-section-enter p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-[#edf3fc] pb-2.5">
               <h2 className="font-display font-bold text-base text-ink">
                 Chi tiết thanh toán
               </h2>
@@ -1017,7 +1101,7 @@ export const BookingDetailPage = () => {
                 />
               ) : (
                 <CreditCard
-                  className="w-4 h-4 text-neutral-400"
+                  className="w-4 h-4 text-primary-500/75"
                   aria-hidden="true"
                 />
               )}
@@ -1026,32 +1110,36 @@ export const BookingDetailPage = () => {
             <div className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-3 text-neutral-600">
                 <span>Tổng giá dịch vụ</span>
-                <span className="font-semibold text-ink text-base tabular-nums whitespace-nowrap shrink-0">
-                  {formatVnd(booking.totalAmountVnd)}
-                </span>
+                <CountUpVnd
+                  value={booking.totalAmountVnd}
+                  className="font-bold text-ink text-base whitespace-nowrap shrink-0"
+                />
               </div>
 
               <div className="flex items-center justify-between gap-3 text-neutral-600">
                 <span>Cọc giữ lịch ({booking.depositPercent || 30}%)</span>
-                <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                  {formatVnd(booking.depositAmountVnd)}
-                </span>
+                <CountUpVnd
+                  value={booking.depositAmountVnd}
+                  className="font-semibold text-ink whitespace-nowrap shrink-0"
+                />
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-neutral-600 border-t border-neutral-100 pt-2.5">
+              <div className="flex items-center justify-between gap-3 text-neutral-600 border-t border-[#edf3fc] pt-2.5">
                 <span>Phần còn lại ({100 - (booking.depositPercent || 30)}%)</span>
-                <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                  {formatVnd(booking.balanceAmountVnd)}
-                </span>
+                <CountUpVnd
+                  value={booking.balanceAmountVnd}
+                  className="font-semibold text-ink whitespace-nowrap shrink-0"
+                />
               </div>
 
               {booking.paymentSummary && (
-                <div className="border-t border-neutral-100 pt-3 mt-2 space-y-2 text-xs">
+                <div className="border-t border-[#edf3fc] pt-3 mt-2 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Đã thanh toán</span>
-                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(booking.paymentSummary.paidAmountVnd)}
-                    </span>
+                    <CountUpVnd
+                      value={booking.paymentSummary.paidAmountVnd}
+                      className="font-bold text-primary-700 whitespace-nowrap shrink-0"
+                    />
                   </div>
                 </div>
               )}
@@ -1072,18 +1160,20 @@ export const BookingDetailPage = () => {
           />
 
           {Array.isArray(booking.history) && booking.history.length > 0 && (
-            <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-              <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
-                <History className="w-4 h-4 text-primary-600" />
+            <div className="nestify-card nestify-section-enter p-6 space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-[#edf3fc] pb-2.5">
+                <span className="nestify-icon-tile flex h-7 w-7 items-center justify-center">
+                  <History className="w-4 h-4" />
+                </span>
                 <h2 className="font-display font-bold text-base text-ink">
                   Lịch sử trạng thái đơn
                 </h2>
               </div>
-              <div className="divide-y divide-neutral-100">
+              <div className="divide-y divide-[#edf3fc]">
                 {booking.history.map((item, idx) => (
                   <div
                     key={`${item.createdAt}-${idx}`}
-                    className="py-2.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
+                    className="py-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
                   >
                     <div className="space-y-0.5">
                       <p className="font-semibold text-ink">
@@ -1167,8 +1257,8 @@ export const BookingDetailPage = () => {
             }
           }}
         >
-          <div className="bg-white rounded-md shadow-xl border border-neutral-200 w-full max-w-md overflow-hidden animate-in fade-in duration-150 overscroll-contain">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+          <div className="nestify-modal-pop bg-white rounded-[8px] shadow-2xl border border-[#dce7f5] w-full max-w-md overflow-hidden overscroll-contain">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf3fc]">
               <div className="flex items-center gap-2 text-red-600">
                 <AlertTriangle className="w-5 h-5" />
                 <h3
@@ -1206,11 +1296,11 @@ export const BookingDetailPage = () => {
                   disabled={isCancelling}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="Ví dụ: Tôi có việc bận đột xuất, muốn đổi lịch..."
-                  className="w-full rounded-md border border-neutral-300 px-3.5 py-2.5 text-sm font-sans text-ink outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
+                  className="w-full rounded-xl border border-[#dce7f5] px-3.5 py-2.5 text-sm font-sans text-ink outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
                 />
               </FormField>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#edf3fc]">
                 <Button
                   type="button"
                   variant="secondary"

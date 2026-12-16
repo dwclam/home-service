@@ -4,11 +4,11 @@ import {
   Search,
   X,
   MapPin,
-  Clock,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
   LogIn,
+  ArrowRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -21,6 +21,10 @@ import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
+import {
+  SpotlightCard,
+  StaggerItem,
+} from '../../components/motion/MotionPrimitives'
 
 const CITIES = [
   { value: '', label: 'Tất cả khu vực' },
@@ -67,14 +71,14 @@ function ServiceCardMedia({ service, serviceId }) {
       to={`/services/${serviceId}`}
       tabIndex={-1}
       aria-hidden="true"
-      className="block aspect-[16/10] w-full overflow-hidden border-b border-neutral-100 bg-neutral-50"
+      className="nestify-media-frame block aspect-[16/10] w-full border-b border-[#edf3fc] bg-[#f4f8ff]"
     >
       <img
         src={imageSrc}
         alt=""
         loading="lazy"
         onError={() => setFailedSrc(imageSrc)}
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        className="nestify-media-img h-full w-full object-cover"
       />
     </Link>
   )
@@ -319,17 +323,20 @@ export const ServiceSearchPage = () => {
 
   return (
     <div
-      className={`flex-1 bg-neutral-50 px-4 sm:px-6 lg:px-8 font-sans ${
-        needsCustomerLogin ? 'py-12' : 'py-8'
+      className={`flex-1 px-4 sm:px-6 lg:px-8 font-sans ${
+        needsCustomerLogin ? 'py-14' : 'py-10'
       }`}
     >
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Page Header */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="nestify-section-enter flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
               Danh sách dịch vụ
             </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              Tìm gói dịch vụ theo nhu cầu, khu vực và khoảng giá minh bạch.
+            </p>
           </div>
           {!needsCustomerLogin && !showLoading && (
             <p className="text-xs text-neutral-500 tabular-nums">
@@ -345,7 +352,7 @@ export const ServiceSearchPage = () => {
 
         {/* Thanh tìm kiếm & lọc gọn trực tiếp (không nút Bộ lọc, không chip thừa) */}
         {!needsCustomerLogin && (
-          <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
+          <div className="nestify-card nestify-section-enter space-y-4 p-5 sm:p-6">
             {/* Hàng 1: Ô tìm kiếm + Danh mục + Khu vực + Sắp xếp */}
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
               <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
@@ -354,7 +361,7 @@ export const ServiceSearchPage = () => {
                     value={keywordInput}
                     onChange={(e) => setKeywordInput(e.target.value)}
                     placeholder="Tìm tên dịch vụ, nhu cầu hoặc nhà cung cấp..."
-                    leftIcon={<Search className="h-4 w-4 text-neutral-400" />}
+                    leftIcon={<Search className="h-4 w-4 text-primary-500/75" />}
                     rightIcon={
                       keywordInput ? (
                         <button
@@ -428,12 +435,12 @@ export const ServiceSearchPage = () => {
             </div>
 
             {/* Hàng 2: Thanh kéo khoảng giá gọn gàng */}
-            <div className="flex flex-col gap-2.5 border-t border-neutral-100 pt-3.5 sm:flex-row sm:items-center sm:gap-5">
+            <div className="flex flex-col gap-2.5 border-t border-[#edf3fc] pt-4 sm:flex-row sm:items-center sm:gap-5">
               <div className="flex items-center justify-between gap-3 sm:shrink-0">
-                <span className="text-xs font-medium text-neutral-600">
+                <span className="text-xs font-semibold text-neutral-600">
                   Khoảng giá
                 </span>
-                <span className="text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
+                <span className="text-xs font-semibold text-primary-700 tabular-nums whitespace-nowrap">
                   {formatVnd(sliderMin)} –{' '}
                   {sliderMax >= PRICE_SLIDER_MAX
                     ? `${formatVnd(PRICE_SLIDER_MAX)}+`
@@ -442,9 +449,9 @@ export const ServiceSearchPage = () => {
               </div>
 
               <div className="relative flex h-6 flex-1 items-center">
-                <div className="h-1.5 w-full rounded-full bg-neutral-200" />
+                <div className="h-1.5 w-full rounded-[2px] bg-[#e6effc]" />
                 <div
-                  className="pointer-events-none absolute h-1.5 rounded-full bg-primary-500"
+                  className="pointer-events-none absolute h-1.5 rounded-[2px] bg-primary-600 transition-[left,width] duration-75"
                   style={{
                     left: `${minPercent}%`,
                     width: `${Math.max(0, maxPercent - minPercent)}%`,
@@ -487,16 +494,16 @@ export const ServiceSearchPage = () => {
 
             {/* Thanh bộ lọc đang áp dụng */}
             {isFiltering && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2 border-t border-[#edf3fc] pt-3.5 text-xs">
                 <span className="font-medium text-neutral-500">Đang lọc:</span>
 
                 {keywordParam && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium text-neutral-700">
+                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
                     Từ khóa: &quot;{keywordParam}&quot;
                     <button
                       type="button"
                       onClick={() => updateParams({ keyword: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink"
+                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
                       aria-label="Xóa bộ lọc từ khóa"
                     >
                       <X className="h-3 w-3" />
@@ -505,12 +512,12 @@ export const ServiceSearchPage = () => {
                 )}
 
                 {categoryIdParam && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium text-neutral-700">
+                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
                     Danh mục: {activeCategoryLabel}
                     <button
                       type="button"
                       onClick={() => updateParams({ categoryId: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink"
+                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
                       aria-label="Xóa bộ lọc danh mục"
                     >
                       <X className="h-3 w-3" />
@@ -519,12 +526,12 @@ export const ServiceSearchPage = () => {
                 )}
 
                 {cityParam && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium text-neutral-700">
+                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
                     Khu vực: {cityParam}
                     <button
                       type="button"
                       onClick={() => updateParams({ city: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink"
+                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
                       aria-label="Xóa bộ lọc khu vực"
                     >
                       <X className="h-3 w-3" />
@@ -533,7 +540,7 @@ export const ServiceSearchPage = () => {
                 )}
 
                 {hasPriceFilter && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium text-neutral-700 tabular-nums">
+                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink tabular-nums">
                     Giá: {minPriceParam ? formatVnd(minPriceParam) : '0 đ'} –{' '}
                     {maxPriceParam ? formatVnd(maxPriceParam) : 'Không giới hạn'}
                     <button
@@ -541,7 +548,7 @@ export const ServiceSearchPage = () => {
                       onClick={() =>
                         updateParams({ minPrice: '', maxPrice: '', page: 0 })
                       }
-                      className="cursor-pointer text-neutral-400 hover:text-ink"
+                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
                       aria-label="Xóa bộ lọc khoảng giá"
                     >
                       <X className="h-3 w-3" />
@@ -552,7 +559,7 @@ export const ServiceSearchPage = () => {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="ml-1 inline-flex cursor-pointer items-center gap-1 font-medium text-neutral-600 underline underline-offset-2 transition-colors hover:text-ink"
+                  className="ml-1 inline-flex cursor-pointer items-center gap-1 font-semibold text-primary-700 underline underline-offset-2 transition-colors hover:text-primary-900"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>Đặt lại tất cả</span>
@@ -567,36 +574,35 @@ export const ServiceSearchPage = () => {
           <div
             aria-busy="true"
             aria-label="Đang tải danh sách dịch vụ"
-            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
           >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
-                className="overflow-hidden rounded-lg border border-neutral-200 bg-white p-5 space-y-3"
+                className="nestify-card overflow-hidden p-5 space-y-3 animate-pulse"
               >
-                <div className="h-3.5 w-1/3 rounded bg-neutral-100" />
-                <div className="h-5 w-4/5 rounded bg-neutral-100" />
-                <div className="h-3.5 w-1/2 rounded bg-neutral-100" />
-                <div className="flex items-center justify-between border-t border-neutral-100 pt-3.5">
-                  <div className="h-5 w-24 rounded bg-neutral-100" />
-                  <div className="h-9 w-20 rounded-md bg-neutral-100" />
+                <div className="h-3.5 w-1/3 rounded-[4px] bg-[#eef4fd]" />
+                <div className="h-5 w-4/5 rounded-[4px] bg-[#eef4fd]" />
+                <div className="h-3.5 w-1/2 rounded-[4px] bg-[#eef4fd]" />
+                <div className="flex items-center justify-between border-t border-[#edf3fc] pt-4">
+                  <div className="h-5 w-24 rounded-[4px] bg-[#eef4fd]" />
+                  <div className="h-9 w-24 rounded-[6px] bg-[#eef4fd]" />
                 </div>
               </div>
             ))}
           </div>
         ) : needsCustomerLogin ? (
-          <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-8 sm:p-10 text-center">
-            <LogIn
-              className="mx-auto h-8 w-8 text-neutral-400"
-              aria-hidden="true"
-            />
-            <h2 className="font-display text-lg font-bold text-ink">
+          <div className="nestify-card nestify-section-enter mx-auto max-w-lg space-y-4 p-8 sm:p-10 text-center">
+            <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
+              <LogIn className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-xl font-bold text-ink">
               Đăng nhập để xem danh sách dịch vụ
             </h2>
-            <p className="mx-auto max-w-md text-sm text-neutral-500">
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-neutral-600">
               Vui lòng đăng nhập bằng tài khoản Khách hàng để tìm kiếm và đặt các gói dịch vụ trên hệ thống.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
               <Button
                 type="button"
                 variant="primary"
@@ -608,22 +614,21 @@ export const ServiceSearchPage = () => {
               </Button>
               <Link
                 to="/register"
-                className="inline-flex h-10 w-full sm:w-auto items-center justify-center rounded-md border border-neutral-200 bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-neutral-50"
+                className="inline-flex h-10 w-full sm:w-auto items-center justify-center rounded-[6px] border border-[#dce7f5] bg-white px-5 text-sm font-semibold text-ink transition-colors hover:bg-[#f4f8ff]"
               >
                 Đăng ký tài khoản
               </Link>
             </div>
           </div>
         ) : servicesData.items.length === 0 ? (
-          <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-12 text-center">
-            <Search
-              className="mx-auto h-8 w-8 text-neutral-300"
-              aria-hidden="true"
-            />
+          <div className="nestify-card nestify-section-enter space-y-4 p-12 text-center">
+            <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
+              <Search className="h-6 w-6" aria-hidden="true" />
+            </div>
             <h2 className="font-display text-lg font-bold text-ink">
               Không tìm thấy dịch vụ phù hợp
             </h2>
-            <p className="mx-auto max-w-md text-sm text-neutral-500">
+            <p className="mx-auto max-w-md text-sm text-neutral-600">
               Chưa có gói dịch vụ nào khớp với tiêu chí hiện tại. Thử đổi từ khóa ngắn hơn hoặc đặt lại bộ lọc để xem toàn bộ dịch vụ.
             </p>
             {isFiltering && (
@@ -638,80 +643,73 @@ export const ServiceSearchPage = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {servicesData.items.map((service) => {
+          <div
+            key={currentQueryKey}
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {servicesData.items.map((service, index) => {
               const serviceId = service.id || service.serviceId
               return (
-                <article
-                  key={serviceId}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white transition-colors hover:border-neutral-300"
-                >
-                  {/* Ảnh sạch aspect-[16/10] nếu có ảnh thật */}
-                  <ServiceCardMedia service={service} serviceId={serviceId} />
+                <StaggerItem key={serviceId} index={index}>
+                  <SpotlightCard
+                    as="article"
+                    topAccent
+                    className="group flex h-full flex-col overflow-hidden"
+                  >
+                    {/* Ảnh sạch aspect-[16/10] nếu có ảnh thật */}
+                    <ServiceCardMedia service={service} serviceId={serviceId} />
 
-                  {/* 4 nhóm thông tin dễ quét trong < 2 giây */}
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                    <div className="space-y-2">
-                      {/* Nhóm 1: Danh mục + Thời lượng */}
-                      <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                        <span className="truncate font-medium">
-                          {service.categoryName || 'Dịch vụ'}
-                        </span>
-                        {service.durationMinutes != null && (
-                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
-                            <Clock
-                              className="h-3.5 w-3.5 text-neutral-400"
+                    {/* Thông tin cô đọng dễ quét */}
+                    <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-semibold text-primary-600">
+                            {service.categoryName || 'Dịch vụ'}
+                          </span>
+                        </div>
+
+                        <h2 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
+                          <Link
+                            to={`/services/${serviceId}`}
+                            className="transition-colors hover:text-primary-600"
+                          >
+                            {service.title}
+                          </Link>
+                        </h2>
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-500">
+                          <Link
+                            to={`/providers/${service.providerId}`}
+                            className="truncate font-medium text-neutral-700 transition-colors hover:text-primary-600"
+                          >
+                            {service.providerName}
+                          </Link>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin
+                              className="h-3.5 w-3.5 text-primary-500/75"
                               aria-hidden="true"
                             />
-                            {service.durationMinutes} phút
+                            {service.providerCity || 'Toàn quốc'}
                           </span>
-                        )}
+                        </div>
                       </div>
 
-                      {/* Nhóm 2: Tiêu đề dịch vụ tối đa 2 dòng */}
-                      <h2 className="line-clamp-2 min-h-[2.75rem] text-[15px] font-semibold leading-snug text-ink">
-                        <Link
-                          to={`/services/${serviceId}`}
-                          className="transition-colors hover:text-primary-600"
-                        >
-                          {service.title}
-                        </Link>
-                      </h2>
+                      <div className="flex items-center justify-between gap-3 border-t border-[#edf3fc] pt-4">
+                        <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
+                          {formatVnd(service.basePriceVnd)}
+                        </p>
 
-                      {/* Nhóm 3: Nhà cung cấp + Khu vực */}
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
                         <Link
-                          to={`/providers/${service.providerId}`}
-                          className="truncate font-medium text-neutral-700 transition-colors hover:text-ink"
+                          to={`/booking/new?serviceId=${serviceId}`}
+                          className="group/cta nestify-btn-sheen inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)] transition-colors hover:bg-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
                         >
-                          {service.providerName}
+                          <span>Đặt lịch</span>
+                          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
                         </Link>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin
-                            className="h-3.5 w-3.5 text-neutral-400"
-                            aria-hidden="true"
-                          />
-                          {service.providerCity || 'Toàn quốc'}
-                        </span>
                       </div>
                     </div>
-
-                    {/* Nhóm 4: Giá mực đậm + 1 nút CTA gọn */}
-                    <div className="flex items-center justify-between gap-3 border-t border-neutral-100 pt-3.5">
-                      <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
-                        {formatVnd(service.basePriceVnd)}
-                      </p>
-
-                      <Link
-                        to={`/booking/new?serviceId=${serviceId}`}
-                        className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-primary-500 px-3.5 text-xs font-medium text-white transition-colors hover:bg-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-                      >
-                        Đặt lịch
-                      </Link>
-                    </div>
-                  </div>
-                </article>
+                  </SpotlightCard>
+                </StaggerItem>
               )
             })}
           </div>
@@ -731,7 +729,7 @@ export const ServiceSearchPage = () => {
               Trang trước
             </Button>
 
-            <span className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink tabular-nums">
+            <span className="rounded-[6px] border border-[#dce7f5] bg-white px-3.5 py-1.5 text-xs font-semibold text-ink tabular-nums shadow-xs">
               {servicesData.page + 1} / {servicesData.totalPages}
             </span>
 

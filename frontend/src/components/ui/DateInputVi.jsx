@@ -249,7 +249,7 @@ export const DateInputVi = ({
 
   const stateClasses = isError
     ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-    : 'border-neutral-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+    : 'border-[#dce7f5] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15'
 
   const sizeClasses =
     size === 'sm' ? 'h-9 text-sm pl-3 pr-9' : 'h-10 text-[15px] pl-3 pr-10'
@@ -273,7 +273,7 @@ export const DateInputVi = ({
           onClick={openPopover}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
-          className={`w-full font-sans tabular-nums text-ink bg-white rounded-md border outline-none transition-colors duration-150 placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed ${sizeClasses} ${stateClasses}`}
+          className={`w-full font-sans tabular-nums text-ink bg-white rounded-[6px] border outline-none transition-colors duration-150 placeholder:text-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed ${sizeClasses} ${stateClasses}`}
         />
 
         <button
@@ -293,7 +293,7 @@ export const DateInputVi = ({
         <div
           role="dialog"
           aria-label={dialogLabel}
-          className={`absolute ${popoverAlignClass} top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-lg border border-neutral-200 shadow-lg p-3`}
+          className={`nestify-modal-pop absolute ${popoverAlignClass} top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-[8px] border border-[#dce7f5] shadow-lg p-3`}
         >
           <div className="flex items-center justify-between mb-2.5">
             <button

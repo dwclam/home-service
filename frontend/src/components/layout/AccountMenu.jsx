@@ -45,25 +45,29 @@ export const AccountMenu = ({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2.5 p-1.5 pl-2.5 rounded-full hover:bg-neutral-100 border border-neutral-200 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+        className="flex items-center gap-2.5 h-10 px-2.5 rounded-[6px] hover:bg-[#f4f8ff] border border-[#dce7f5] bg-white/90 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
         aria-expanded={isOpen}
         aria-haspopup="menu"
       >
-        <div className="w-7 h-7 rounded-full bg-primary-500 text-white font-semibold text-xs flex items-center justify-center shrink-0">
+        <div className="w-6 h-6 rounded-[4px] bg-primary-600 text-white font-semibold text-xs flex items-center justify-center shrink-0">
           {initialLetter}
         </div>
         <span className="text-sm font-medium text-ink max-w-[140px] truncate hidden sm:inline">
           {displayName}
         </span>
-        <ChevronDown className="w-4 h-4 text-neutral-400 mr-1 shrink-0" />
+        <ChevronDown
+          className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-primary-600' : ''
+          }`}
+        />
       </button>
 
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-56 rounded-md bg-white border border-neutral-200 shadow-md py-1.5 z-50"
+          className="nestify-modal-pop absolute right-0 mt-2 w-60 rounded-[8px] bg-white border border-[#dce7f5] shadow-[0_18px_36px_-14px_rgba(17,63,142,0.2)] py-1.5 z-50"
         >
-          <div className="px-4 py-2 border-b border-neutral-100">
+          <div className="px-4 py-2.5 border-b border-[#edf3fc]">
             <p className="text-sm font-semibold text-ink truncate">
               {displayName}
             </p>
@@ -74,16 +78,21 @@ export const AccountMenu = ({
             )}
           </div>
 
-          <div className="py-1">
+          <div className="py-1 px-1.5 space-y-0.5">
             {menuLinks.map((item) => {
               const Icon = item.icon
               const badgeCount = Number(item.badge || 0)
+              const itemClasses = `w-full flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm transition-colors text-left focus-visible:outline-none focus-visible:bg-[#f4f8ff] ${
+                badgeCount > 0
+                  ? 'font-bold text-ink hover:bg-[#f4f8ff] hover:text-primary-700'
+                  : 'text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
+              }`
               const content = (
                 <>
                   {Icon && <Icon className="w-4 h-4 text-primary-600 shrink-0" />}
                   <span className="flex-1 truncate">{item.label}</span>
                   {badgeCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold tabular-nums shrink-0">
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0">
                       {badgeCount > 99 ? '99+' : badgeCount}
                     </span>
                   )}
@@ -97,7 +106,7 @@ export const AccountMenu = ({
                     to={item.to}
                     role="menuitem"
                     onClick={() => setIsOpen(false)}
-                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors text-left focus-visible:outline-none focus-visible:bg-neutral-50"
+                    className={itemClasses}
                   >
                     {content}
                   </Link>
@@ -110,13 +119,14 @@ export const AccountMenu = ({
                   href={item.href}
                   role="menuitem"
                   onClick={() => setIsOpen(false)}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors text-left focus-visible:outline-none focus-visible:bg-neutral-50"
+                  className={itemClasses}
                 >
                   {content}
                 </a>
               )
             })}
 
+            <div className="my-1 border-t border-[#edf3fc]" />
             <button
               type="button"
               role="menuitem"
@@ -124,7 +134,7 @@ export const AccountMenu = ({
                 setIsOpen(false)
                 onLogout?.()
               }}
-              className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:bg-red-50"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm text-red-600 hover:bg-red-50 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:bg-red-50"
             >
               <LogOut className="w-4 h-4 shrink-0" />
               <span>Đăng xuất</span>

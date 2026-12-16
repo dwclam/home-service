@@ -23,10 +23,10 @@ export const Input = forwardRef(
 
     const stateClasses = hasError
       ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-      : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+      : 'border-[#dce7f5] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15'
 
     const inputClasses = [
-      'w-full h-10 text-[15px] font-sans text-ink bg-white rounded-md border outline-none',
+      'w-full h-10 text-[15px] font-sans text-ink bg-white rounded-[6px] border outline-none',
       'transition-colors duration-150 placeholder:text-neutral-400',
       'disabled:bg-neutral-50 disabled:text-neutral-400 disabled:cursor-not-allowed',
       paddingClasses,

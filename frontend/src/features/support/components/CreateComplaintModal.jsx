@@ -94,7 +94,7 @@ export const CreateComplaintModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-complaint-modal-title"
@@ -104,8 +104,8 @@ export const CreateComplaintModal = ({
         }
       }}
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden overscroll-contain">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+      <div className="nestify-modal-pop bg-white border border-[#dce7f5] rounded-[8px] shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden overscroll-contain">
+        <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between shrink-0">
           <h3
             id="create-complaint-modal-title"
             className="text-[17px] font-semibold text-ink"

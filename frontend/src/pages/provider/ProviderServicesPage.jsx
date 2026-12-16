@@ -195,16 +195,16 @@ export const ProviderServicesPage = () => {
               <img
                 src={coverImg}
                 alt={row.title}
-                className="w-11 h-11 rounded-md object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+                className="w-11 h-11 rounded-xl object-cover border border-[#dce7f5] shrink-0 bg-white"
               />
             ) : (
-              <div className="w-11 h-11 rounded-md bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-400 shrink-0">
+              <div className="nestify-icon-tile w-11 h-11 flex items-center justify-center shrink-0">
                 <ImageIcon className="w-5 h-5" />
               </div>
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink line-clamp-1">{row.title}</p>
-              <p className="text-xs text-neutral-500 line-clamp-1 mt-0.5">
+              <p className="text-xs font-medium text-primary-600 line-clamp-1 mt-0.5">
                 {row.categoryName || 'Danh mục dịch vụ'}
               </p>
             </div>
@@ -217,7 +217,7 @@ export const ProviderServicesPage = () => {
       title: 'Giá niêm yết',
       align: 'right',
       render: (row) => (
-        <span className="font-semibold text-ink">
+        <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
           {formatVnd(row.basePriceVnd)}
         </span>
       ),
@@ -227,8 +227,8 @@ export const ProviderServicesPage = () => {
       title: 'Thời lượng',
       align: 'center',
       render: (row) => (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-700">
-          <Clock className="w-3.5 h-3.5 text-neutral-400" />
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 tabular-nums">
+          <Clock className="w-3.5 h-3.5 text-primary-500/75" />
           {row.durationMinutes} phút
         </span>
       ),
@@ -286,11 +286,16 @@ export const ProviderServicesPage = () => {
   ]
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h2 className="font-display text-2xl font-bold text-ink">
-          Gói dịch vụ
-        </h2>
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+            Gói dịch vụ
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Tạo mới, chỉnh giá, cập nhật ảnh minh họa và bật công khai các gói dịch vụ của cơ sở.
+          </p>
+        </div>
 
         <Button
           variant="primary"
@@ -302,8 +307,8 @@ export const ProviderServicesPage = () => {
         </Button>
       </div>
 
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.key
             return (
@@ -311,10 +316,10 @@ export const ProviderServicesPage = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => handleStatusTabChange(tab.key)}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -333,26 +338,28 @@ export const ProviderServicesPage = () => {
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={pageData.items}
-        isLoading={isLoading}
-        error={error}
-        onRetry={() => triggerReload(currentPage)}
-        emptyTitle="Chưa có gói dịch vụ nào"
-        emptyAction={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleOpenCreate}
-            leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Tạo gói dịch vụ
-          </Button>
-        }
-        pagination={pageData}
-        onPageChange={(nextPage) => triggerReload(nextPage)}
-      />
+      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+        <DataTable
+          columns={columns}
+          data={pageData.items}
+          isLoading={isLoading}
+          error={error}
+          onRetry={() => triggerReload(currentPage)}
+          emptyTitle="Chưa có gói dịch vụ nào"
+          emptyAction={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenCreate}
+              leftIcon={<Plus className="w-4 h-4" />}
+            >
+              Tạo gói dịch vụ
+            </Button>
+          }
+          pagination={pageData}
+          onPageChange={(nextPage) => triggerReload(nextPage)}
+        />
+      </div>
 
       <ServiceFormModal
         isOpen={modalOpen}

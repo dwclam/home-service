@@ -4,7 +4,6 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Star,
-  RefreshCw,
   AlertCircle,
   EyeOff,
   Eye,
@@ -287,28 +286,20 @@ export const AdminReviewsPage = () => {
   const reviews = pageData.items || []
 
   return (
-    <div className="space-y-5 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
           Kiểm duyệt đánh giá
         </h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={triggerReload}
-          disabled={isLoading}
-        >
-          Làm mới
-        </Button>
+        <p className="text-sm text-neutral-500 mt-1">
+          Rà soát nhận xét của khách hàng, ẩn các đánh giá vi phạm quy định hoặc khôi phục hiển thị.
+        </p>
       </div>
 
       {/* Bộ lọc tối giản */}
-      <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-3">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.key}
@@ -317,10 +308,10 @@ export const AdminReviewsPage = () => {
                   setStatusFilter(tab.key)
                   setCurrentPage(0)
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   statusFilter === tab.key
-                    ? 'bg-primary-600 text-white font-semibold'
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -348,7 +339,7 @@ export const AdminReviewsPage = () => {
         </div>
 
         {providerIdParam && (
-          <div className="flex items-center justify-between gap-2 text-xs bg-neutral-50 border border-neutral-200 rounded-md px-3 py-2 text-neutral-700">
+          <div className="flex items-center justify-between gap-2 text-xs bg-[#f8fbff] border border-[#dce7f5] rounded-xl px-3.5 py-2.5 text-neutral-700">
             <span>
               Đang lọc đánh giá của một đối tác
               {reviews[0]?.providerName ? `: ${reviews[0].providerName}` : ''}.
@@ -356,7 +347,7 @@ export const AdminReviewsPage = () => {
             <button
               type="button"
               onClick={clearProviderFilter}
-              className="font-semibold text-primary-600 hover:underline cursor-pointer"
+              className="font-semibold text-primary-700 hover:underline cursor-pointer"
             >
               Xem tất cả đối tác
             </button>
@@ -365,7 +356,7 @@ export const AdminReviewsPage = () => {
       </div>
 
       {errorMessage ? (
-        <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-3">
+        <div className="nestify-card p-10 text-center space-y-3">
           <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
           <p className="text-sm text-neutral-700">{errorMessage}</p>
           <Button
@@ -382,30 +373,30 @@ export const AdminReviewsPage = () => {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-32 bg-white border border-neutral-200 rounded-md animate-pulse"
+              className="h-32 nestify-card animate-pulse"
             />
           ))}
         </div>
       ) : reviews.length === 0 ? (
-        <div className="bg-white border border-neutral-200 rounded-md">
+        <div className="nestify-card nestify-section-enter">
           <EmptyState
             title="Chưa có đánh giá phù hợp"
             description="Các đánh giá dịch vụ từ khách hàng sẽ hiển thị tại đây để kiểm duyệt khi cần."
           />
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5 nestify-section-enter" style={{ animationDelay: '50ms' }}>
           {reviews.map((review) => {
             const isHidden = review.status === 'HIDDEN'
             return (
               <article
                 key={review.id}
-                className="bg-white border border-neutral-200 rounded-md p-5 space-y-3"
+                className="nestify-card p-5 sm:p-6 space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-sm font-semibold text-ink">
+                      <span className="text-sm font-bold text-ink">
                         {review.customerName || 'Khách hàng'}
                       </span>
                       <StarRow rating={review.rating} />
@@ -487,7 +478,7 @@ export const AdminReviewsPage = () => {
                 )}
 
                 {isHidden && review.hiddenReason && (
-                  <div className="px-3.5 py-2.5 rounded-md bg-neutral-50 border border-neutral-200 text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 rounded-xl bg-[#f8fbff] border border-[#dce7f5] text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
                     <span>
                       <strong className="text-ink">Lý do ẩn:</strong>{' '}
                       {review.hiddenReason}
@@ -504,7 +495,7 @@ export const AdminReviewsPage = () => {
           })}
 
           {pageData.totalPages > 1 && (
-            <div className="bg-white border border-neutral-200 rounded-md overflow-hidden">
+            <div className="nestify-card overflow-hidden">
               <Pagination
                 page={pageData.page}
                 size={pageData.size}

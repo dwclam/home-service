@@ -52,7 +52,11 @@ export const ProviderProfilePage = () => {
     },
   })
 
-  const watchedLogoUrl = useWatch({ control, name: 'logoUrl' })
+  const [watchedBusinessName, watchedCity, watchedAddress, watchedBio, watchedLogoUrl] =
+    useWatch({
+      control,
+      name: ['businessName', 'city', 'address', 'bio', 'logoUrl'],
+    })
 
   useEffect(() => {
     let isMounted = true
@@ -163,8 +167,8 @@ export const ProviderProfilePage = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-lg p-12 flex flex-col items-center justify-center">
-        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+      <div className="max-w-6xl mx-auto nestify-card p-12 flex flex-col items-center justify-center">
+        <Loader2 className="w-8 h-8 text-primary-600 animate-spin mb-3" />
         <p className="text-sm text-neutral-500 font-medium">
           Đang tải hồ sơ...
         </p>
@@ -174,11 +178,11 @@ export const ProviderProfilePage = () => {
 
   if (loadError) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-lg p-10 text-center">
-        <div className="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
+      <div className="max-w-6xl mx-auto nestify-card p-10 text-center space-y-3">
+        <div className="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-[17px] font-semibold text-ink mb-2">
+        <h2 className="text-[17px] font-bold text-ink">
           Không thể tải hồ sơ
         </h2>
         <Button variant="secondary" size="sm" onClick={handleRetry}>
@@ -189,20 +193,92 @@ export const ProviderProfilePage = () => {
   }
 
   const isVisibleProfile = Boolean(profile?.visible ?? profile?.isVisible ?? true)
+  const previewName = watchedBusinessName?.trim() || 'Tên cơ sở của bạn'
+  const previewInitial = previewName.charAt(0).toUpperCase()
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-2xl font-bold text-ink">
-          Hồ sơ nhà cung cấp
-        </h2>
+    <div className="max-w-6xl mx-auto space-y-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 nestify-section-enter">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+            Hồ sơ nhà cung cấp
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Thông tin hiển thị công khai khi khách hàng xem gói dịch vụ và trang cơ sở của bạn.
+          </p>
+        </div>
         <StatusBadge
           status={isVisibleProfile ? 'PUBLISHED' : 'ARCHIVED'}
           customLabel={isVisibleProfile ? 'Đang hiển thị' : 'Tạm ẩn'}
         />
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-xs p-5 sm:p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Cột trái: Thẻ xem trước hồ sơ công khai */}
+        <aside className="lg:col-span-4 space-y-4 nestify-section-enter">
+          <div className="nestify-card p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#edf3fc] pb-3.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary-600">
+                Xem trước hiển thị
+              </p>
+              <span className="text-xs text-neutral-400">Trang công khai</span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              {watchedLogoUrl ? (
+                <img
+                  key={watchedLogoUrl}
+                  src={watchedLogoUrl}
+                  alt={previewName}
+                  className="w-16 h-16 rounded-2xl object-cover border border-[#dce7f5] shrink-0 bg-white"
+                />
+              ) : (
+                <div className="nestify-icon-tile w-16 h-16 flex items-center justify-center font-display text-2xl font-bold shrink-0">
+                  {previewInitial}
+                </div>
+              )}
+
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-lg font-bold text-ink leading-snug break-words">
+                  {previewName}
+                </h2>
+                <p className="text-xs text-neutral-500 inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                  <span className="truncate">
+                    {watchedCity?.trim() || 'Chưa cập nhật thành phố'}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {watchedAddress?.trim() && (
+              <div className="text-xs text-neutral-600 bg-[#f8fbff] border border-[#edf3fc] rounded-xl px-3.5 py-2.5 leading-relaxed">
+                <span className="font-semibold text-ink">Địa chỉ: </span>
+                {watchedAddress}
+              </div>
+            )}
+
+            <div className="border-t border-[#edf3fc] pt-4 space-y-1.5">
+              <p className="text-xs font-semibold text-neutral-500">
+                Giới thiệu cơ sở
+              </p>
+              <p className="text-sm text-neutral-600 leading-relaxed whitespace-pre-line">
+                {watchedBio?.trim() ||
+                  'Mô tả ngắn gọn thế mạnh, kinh nghiệm và cam kết phục vụ để khách hàng dễ chọn đặt lịch.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="nestify-note p-4 text-xs text-neutral-600 leading-relaxed">
+            <strong className="text-ink">Mẹo tăng tỷ lệ đặt lịch:</strong> Sử dụng ảnh đại diện rõ nét, điền khu vực phục vụ chính xác và nêu rõ các hạng mục bạn chuyên thực hiện.
+          </div>
+        </aside>
+
+        {/* Cột phải: Form chỉnh sửa hồ sơ */}
+        <section
+          className="lg:col-span-8 nestify-card nestify-section-enter p-6 sm:p-7"
+          style={{ animationDelay: '50ms' }}
+        >
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <FormField
@@ -261,45 +337,50 @@ export const ProviderProfilePage = () => {
                 onChange={handleSelectLogoFile}
               />
 
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-center gap-4 p-3.5 rounded-xl border border-[#e1ebf7] bg-[#fafcff]">
                 {watchedLogoUrl ? (
                   <img
                     key={watchedLogoUrl}
                     src={watchedLogoUrl}
                     alt="Ảnh đại diện"
-                    className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0 bg-neutral-100"
+                    className="w-14 h-14 rounded-xl object-cover border border-[#dce7f5] shrink-0 bg-white"
                   />
                 ) : (
-                  <div className="w-14 h-14 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-400 flex items-center justify-center shrink-0">
+                  <div className="nestify-icon-tile w-14 h-14 flex items-center justify-center shrink-0">
                     <ImageIcon className="w-5 h-5" />
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    isLoading={isUploadingLogo}
-                    disabled={isUploadingLogo || isSubmitting}
-                    onClick={() => logoFileInputRef.current?.click()}
-                    leftIcon={<Upload className="w-3.5 h-3.5" />}
-                  >
-                    {watchedLogoUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
-                  </Button>
-
-                  {watchedLogoUrl && (
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
+                      isLoading={isUploadingLogo}
                       disabled={isUploadingLogo || isSubmitting}
-                      onClick={handleRemoveLogo}
-                      leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                      onClick={() => logoFileInputRef.current?.click()}
+                      leftIcon={<Upload className="w-3.5 h-3.5" />}
                     >
-                      Gỡ ảnh
+                      {watchedLogoUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
                     </Button>
-                  )}
+
+                    {watchedLogoUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isUploadingLogo || isSubmitting}
+                        onClick={handleRemoveLogo}
+                        leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                      >
+                        Gỡ ảnh
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-neutral-500">
+                    Hỗ trợ JPG, PNG, WebP. Ảnh sẽ hiển thị trên hồ sơ và khung chat.
+                  </p>
                 </div>
               </div>
             </FormField>
@@ -313,16 +394,16 @@ export const ProviderProfilePage = () => {
                 id="bio"
                 rows={4}
                 placeholder="Giới thiệu về kinh nghiệm và dịch vụ cung cấp..."
-                className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
                   errors.bio
                     ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                    : 'border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                    : 'border-[#dce7f5] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
                 }`}
                 {...register('bio')}
               />
             </FormField>
 
-            <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-3">
+            <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-end gap-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -352,6 +433,7 @@ export const ProviderProfilePage = () => {
               </Button>
             </div>
           </form>
+        </section>
       </div>
     </div>
   )

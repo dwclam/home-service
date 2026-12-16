@@ -10,7 +10,7 @@
   }
 
   .guest-header-action {
-    @apply min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#1263ed] px-3 text-[#0c5ce5] hover:bg-primary-50;
+    @apply min-h-10 items-center gap-1.5 rounded-[6px] border-[1.5px] border-[#1263ed] px-3 text-[#0c5ce5] hover:bg-primary-50 transition-colors duration-150;
     @apply sm:gap-2 min-[851px]:min-h-11 sm:px-4 lg:px-5;
   }
 }

@@ -23,11 +23,13 @@ import { clearCsrfToken } from '../lib/http'
 import { broadcastAuthLogout } from '../lib/authBroadcast'
 import { BrandLogo } from '../components/ui/BrandLogo'
 import { AccountMenu } from '../components/layout/AccountMenu'
+import { useAdminNavBadges } from '../features/notifications/useNavBadges'
 
 export const AdminLayout = () => {
   const navigate = useNavigate()
   const { account, clearAuth } = useAuthStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const badges = useAdminNavBadges()
 
   const handleLogout = async () => {
     setMobileMenuOpen(false)
@@ -54,26 +56,31 @@ export const AdminLayout = () => {
       to: '/admin/bookings',
       label: 'Quản lý Đơn hàng',
       icon: ClipboardList,
+      badge: badges.bookings,
     },
     {
       to: '/admin/payments',
       label: 'Đối soát giao dịch',
       icon: CreditCard,
+      badge: badges.payments,
     },
     {
       to: '/admin/refunds',
       label: 'Hoàn tiền khách hàng',
       icon: RotateCcw,
+      badge: badges.refunds,
     },
     {
       to: '/admin/payouts',
       label: 'Chi trả Nhà cung cấp',
       icon: Wallet,
+      badge: badges.payouts,
     },
     {
       to: '/admin/complaints',
       label: 'Khiếu nại & Hỗ trợ',
       icon: LifeBuoy,
+      badge: badges.complaints,
     },
     {
       to: '/admin/reviews',
@@ -94,6 +101,7 @@ export const AdminLayout = () => {
       to: '/admin/provider-applications',
       label: 'Duyệt hồ sơ NCC',
       icon: UserCheck,
+      badge: badges.providerApplications,
     },
     {
       to: '/admin/users',
@@ -102,33 +110,50 @@ export const AdminLayout = () => {
     },
   ]
 
+  const totalPendingCount = navItems.reduce(
+    (sum, item) => sum + Number(item.badge || 0),
+    0
+  )
+
   return (
-    <div className="min-h-screen bg-neutral-50 flex font-sans">
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-neutral-200 shrink-0">
-        <div className="h-16 flex items-center justify-between px-6 border-b border-neutral-200">
+    <div className="min-h-screen nestify-page-bg flex font-sans overflow-x-clip">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-white/90 backdrop-blur-md border-r border-[#e1ebf7] shrink-0">
+        <div className="h-16 flex items-center justify-between px-6 border-b border-[#edf3fc]">
           <BrandLogo size="sm" to="/admin/dashboard" />
-          <span className="text-xs font-medium text-neutral-500">
+          <span className="text-xs font-semibold text-primary-600">
             Quản trị
           </span>
         </div>
 
-        <nav className="flex-1 px-4 py-5 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3.5 py-5 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon
+            const badgeCount = Number(item.badge || 0)
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
                     isActive
-                      ? 'bg-primary-50 text-primary-600 font-semibold'
-                      : 'text-neutral-700 hover:bg-neutral-50 hover:text-ink'
+                      ? 'bg-[#f0f6ff] text-primary-700 font-bold ring-1 ring-[#d9e7fb]'
+                      : badgeCount > 0
+                        ? 'text-ink font-bold hover:bg-[#f4f8ff] hover:text-primary-700'
+                        : 'text-neutral-700 font-medium hover:bg-[#f8fbff] hover:text-primary-700'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    badgeCount > 0 ? 'text-primary-600' : ''
+                  }`}
+                />
+                <span className="flex-1 truncate">{item.label}</span>
+                {badgeCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0 shadow-[0_2px_6px_rgba(220,38,38,0.3)]">
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
               </NavLink>
             )
           })}
@@ -136,15 +161,20 @@ export const AdminLayout = () => {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
+        <header className="h-16 bg-white/90 backdrop-blur-md border-b border-[#e1ebf7] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-md border border-neutral-200 text-neutral-600 hover:bg-neutral-50 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+              className="lg:hidden relative p-2 rounded-xl border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
               aria-label="Mở menu quản trị"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {totalPendingCount > 0 && !mobileMenuOpen && (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums">
+                  {totalPendingCount > 99 ? '99+' : totalPendingCount}
+                </span>
+              )}
             </button>
             <span className="font-display font-bold text-lg text-ink">
               Hệ Thống Quản Trị
@@ -160,24 +190,36 @@ export const AdminLayout = () => {
         </header>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-neutral-200 px-4 py-3 space-y-1 font-sans">
+          <div className="lg:hidden bg-white border-b border-[#e1ebf7] px-4 py-3 space-y-1 font-sans">
             {navItems.map((item) => {
               const Icon = item.icon
+              const badgeCount = Number(item.badge || 0)
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
                       isActive
-                        ? 'bg-primary-50 text-primary-600 font-semibold'
-                        : 'text-neutral-700 hover:bg-neutral-50'
+                        ? 'bg-[#f0f6ff] text-primary-700 font-bold'
+                        : badgeCount > 0
+                          ? 'text-ink font-bold hover:bg-[#f4f8ff]'
+                          : 'text-neutral-700 font-medium hover:bg-[#f8fbff]'
                     }`
                   }
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      badgeCount > 0 ? 'text-primary-600' : ''
+                    }`}
+                  />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {badgeCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0">
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
                 </NavLink>
               )
             })}

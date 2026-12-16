@@ -311,8 +311,8 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
       <div className="space-y-4 font-sans">
         <div className="h-10 w-72 bg-neutral-200 rounded-md animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-64 bg-white border border-neutral-200 rounded-md animate-pulse" />
-          <div className="h-64 bg-white border border-neutral-200 rounded-md animate-pulse" />
+          <div className="h-64 nestify-card animate-pulse" />
+          <div className="h-64 nestify-card animate-pulse" />
         </div>
       </div>
     )
@@ -320,7 +320,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
 
   if (errorMessage && !payment) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4 font-sans">
+      <div className="nestify-card p-8 text-center space-y-4 font-sans">
         <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
         <p className="text-sm text-neutral-700">{errorMessage}</p>
         <div className="flex items-center justify-center gap-3">
@@ -572,7 +572,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
       {/* Hai cột thông tin tổng quan */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Thông tin giao dịch & đơn hàng */}
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
             <h2 className="text-base font-semibold text-ink">
               Thông tin giao dịch
@@ -646,7 +646,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
         </section>
 
         {/* Số tiền & nghĩa vụ hoàn */}
-        <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+        <section className="nestify-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
             <h2 className="text-base font-semibold text-ink">
               Số tiền & nghĩa vụ hoàn
@@ -753,7 +753,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
       {/* Các lần hoàn tiền đã ghi nhận (chỉ hiện khi có nghĩa vụ hoàn hoặc có lịch sử hoàn) */}
       {((Array.isArray(payment.refunds) && payment.refunds.length > 0) ||
         Number(payment.refundDueVnd || 0) > 0) && (
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+      <section className="nestify-card p-5 space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
           <h2 className="text-base font-semibold text-ink">
             Lịch sử hoàn tiền
@@ -883,7 +883,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
       {Array.isArray(payment.gatewayEvents) && payment.gatewayEvents.length > 0 && (
       <details
         open={payment.gatewayEvents.some((ev) => ev.processingStatus !== 'APPLIED')}
-        className="bg-white border border-neutral-200 rounded-md p-5 group"
+        className="nestify-card p-5 group"
       >
         <summary className="flex items-center justify-between gap-2 cursor-pointer list-none select-none">
           <h2 className="text-base font-semibold text-ink">
@@ -987,7 +987,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
 
       {/* Nhật ký đối soát quản trị (chỉ hiện khi có) */}
       {Array.isArray(payment.auditLogs) && payment.auditLogs.length > 0 && (
-      <section className="bg-white border border-neutral-200 rounded-md p-5 space-y-4">
+      <section className="nestify-card p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <History className="w-4 h-4 text-primary-600" />
           <h2 className="text-base font-semibold text-ink">

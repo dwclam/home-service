@@ -491,21 +491,28 @@ export const CustomerMessagesPage = () => {
   const counterpartName = getProviderDisplayName(counterpart)
 
   return (
-    <div className="bg-neutral-50 min-h-[calc(100vh-64px)] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="flex-1 py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-6xl mx-auto space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="font-display text-2xl font-bold text-ink">Tin nhắn</h1>
+        <div className="nestify-section-enter flex items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+              Tin nhắn
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              Trao đổi trực tiếp với nhà cung cấp theo từng lịch hẹn.
+            </p>
+          </div>
         </div>
 
-        <div className="bg-white border border-neutral-200 rounded-lg shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+        <div className="nestify-card nestify-section-enter overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]" style={{ animationDelay: '50ms' }}>
           {/* Cột trái: Danh sách hội thoại với Nhà cung cấp */}
           <aside
             aria-label="Danh sách cuộc trò chuyện"
-            className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-neutral-200 flex flex-col ${
+            className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e1ebf7] flex flex-col ${
               activeConversationId ? 'hidden lg:flex' : 'flex'
             }`}
           >
-            <div className="p-4 border-b border-neutral-200 space-y-3">
+            <div className="p-4 border-b border-[#edf3fc] space-y-3">
               <div className="relative">
                 <Input
                   type="text"
@@ -513,7 +520,7 @@ export const CustomerMessagesPage = () => {
                   onChange={(e) => setKeywordInput(e.target.value)}
                   placeholder="Tìm theo tên nhà cung cấp..."
                   aria-label="Tìm cuộc trò chuyện theo tên nhà cung cấp"
-                  leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
+                  leftIcon={<Search className="w-4 h-4 text-primary-500/75" aria-hidden="true" />}
                   rightIcon={
                     keywordInput ? (
                       <button
@@ -533,10 +540,10 @@ export const CustomerMessagesPage = () => {
                 <button
                   type="button"
                   onClick={() => setUnreadOnly(false)}
-                  className={`h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                  className={`h-8 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                     !unreadOnly
-                      ? 'bg-primary-50 text-primary-700 font-semibold'
-                      : 'text-neutral-600 hover:bg-neutral-100'
+                      ? 'bg-[#f4f8ff] text-primary-700 ring-1 ring-[#d9e7fb]'
+                      : 'text-neutral-600 hover:bg-[#f8fbff]'
                   }`}
                 >
                   Tất cả
@@ -544,10 +551,10 @@ export const CustomerMessagesPage = () => {
                 <button
                   type="button"
                   onClick={() => setUnreadOnly(true)}
-                  className={`h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                  className={`h-8 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                     unreadOnly
-                      ? 'bg-primary-50 text-primary-700 font-semibold'
-                      : 'text-neutral-600 hover:bg-neutral-100'
+                      ? 'bg-[#f4f8ff] text-primary-700 ring-1 ring-[#d9e7fb]'
+                      : 'text-neutral-600 hover:bg-[#f8fbff]'
                   }`}
                 >
                   Chưa đọc
@@ -555,7 +562,7 @@ export const CustomerMessagesPage = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-neutral-100 max-h-[540px] lg:max-h-[560px]">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#edf3fc] max-h-[540px] lg:max-h-[560px]">
               {isLoadingInbox ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-2 text-sm text-neutral-500">
                   <Loader2
@@ -631,11 +638,11 @@ export const CustomerMessagesPage = () => {
                           <img
                             src={item.counterpart.logoUrl}
                             alt=""
-                            className="w-10 h-10 rounded-full object-cover shrink-0 border border-neutral-200 bg-neutral-100"
+                            className="w-10 h-10 rounded-[6px] object-cover shrink-0 border border-[#dce7f5] bg-[#f4f8ff]"
                           />
                         ) : (
                           <div
-                            className="w-10 h-10 rounded-full bg-primary-500 text-white font-semibold text-sm flex items-center justify-center shrink-0"
+                            className="w-10 h-10 rounded-[6px] bg-primary-600 text-white font-semibold text-sm flex items-center justify-center shrink-0"
                             aria-hidden="true"
                           >
                             {initial}
@@ -672,7 +679,7 @@ export const CustomerMessagesPage = () => {
                             </p>
 
                             {hasUnread && (
-                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary-500 text-white text-[11px] font-semibold tabular-nums shrink-0">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-primary-600 text-white text-[11px] font-semibold tabular-nums shrink-0">
                                 {item.unreadCount > 99 ? '99+' : item.unreadCount}
                               </span>
                             )}
@@ -772,11 +779,11 @@ export const CustomerMessagesPage = () => {
                       <img
                         src={counterpart.logoUrl}
                         alt=""
-                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-neutral-200"
+                        className="w-9 h-9 rounded-[6px] object-cover shrink-0 border border-[#dce7f5]"
                       />
                     ) : (
                       <div
-                        className="w-9 h-9 rounded-full bg-primary-500 text-white font-semibold text-sm flex items-center justify-center shrink-0"
+                        className="w-9 h-9 rounded-[6px] bg-primary-600 text-white font-semibold text-sm flex items-center justify-center shrink-0"
                         aria-hidden="true"
                       >
                         {counterpartName.trim().charAt(0).toUpperCase()}

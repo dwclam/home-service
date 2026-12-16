@@ -540,14 +540,14 @@ export const ProviderAvailabilityPage = () => {
   )
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-0.5">
-          <h2 className="font-display text-2xl font-bold text-ink">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
             Lịch làm việc
-          </h2>
-          <p className="text-xs text-neutral-500">
+          </h1>
+          <p className="text-sm text-neutral-500">
             Bấm trực tiếp vào ô giờ trống trên lịch để mở ca mới hoặc bấm vào ca đã tạo để chỉnh sửa.
           </p>
         </div>
@@ -576,44 +576,42 @@ export const ProviderAvailabilityPage = () => {
 
       {/* Cảnh báo xung đột với đơn đang giữ chỗ */}
       {conflictAlert && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs text-red-700 leading-relaxed">
             <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <p>{conflictAlert}</p>
           </div>
-          <Link to="/provider/bookings" className="shrink-0">
-            <Button
-              variant="secondary"
-              size="sm"
-              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-            >
-              Xem đơn đặt
-            </Button>
+          <Link
+            to="/provider/bookings"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors shrink-0"
+          >
+            <span>Xem đơn đặt</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       )}
 
       {/* Khung Resource Timeline Calendar (Booking Matrix) */}
-      <section className="bg-white border border-neutral-200 rounded-xl shadow-xs overflow-hidden">
+      <section className="nestify-card nestify-section-enter overflow-hidden">
         {/* Thanh điều hướng tuần, bộ lọc & chú giải */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-[#edf3fc] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center rounded-md border border-neutral-200 bg-white overflow-hidden">
+            <div className="inline-flex items-center rounded-xl border border-[#dce7f5] bg-white overflow-hidden">
               <button
                 type="button"
                 onClick={() => handleShiftWeek(-DAYS_IN_MATRIX)}
                 aria-label="7 ngày trước"
-                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer"
+                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={handleGoToday}
-                className={`h-8 px-3 border-x border-neutral-200 text-xs font-medium transition-colors cursor-pointer ${
+                className={`h-8 px-3 border-x border-[#dce7f5] text-xs font-semibold transition-colors cursor-pointer ${
                   dayOffset === 0
-                    ? 'bg-primary-50 text-primary-600 font-semibold'
-                    : 'text-neutral-700 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-[#f0f6ff] text-primary-700'
+                    : 'text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 Hôm nay
@@ -622,13 +620,13 @@ export const ProviderAvailabilityPage = () => {
                 type="button"
                 onClick={() => handleShiftWeek(DAYS_IN_MATRIX)}
                 aria-label="7 ngày tới"
-                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer"
+                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <span className="text-sm font-semibold text-ink tabular-nums">
+            <span className="text-sm font-bold text-ink tabular-nums">
               {rangeLabel}
             </span>
 
@@ -636,8 +634,8 @@ export const ProviderAvailabilityPage = () => {
               type="button"
               onClick={triggerReload}
               disabled={isLoading}
-              aria-label="Làm mới lịch"
-              className="h-8 w-8 rounded-md border border-neutral-200 bg-white flex items-center justify-center text-neutral-500 hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
+              aria-label="Tải lại lịch"
+              className="h-8 w-8 rounded-xl border border-[#dce7f5] bg-white flex items-center justify-center text-neutral-500 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
@@ -658,24 +656,24 @@ export const ProviderAvailabilityPage = () => {
             {/* Chú giải trực quan */}
             <div className="hidden sm:flex items-center gap-3.5 text-xs text-neutral-600">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-xs bg-emerald-100 border border-emerald-400" />
+                <span className="w-3 h-3 rounded-[4px] bg-emerald-100 border border-emerald-400" />
                 <span>Mở nhận việc</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="w-3 h-3 rounded-xs bg-neutral-100 border border-neutral-400"
+                  className="w-3 h-3 rounded-[4px] bg-neutral-100 border border-neutral-400"
                   style={BLOCKED_STRIPE_STYLE}
                 />
                 <span>Khóa lịch</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-xs bg-primary-600" />
+                <span className="w-3 h-3 rounded-[4px] bg-primary-600" />
                 <span>Đơn đặt lịch</span>
               </span>
             </div>
 
             {/* Bộ lọc trạng thái */}
-            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-md">
+            <div className="inline-flex items-center gap-1 bg-[#f0f6ff] border border-[#dce7f5] p-1 rounded-xl">
               {STATE_FILTERS.map((tab) => {
                 const active = stateFilter === tab.key
                 return (
@@ -683,10 +681,10 @@ export const ProviderAvailabilityPage = () => {
                     key={tab.key}
                     type="button"
                     onClick={() => handleStateTabChange(tab.key)}
-                    className={`h-7 px-2.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                    className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-ink font-semibold shadow-2xs'
-                        : 'text-neutral-600 hover:text-ink'
+                        ? 'bg-primary-600 text-white shadow-2xs'
+                        : 'text-neutral-600 hover:text-primary-700'
                     }`}
                   >
                     {tab.label}

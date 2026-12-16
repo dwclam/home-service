@@ -33,6 +33,11 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { StatusText } from '../../components/ui/StatusText'
 import { DateInputVi } from '../../components/ui/DateInputVi'
 import { TimeSelect24h } from '../../components/ui/TimeSelect24h'
+import {
+  SpotlightCard,
+  AnimatedCheckmark,
+  CountUpVnd,
+} from '../../components/motion/MotionPrimitives'
 
 const ADDRESS_FORM_FIELDS = [
   'recipientName',
@@ -202,6 +207,10 @@ export const CreateBookingPage = () => {
 
   const watchDate = useWatch({ control, name: 'bookingDate' })
   const watchTime = useWatch({ control, name: 'bookingTime' })
+  const watchRecipientName = useWatch({ control, name: 'recipientName' })
+  const watchRecipientPhone = useWatch({ control, name: 'recipientPhone' })
+  const watchCity = useWatch({ control, name: 'city' })
+  const watchAddressLine = useWatch({ control, name: 'addressLine' })
 
   const [savedAddresses, setSavedAddresses] = useState([])
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(true)
@@ -622,9 +631,9 @@ export const CreateBookingPage = () => {
 
   if (isLoadingServices) {
     return (
-      <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-7xl mx-auto flex items-center justify-center py-24 text-sm text-neutral-500 gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-500" />
+          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
           <span>Đang tải danh sách dịch vụ khả dụng...</span>
         </div>
       </div>
@@ -633,8 +642,8 @@ export const CreateBookingPage = () => {
 
   if (servicesError) {
     return (
-      <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-        <div className="max-w-xl mx-auto bg-white border border-neutral-200 rounded-md p-8 text-center space-y-4">
+      <div className="flex-1 py-14 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="nestify-card nestify-section-enter max-w-xl mx-auto p-8 text-center space-y-4">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
           <p className="text-sm text-neutral-700">{servicesError}</p>
           <Button
@@ -655,8 +664,8 @@ export const CreateBookingPage = () => {
 
   if (!selectedService) {
     return (
-      <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-        <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md">
+      <div className="flex-1 py-14 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="nestify-card nestify-section-enter max-w-2xl mx-auto">
           <EmptyState
             title="Chưa có dịch vụ nào khả dụng để đặt lịch"
             action={
@@ -675,37 +684,114 @@ export const CreateBookingPage = () => {
     )
   }
 
+  const step1Done = Boolean(selectedService)
+  const step2Done = Boolean(watchDate && watchTime)
+  const step3Done = Boolean(
+    selectedAddressId != null ||
+      (watchRecipientName?.trim() &&
+        watchRecipientPhone?.trim() &&
+        watchCity?.trim() &&
+        watchAddressLine?.trim())
+  )
+  const bookingSteps = [
+    { num: '01', label: 'Gói dịch vụ', done: step1Done },
+    { num: '02', label: 'Thời gian hẹn', done: step2Done },
+    { num: '03', label: 'Địa chỉ & Liên hệ', done: step3Done },
+  ]
+  const stepProgressRatio =
+    step1Done && step2Done && step3Done
+      ? 1
+      : step1Done && step2Done
+        ? 0.5
+        : step1Done
+          ? 0.15
+          : 0
+
   return (
-    <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-6">
-          <Link
-            to="/services"
-            className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-primary-600 transition-colors"
+        <div className="mb-6 nestify-section-enter flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+          <div>
+            <Link
+              to="/services"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-primary-600 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại danh sách dịch vụ</span>
+            </Link>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink mt-2">
+              Đặt lịch dịch vụ tại nhà
+            </h1>
+          </div>
+
+          {/* 3-Step Live Architectural Progress Rail */}
+          <div
+            aria-label="Tiến trình hoàn tất đơn đặt lịch"
+            className="nestify-card px-4 py-3 sm:px-5 lg:min-w-[460px]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại danh sách dịch vụ</span>
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink mt-2">
-            Đặt lịch dịch vụ tại nhà
-          </h1>
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="hidden sm:block absolute top-[13px] left-[14%] right-[14%] h-[2px] bg-[#e2ecf9]"
+              >
+                <div
+                  className="nestify-line-fill h-full w-full bg-primary-600"
+                  style={{ transform: `scaleX(${stepProgressRatio})` }}
+                />
+              </div>
+              <ol className="relative z-10 grid grid-cols-3 gap-2">
+                {bookingSteps.map((step) => (
+                  <li
+                    key={step.num}
+                    className="flex items-center sm:flex-col sm:items-center gap-2 sm:gap-1 text-left sm:text-center"
+                  >
+                    {step.done ? (
+                      <AnimatedCheckmark
+                        size={26}
+                        strokeColor="#059669"
+                        bgClass="bg-emerald-50 border border-emerald-300"
+                      />
+                    ) : (
+                      <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[5px] border border-[#d0dff4] bg-white text-[11px] font-bold text-primary-700 tabular-nums shrink-0">
+                        {step.num}
+                      </span>
+                    )}
+                    <span
+                      className={`text-[11px] leading-tight whitespace-nowrap ${
+                        step.done
+                          ? 'font-semibold text-ink'
+                          : 'font-medium text-neutral-500'
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 space-y-6">
+            <div className="lg:col-span-7 space-y-6 nestify-section-enter">
               {/* Bước 1: Chọn gói dịch vụ */}
-              <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-3">
-                  <h2 className="font-display font-bold text-lg text-ink">
-                    Gói dịch vụ
-                  </h2>
+              <div className="nestify-card p-6 sm:p-7 space-y-4">
+                <div className="flex items-center justify-between gap-3 border-b border-[#edf3fc] pb-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="nestify-icon-tile flex h-8 w-8 items-center justify-center text-xs font-bold tabular-nums">
+                      01
+                    </span>
+                    <h2 className="font-display font-bold text-lg text-ink">
+                      Gói dịch vụ
+                    </h2>
+                  </div>
                   {services.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setIsServicePickerOpen((prev) => !prev)}
                       aria-expanded={isServicePickerOpen}
-                      className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded"
+                      className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 rounded"
                     >
                       {isServicePickerOpen ? 'Thu gọn' : 'Đổi dịch vụ'}
                     </button>
@@ -720,7 +806,7 @@ export const CreateBookingPage = () => {
                     </strong>
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="nestify-panel-switch space-y-3">
                     <div className="relative">
                       <Search
                         className="w-4 h-4 text-neutral-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
@@ -732,7 +818,7 @@ export const CreateBookingPage = () => {
                         onChange={(e) => setServiceSearch(e.target.value)}
                         placeholder="Tìm theo tên dịch vụ hoặc nhà cung cấp..."
                         aria-label="Tìm theo tên dịch vụ hoặc nhà cung cấp"
-                        className="w-full h-10 rounded-md border border-neutral-300 bg-white pl-9 pr-8 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                        className="w-full h-10 rounded-[6px] border border-[#dce7f5] bg-white pl-9 pr-8 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                       />
                       {serviceSearch && (
                         <button
@@ -752,10 +838,10 @@ export const CreateBookingPage = () => {
                           type="button"
                           onClick={() => setSelectedServiceCategory('')}
                           aria-pressed={selectedServiceCategory === ''}
-                          className={`h-8 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                          className={`h-8 px-3 rounded-[6px] text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                             selectedServiceCategory === ''
-                              ? 'bg-primary-500 border-primary-500 text-white font-semibold'
-                              : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                              ? 'bg-primary-600 border-primary-600 text-white font-semibold'
+                              : 'bg-white border-[#dce7f5] text-neutral-700 hover:border-primary-300'
                           }`}
                         >
                           Tất cả
@@ -772,10 +858,10 @@ export const CreateBookingPage = () => {
                                 )
                               }
                               aria-pressed={isActive}
-                              className={`h-8 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                              className={`h-8 px-3 rounded-[6px] text-xs font-medium border transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                                 isActive
-                                  ? 'bg-primary-500 border-primary-500 text-white font-semibold'
-                                  : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                                  ? 'bg-primary-600 border-primary-600 text-white font-semibold'
+                                  : 'bg-white border-[#dce7f5] text-neutral-700 hover:border-primary-300'
                               }`}
                             >
                               {catName}
@@ -787,7 +873,7 @@ export const CreateBookingPage = () => {
 
                     {filteredServices.length > 0 ? (
                       <div
-                        className={`divide-y divide-neutral-100 border border-neutral-200 rounded-md overflow-hidden ${
+                        className={`divide-y divide-[#edf3fc] border border-[#dce7f5] rounded-[6px] overflow-hidden ${
                           filteredServices.length > 5
                             ? 'max-h-80 overflow-y-auto overscroll-contain'
                             : ''
@@ -809,15 +895,15 @@ export const CreateBookingPage = () => {
                               }}
                               className={`w-full flex items-start gap-3 p-3.5 text-left transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/30 ${
                                 isSelected
-                                  ? 'bg-primary-50/40'
-                                  : 'bg-white hover:bg-neutral-50'
+                                  ? 'bg-[#f4f8ff]'
+                                  : 'bg-white hover:bg-[#f8fbff]'
                               }`}
                             >
                               {coverImage && (
                                 <img
                                   src={coverImage}
                                   alt=""
-                                  className="w-12 h-12 rounded-md object-cover shrink-0 bg-neutral-100"
+                                  className="w-12 h-12 rounded-[6px] object-cover shrink-0 bg-[#f4f8ff]"
                                 />
                               )}
                               <div className="min-w-0 flex-1 space-y-0.5">
@@ -831,12 +917,9 @@ export const CreateBookingPage = () => {
                                     : ''}
                                 </p>
                               </div>
-                              <div className="shrink-0 text-right space-y-0.5 tabular-nums">
+                              <div className="shrink-0 text-right tabular-nums">
                                 <p className="text-sm font-bold text-ink whitespace-nowrap">
                                   {formatVnd(service.basePriceVnd)}
-                                </p>
-                                <p className="text-xs text-neutral-500 whitespace-nowrap">
-                                  {service.durationMinutes} phút
                                 </p>
                               </div>
                             </button>
@@ -844,7 +927,7 @@ export const CreateBookingPage = () => {
                         })}
                       </div>
                     ) : (
-                      <div className="py-4 text-center space-y-1.5 border border-neutral-200 rounded-md">
+                      <div className="py-4 text-center space-y-1.5 border border-[#dce7f5] rounded-[6px]">
                         <p className="text-xs text-neutral-500">
                           Không tìm thấy gói dịch vụ phù hợp.
                         </p>
@@ -865,15 +948,20 @@ export const CreateBookingPage = () => {
               </div>
 
               {/* Bước 2: Chọn Ngày & Giờ hẹn theo lịch rảnh thật (UC38) */}
-              <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-5">
-                <h2 className="font-display font-bold text-lg text-ink border-b border-neutral-100 pb-3">
-                  Chọn ngày & khung giờ hẹn
-                </h2>
+              <div className="nestify-card p-6 sm:p-7 space-y-5">
+                <div className="flex items-center gap-3 border-b border-[#edf3fc] pb-3.5">
+                  <span className="nestify-icon-tile flex h-8 w-8 items-center justify-center text-xs font-bold tabular-nums">
+                    02
+                  </span>
+                  <h2 className="font-display font-bold text-lg text-ink">
+                    Chọn ngày & khung giờ hẹn
+                  </h2>
+                </div>
 
                 {isLoadingSlots ? (
                   <div className="flex items-center gap-2 text-xs text-neutral-500 py-2">
                     <Loader2
-                      className="w-4 h-4 animate-spin text-primary-500"
+                      className="w-4 h-4 animate-spin text-primary-600"
                       aria-hidden="true"
                     />
                     <span>Đang kiểm tra lịch rảnh của nhà cung cấp...</span>
@@ -881,9 +969,9 @@ export const CreateBookingPage = () => {
                 ) : slotsError ? (
                   <p className="text-xs text-amber-700">{slotsError}</p>
                 ) : availableDateKeys.length > 0 ? (
-                  <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-neutral-600">
+                  <div className="space-y-3.5">
+                    <div className="space-y-2">
+                      <span className="block text-xs font-semibold text-neutral-600">
                         Ngày có lịch rảnh
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -895,10 +983,10 @@ export const CreateBookingPage = () => {
                               type="button"
                               onClick={() => handleBookingDateChange(dateKey)}
                               aria-pressed={isSelected}
-                              className={`h-9 px-3 rounded-md text-xs font-medium border transition-colors cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
+                              className={`h-9 px-3.5 rounded-[6px] text-xs font-semibold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
                                 isSelected
-                                  ? 'bg-primary-500 border-primary-500 text-white font-semibold'
-                                  : 'bg-white border-neutral-200 text-ink hover:border-primary-300 hover:bg-neutral-50'
+                                  ? 'nestify-slot-selected bg-primary-600 border-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                                  : 'bg-white border-[#dce7f5] text-ink hover:border-primary-300 hover:bg-[#f4f8ff]'
                               }`}
                             >
                               {formatDateShortVi(dateKey)}
@@ -908,17 +996,43 @@ export const CreateBookingPage = () => {
                       </div>
                     </div>
 
-                    {selectedDateRangesText ? (
-                      <p className="text-xs text-neutral-600 tabular-nums">
-                        Lịch rảnh ngày{' '}
-                        <strong className="font-semibold text-ink">
-                          {formatDateVi(watchDate)}
-                        </strong>
-                        : {selectedDateRangesText}
-                      </p>
+                    {availableTimesForSelectedDate.length > 0 ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-neutral-600">
+                            Chọn nhanh khung giờ rảnh ({formatDateVi(watchDate)})
+                          </span>
+                          {selectedDateRangesText && (
+                            <span className="text-[11px] text-neutral-500 tabular-nums">
+                              {selectedDateRangesText}
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          key={watchDate}
+                          className="nestify-slot-grid-enter grid grid-cols-4 sm:grid-cols-6 gap-1.5 p-2.5 bg-[#f8fbff] rounded-[6px] border border-[#e1ebf7]"
+                        >
+                          {availableTimesForSelectedDate.slice(0, 18).map((timeStr) => {
+                            const isTimeSelected = watchTime === timeStr
+                            return (
+                              <button
+                                key={timeStr}
+                                type="button"
+                                onClick={() => handleBookingTimeChange(timeStr)}
+                                className={`py-2 px-1 text-center rounded-[5px] text-xs font-semibold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
+                                  isTimeSelected
+                                    ? 'nestify-slot-selected bg-primary-600 border-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                                    : 'bg-white border-[#dce7f5] text-ink hover:border-primary-300 hover:text-primary-700'
+                                }`}
+                              >
+                                {timeStr}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
                     ) : (
-                      watchDate &&
-                      availableTimesForSelectedDate.length === 0 && (
+                      watchDate && (
                         <p className="text-xs text-neutral-500">
                           Không có khung giờ rảnh khả dụng trong ngày{' '}
                           <span className="font-medium text-neutral-700 tabular-nums">
@@ -935,7 +1049,7 @@ export const CreateBookingPage = () => {
                   </p>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-neutral-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#edf3fc]">
                   <FormField
                     label="Ngày thực hiện"
                     htmlFor="bookingDate"
@@ -973,15 +1087,20 @@ export const CreateBookingPage = () => {
               </div>
 
               {/* Bước 3: Địa chỉ & Người nhận */}
-              <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-3">
-                  <h2 className="font-display font-bold text-lg text-ink">
-                    Địa chỉ & Thông tin liên hệ
-                  </h2>
+              <div className="nestify-card p-6 sm:p-7 space-y-4">
+                <div className="flex items-center justify-between gap-3 border-b border-[#edf3fc] pb-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="nestify-icon-tile flex h-8 w-8 items-center justify-center text-xs font-bold tabular-nums">
+                      03
+                    </span>
+                    <h2 className="font-display font-bold text-lg text-ink">
+                      Địa chỉ & Thông tin liên hệ
+                    </h2>
+                  </div>
                   {!isLoadingAddresses && savedAddresses.length === 0 && (
                     <Link
                       to="/customer/addresses"
-                      className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
+                      className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
                     >
                       Lưu địa chỉ trong sổ địa chỉ
                     </Link>
@@ -989,20 +1108,20 @@ export const CreateBookingPage = () => {
                 </div>
 
                 {savedAddresses.length > 0 && (
-                  <div className="space-y-2.5 pb-4 border-b border-neutral-100">
+                  <div className="space-y-2.5 pb-4 border-b border-[#edf3fc]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-neutral-600">
+                      <span className="text-xs font-semibold text-neutral-600">
                         Chọn từ sổ địa chỉ
                       </span>
                       <Link
                         to="/customer/addresses"
-                        className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0"
+                        className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
                       >
                         Quản lý sổ địa chỉ
                       </Link>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {savedAddresses.map((addr) => {
                         const isSelected =
                           Number(selectedAddressId) === Number(addr.id)
@@ -1020,14 +1139,14 @@ export const CreateBookingPage = () => {
                             type="button"
                             onClick={() => handleSelectSavedAddress(addr)}
                             aria-pressed={isSelected}
-                            className={`p-3 text-left rounded-md border transition-colors cursor-pointer space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                            className={`p-3.5 text-left rounded-[6px] border transition-[border-color,background-color,transform] duration-150 active:scale-[0.99] cursor-pointer space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                               isSelected
-                                ? 'border-primary-500 bg-primary-50/40 ring-1 ring-primary-500'
-                                : 'border-neutral-200 bg-white hover:border-neutral-300'
+                                ? 'nestify-slot-selected border-primary-600 bg-[#f4f8ff] ring-1 ring-primary-500/35'
+                                : 'border-[#dce7f5] bg-white hover:border-primary-300 hover:bg-[#f8fbff]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 min-w-0">
-                              <span className="text-xs font-semibold text-ink truncate">
+                              <span className="text-xs font-bold text-ink truncate">
                                 {addr.label}
                               </span>
                               {addr.isDefault && (
@@ -1060,10 +1179,10 @@ export const CreateBookingPage = () => {
                         type="button"
                         onClick={handleSwitchToManualAddress}
                         aria-pressed={selectedAddressId === null}
-                        className={`p-3 text-left rounded-md border border-dashed transition-colors cursor-pointer flex items-center gap-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                        className={`p-3.5 text-left rounded-[6px] border border-dashed transition-colors duration-150 cursor-pointer flex items-center gap-2 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                           selectedAddressId === null
-                            ? 'border-primary-500 bg-primary-50/40 text-primary-700 ring-1 ring-primary-500'
-                            : 'border-neutral-300 bg-white text-neutral-600 hover:border-neutral-400 hover:text-ink'
+                            ? 'border-primary-600 bg-[#f4f8ff] text-primary-700 ring-1 ring-primary-500/35'
+                            : 'border-[#c8dbf5] bg-white text-neutral-600 hover:border-primary-400 hover:text-primary-700'
                         }`}
                       >
                         <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1074,7 +1193,7 @@ export const CreateBookingPage = () => {
                 )}
 
                 {showManualAddressFields && (
-                  <div className="space-y-4">
+                  <div className="nestify-panel-switch space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField
                         label="Họ và tên người nhận"
@@ -1184,24 +1303,28 @@ export const CreateBookingPage = () => {
                     id="customerNote"
                     rows={2}
                     placeholder="Ghi chú thêm về thiết bị hoặc yêu cầu đặc biệt..."
-                    className="w-full rounded-md border border-neutral-300 px-3.5 py-2.5 text-sm font-sans text-ink outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    className="w-full rounded-[6px] border border-[#dce7f5] px-3.5 py-2.5 text-sm font-sans text-ink outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                   />
                 </FormField>
               </div>
             </div>
 
             {/* Cột phải: Tóm tắt đơn */}
-            <div className="lg:col-span-5 sticky top-20 space-y-4">
-              <div className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-5">
-                <h3 className="font-display font-bold text-lg text-ink border-b border-neutral-100 pb-3">
+            <div className="lg:col-span-5 sticky top-20 space-y-4 nestify-section-enter" style={{ animationDelay: '75ms' }}>
+              <SpotlightCard
+                interactive={false}
+                topAccent
+                className="is-active p-6 sm:p-7 space-y-5"
+              >
+                <h3 className="font-display font-bold text-lg text-ink border-b border-[#edf3fc] pb-3.5">
                   Tóm tắt đơn đặt lịch
                 </h3>
 
-                <div className="space-y-1">
-                  <p className="text-xs text-neutral-500">
+                <div className="space-y-1.5">
+                  <span className="inline-block text-xs font-semibold text-primary-600">
                     {selectedService.categoryName || 'Dịch vụ'}
-                  </p>
-                  <h4 className="font-semibold text-ink text-sm leading-snug">
+                  </span>
+                  <h4 className="font-bold text-ink text-base leading-snug">
                     {selectedService.title}
                   </h4>
                   <p className="text-xs text-neutral-500">
@@ -1212,68 +1335,66 @@ export const CreateBookingPage = () => {
                         'Nhà cung cấp'}
                     </strong>
                   </p>
-                  <p className="text-xs text-neutral-500 tabular-nums">
-                    Thời lượng dự kiến: {effectiveDuration} phút
-                  </p>
                 </div>
 
                 {appointmentRange && (
-                  <div className="border-t border-neutral-100 pt-4 text-xs space-y-1.5">
+                  <div
+                    key={appointmentRange.startStr}
+                    className="nestify-value-tick border-t border-[#edf3fc] pt-4 text-xs space-y-1.5"
+                  >
                     <div className="flex items-center gap-1.5 text-neutral-700">
                       <Clock
-                        className="w-3.5 h-3.5 text-neutral-400 shrink-0"
+                        className="w-3.5 h-3.5 text-primary-500 shrink-0"
                         aria-hidden="true"
                       />
-                      <span className="text-neutral-500">Bắt đầu:</span>
-                      <strong className="text-ink tabular-nums">
+                      <span className="text-neutral-500">Giờ hẹn bắt đầu:</span>
+                      <strong className="text-primary-700 tabular-nums">
                         {appointmentRange.startStr}
-                      </strong>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-neutral-700 pl-5">
-                      <span className="text-neutral-500">Dự kiến xong:</span>
-                      <strong className="text-ink tabular-nums">
-                        {appointmentRange.endStr}
                       </strong>
                     </div>
                   </div>
                 )}
 
-                <div className="border-t border-neutral-100 pt-4 space-y-2.5 text-sm">
+                <div className="border-t border-[#edf3fc] pt-4 space-y-2.5 text-sm">
                   <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Tổng giá dịch vụ</span>
-                    <span className="font-semibold text-ink text-base tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(pricing.total)}
-                    </span>
+                    <CountUpVnd
+                      value={pricing.total}
+                      className="font-bold text-ink text-base whitespace-nowrap shrink-0"
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Tiền cọc giữ lịch (30%)</span>
-                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(pricing.deposit)}
-                    </span>
+                    <CountUpVnd
+                      value={pricing.deposit}
+                      className="font-semibold text-primary-700 whitespace-nowrap shrink-0"
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-3 text-neutral-600">
                     <span>Phần còn lại khi hoàn thành</span>
-                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap shrink-0">
-                      {formatVnd(pricing.balance)}
-                    </span>
+                    <CountUpVnd
+                      value={pricing.balance}
+                      className="font-semibold text-ink whitespace-nowrap shrink-0"
+                    />
                   </div>
                 </div>
 
-                <div className="border-t border-neutral-100 pt-4 text-xs text-neutral-500 leading-relaxed space-y-1">
-                  <p className="font-medium text-neutral-700">
-                    Chính sách đặt cọc
+                {/* Soft blue policy callout */}
+                <div className="nestify-note p-4 text-xs text-neutral-700 leading-relaxed space-y-1.5">
+                  <p className="font-semibold text-primary-900">
+                    Lưu ý chính sách đặt cọc
                   </p>
                   <p>
                     • Sau khi nhà cung cấp chấp nhận đơn, đặt cọc 30% (
-                    <span className="tabular-nums">{formatVnd(pricing.deposit)}</span>).
+                    <strong className="tabular-nums text-ink">{formatVnd(pricing.deposit)}</strong>).
                   </p>
                   <p>• Nhà cung cấp từ chối hoặc hủy đơn: hoàn 100% tiền cọc.</p>
                   <p>• Khách hủy trước giờ hẹn từ 30 phút: hoàn 50% tiền cọc.</p>
                 </div>
 
-                <div className="pt-2">
+                <div className="pt-1">
                   <Button
                     type="submit"
                     variant="primary"
@@ -1284,7 +1405,7 @@ export const CreateBookingPage = () => {
                     Xác nhận & Gửi yêu cầu đặt lịch
                   </Button>
                 </div>
-              </div>
+              </SpotlightCard>
             </div>
           </div>
         </form>

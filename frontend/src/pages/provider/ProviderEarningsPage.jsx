@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  RefreshCw,
-  Calendar,
   AlertCircle,
   AlertTriangle,
   Landmark,
@@ -30,6 +28,7 @@ import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInputVi } from '../../components/ui/DateInputVi'
 import { FormField } from '../../components/ui/FormField'
 import { formatDateTimeVi } from '../../lib/date'
 
@@ -75,7 +74,7 @@ const ProviderBankAccountForm = ({ initialBank, onCancel, onSaved }) => {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="pt-4 mt-4 border-t border-neutral-200 space-y-4"
+      className="pt-4 mt-4 border-t border-[#e1ebf7] space-y-4"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <FormField
@@ -526,57 +525,59 @@ export const ProviderEarningsPage = () => {
     bankAccount.bankCode
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">Thu nhập</h1>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-          onClick={triggerReload}
-          disabled={summaryLoading}
-        >
-          Làm mới
-        </Button>
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="nestify-section-enter">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+          Thu nhập & Chi trả
+        </h1>
+        <p className="text-sm text-neutral-500 mt-1">
+          Theo dõi thu nhập từng đơn đã chốt đối soát, tài khoản nhận tiền và lịch sử chuyển khoản.
+        </p>
       </div>
 
       {/* Tài khoản ngân hàng nhận tiền */}
-      <section className="bg-white border border-neutral-200 rounded-md p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Landmark className="w-4 h-4 text-primary-600 shrink-0" />
-              <h2 className="text-sm font-semibold text-ink">
-                Tài khoản ngân hàng nhận tiền
-              </h2>
-              {!bankLoading && bankAccount && (
-                <StatusBadge
-                  status={bankAccount.bankVerificationStatus}
-                  configMap={BANK_VERIFICATION_CONFIG}
-                />
+      <section
+        className={`nestify-section-enter p-5 sm:p-6 ${
+          !bankLoading && !hasBankAccount ? 'nestify-note' : 'nestify-card'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="nestify-icon-tile w-10 h-10 flex items-center justify-center shrink-0 mt-0.5">
+              <Landmark className="w-4 h-4" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-sm font-bold text-ink">
+                  Tài khoản ngân hàng nhận tiền
+                </h2>
+                {!bankLoading && bankAccount && (
+                  <StatusBadge
+                    status={bankAccount.bankVerificationStatus}
+                    configMap={BANK_VERIFICATION_CONFIG}
+                  />
+                )}
+              </div>
+
+              {bankLoading ? (
+                <div className="h-4 w-56 bg-[#eaf2fe] rounded-md animate-pulse" />
+              ) : hasBankAccount ? (
+                <p className="text-sm text-neutral-700">
+                  <strong className="text-ink">{bankAccount.bankCode}</strong> ·{' '}
+                  <span className="font-mono tabular-nums">
+                    {bankAccount.maskedAccountNumber}
+                  </span>{' '}
+                  ·{' '}
+                  <span className="uppercase">
+                    {bankAccount.accountHolderName}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Khai báo tài khoản ngân hàng để nền tảng xác minh và chuyển khoản chi trả cho các đơn hoàn thành.
+                </p>
               )}
             </div>
-
-            {bankLoading ? (
-              <div className="h-4 w-56 bg-neutral-100 rounded animate-pulse" />
-            ) : hasBankAccount ? (
-              <p className="text-sm text-neutral-700">
-                <strong className="text-ink">{bankAccount.bankCode}</strong> ·{' '}
-                <span className="font-mono tabular-nums">
-                  {bankAccount.maskedAccountNumber}
-                </span>{' '}
-                ·{' '}
-                <span className="uppercase">
-                  {bankAccount.accountHolderName}
-                </span>
-              </p>
-            ) : (
-              <p className="text-xs text-neutral-500">
-                Khai báo tài khoản ngân hàng để nhận tiền chi trả cho các đơn hoàn thành.
-              </p>
-            )}
           </div>
 
           {!isEditingBank && (
@@ -584,6 +585,7 @@ export const ProviderEarningsPage = () => {
               type="button"
               variant={hasBankAccount ? 'secondary' : 'primary'}
               size="sm"
+              className="shrink-0"
               onClick={() => setIsEditingBank(true)}
             >
               {hasBankAccount ? 'Đổi tài khoản' : 'Khai báo tài khoản'}
@@ -604,46 +606,44 @@ export const ProviderEarningsPage = () => {
         )}
       </section>
 
-      {/* Bộ lọc theo kỳ */}
+      {/* Bộ lọc theo kỳ — chuẩn dd/MM/yyyy */}
       <form
         onSubmit={handleApplyFilter}
-        className="bg-white border border-neutral-200 rounded-md p-4 flex flex-col md:flex-row md:items-end gap-3"
+        className="nestify-card nestify-section-enter p-5 flex flex-col md:flex-row md:items-end gap-3.5"
       >
-        <div className="flex-1 min-w-[160px]">
+        <div className="flex-1 min-w-[180px]">
           <label
             htmlFor="earnings-from"
-            className="block text-xs font-medium text-neutral-600 mb-1"
+            className="block text-xs font-semibold text-neutral-600 mb-1.5"
           >
             Từ ngày
           </label>
-          <Input
+          <DateInputVi
             id="earnings-from"
-            type="date"
             max={toInput || undefined}
             value={fromInput}
-            onChange={(e) => setFromInput(e.target.value)}
-            leftIcon={<Calendar className="w-4 h-4" />}
+            onChange={(nextIso) => setFromInput(nextIso)}
+            placeholder="dd/mm/yyyy"
           />
         </div>
 
-        <div className="flex-1 min-w-[160px]">
+        <div className="flex-1 min-w-[180px]">
           <label
             htmlFor="earnings-to"
-            className="block text-xs font-medium text-neutral-600 mb-1"
+            className="block text-xs font-semibold text-neutral-600 mb-1.5"
           >
             Đến ngày
           </label>
-          <Input
+          <DateInputVi
             id="earnings-to"
-            type="date"
             min={fromInput || undefined}
             value={toInput}
-            onChange={(e) => setToInput(e.target.value)}
-            leftIcon={<Calendar className="w-4 h-4" />}
+            onChange={(nextIso) => setToInput(nextIso)}
+            placeholder="dd/mm/yyyy"
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button type="submit" variant="primary" size="md">
             Lọc theo kỳ
           </Button>
@@ -660,9 +660,9 @@ export const ProviderEarningsPage = () => {
         </div>
       </form>
 
-      {/* Tổng quan thu nhập */}
+      {/* Tổng quan thu nhập — thanh 4 cột đồng nhất, không màu mè */}
       {summaryError ? (
-        <div className="bg-white border border-neutral-200 rounded-md p-6 text-center space-y-3">
+        <div className="nestify-card p-8 text-center space-y-3">
           <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
           <p className="text-sm text-neutral-700">{summaryError}</p>
           <Button
@@ -675,18 +675,11 @@ export const ProviderEarningsPage = () => {
           </Button>
         </div>
       ) : summaryLoading || !summary ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-24 bg-white border border-neutral-200 rounded-md animate-pulse"
-            />
-          ))}
-        </div>
+        <div className="nestify-card h-28 animate-pulse" />
       ) : (
         <>
           {summary.onHoldCount > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-md p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-2.5 text-sm text-amber-900">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                 <span>
@@ -704,58 +697,57 @@ export const ProviderEarningsPage = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                label: 'Đã thực nhận',
-                value: formatVnd(summary.paidVnd),
-                tone: 'text-emerald-700',
-              },
-              {
-                label: 'Đang chuyển khoản',
-                value: formatVnd(summary.inTransitVnd),
-                tone: summary.inTransitVnd > 0 ? 'text-amber-700' : 'text-ink',
-              },
-              {
-                label: 'Còn chờ nhận',
-                value: formatVnd(summary.outstandingVnd),
-                tone:
-                  summary.outstandingVnd < 0
-                    ? 'text-red-600'
-                    : summary.outstandingVnd > 0
-                      ? 'text-primary-600'
-                      : 'text-ink',
-              },
-              {
-                label: 'Thu nhập dự kiến',
-                value: formatVnd(summary.expectedVnd),
-                tone: 'text-sky-700',
-              },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="bg-white border border-neutral-200 rounded-md p-4 space-y-1.5"
-              >
-                <p className="text-xs text-neutral-500">{card.label}</p>
-                <p className={`text-xl font-bold tabular-nums ${card.tone}`}>
-                  {card.value}
-                </p>
-              </div>
-            ))}
-          </div>
+          <section className="nestify-card nestify-section-enter overflow-hidden">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#edf3fc]">
+              {[
+                {
+                  label: 'Đã thực nhận',
+                  value: formatVnd(summary.paidVnd),
+                  tone: summary.paidVnd > 0 ? 'text-primary-700' : 'text-ink',
+                },
+                {
+                  label: 'Đang chuyển khoản',
+                  value: formatVnd(summary.inTransitVnd),
+                  tone: 'text-ink',
+                },
+                {
+                  label: 'Còn chờ nhận',
+                  value: formatVnd(summary.outstandingVnd),
+                  tone:
+                    summary.outstandingVnd < 0 ? 'text-red-600' : 'text-ink',
+                },
+                {
+                  label: 'Thu nhập dự kiến',
+                  value: formatVnd(summary.expectedVnd),
+                  tone: 'text-ink',
+                },
+              ].map((card) => (
+                <div key={card.label} className="p-5 sm:p-6 space-y-1.5">
+                  <p className="text-xs font-medium text-neutral-500">
+                    {card.label}
+                  </p>
+                  <p
+                    className={`font-display text-2xl font-bold tabular-nums ${card.tone}`}
+                  >
+                    {card.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
         </>
       )}
 
       {/* Tabs Đơn đã chốt & Lịch sử nhận tiền */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-neutral-200">
+      <section className="space-y-4 nestify-section-enter" style={{ animationDelay: '60ms' }}>
+        <div className="flex items-center gap-1 border-b border-[#e1ebf7]">
           <button
             type="button"
             onClick={() => setActiveTab('bookings')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
               activeTab === 'bookings'
-                ? 'border-primary-600 text-primary-600 font-semibold'
-                : 'border-transparent text-neutral-600 hover:text-ink'
+                ? 'border-primary-600 text-primary-700 font-bold'
+                : 'border-transparent text-neutral-600 font-medium hover:text-ink'
             }`}
           >
             Đơn đã chốt
@@ -763,10 +755,10 @@ export const ProviderEarningsPage = () => {
           <button
             type="button"
             onClick={() => setActiveTab('payouts')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
               activeTab === 'payouts'
-                ? 'border-primary-600 text-primary-600 font-semibold'
-                : 'border-transparent text-neutral-600 hover:text-ink'
+                ? 'border-primary-600 text-primary-700 font-bold'
+                : 'border-transparent text-neutral-600 font-medium hover:text-ink'
             }`}
           >
             Lịch sử nhận tiền
@@ -796,8 +788,8 @@ export const ProviderEarningsPage = () => {
             onPageChange={(nextPage) => setCurrentPage(nextPage)}
           />
         ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {PAYOUT_FILTER_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -806,10 +798,10 @@ export const ProviderEarningsPage = () => {
                     setPayoutStatus(tab.key)
                     setPayoutPage(0)
                   }}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                     payoutStatus === tab.key
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                      : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                   }`}
                 >
                   {tab.label}

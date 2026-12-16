@@ -105,9 +105,9 @@ export const BookingReviewSection = ({ bookingId }) => {
   return (
     <section
       id="review"
-      className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-4 scroll-mt-24"
+      className="nestify-card nestify-section-enter p-6 space-y-4 scroll-mt-24"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-2">
+      <div className="flex items-center justify-between gap-3 border-b border-[#edf3fc] pb-2.5">
         <h2 className="font-display font-bold text-base text-ink">
           Đánh giá dịch vụ
         </h2>

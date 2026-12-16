@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
-  RefreshCw,
   TimerOff,
   Eye,
   CheckCircle2,
@@ -242,53 +241,43 @@ export const AdminBookingsPage = () => {
       title: 'Thao tác',
       align: 'right',
       render: (row) => (
-        <Link to={`/admin/bookings/${row.id}`}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<Eye className="w-4 h-4" />}
-          >
-            Chi tiết
-          </Button>
+        <Link
+          to={`/admin/bookings/${row.id}`}
+          className="inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-primary-700 hover:bg-[#f0f6ff] transition-colors"
+        >
+          <Eye className="w-4 h-4" />
+          <span>Chi tiết</span>
         </Link>
       ),
     },
   ]
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-ink">
-          Quản lý đơn hàng
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            leftIcon={<RefreshCw className="w-4 h-4" />}
-            onClick={loadBookings}
-            disabled={isLoading}
-          >
-            Làm mới
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            leftIcon={<TimerOff className="w-4 h-4" />}
-            isLoading={isExpiring}
-            onClick={handleTriggerExpire}
-          >
-            Quét đơn quá hạn
-          </Button>
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
+            Quản lý đơn hàng
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Theo dõi toàn bộ đơn đặt lịch, kiểm tra đối soát và xử lý đơn quá hạn.
+          </p>
         </div>
+
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          leftIcon={<TimerOff className="w-4 h-4" />}
+          isLoading={isExpiring}
+          onClick={handleTriggerExpire}
+        >
+          Quét đơn quá hạn
+        </Button>
       </div>
 
       {expireResult && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-md p-4 flex items-start justify-between gap-4">
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200/80 p-4 flex items-start justify-between gap-4">
           <div className="flex items-start gap-2.5 text-sm text-emerald-800">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
             <div className="space-y-1">
@@ -312,8 +301,8 @@ export const AdminBookingsPage = () => {
         </div>
       )}
 
-      <div className="bg-white border border-neutral-200 rounded-md p-4 space-y-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.key
             return (
@@ -324,10 +313,10 @@ export const AdminBookingsPage = () => {
                   setStatusFilter(tab.key)
                   setCurrentPage(0)
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:text-ink'
+                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 {tab.label}
@@ -389,17 +378,19 @@ export const AdminBookingsPage = () => {
         </form>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={pageData.items}
-        isLoading={isLoading}
-        error={errorMessage}
-        onRetry={loadBookings}
-        emptyTitle="Chưa có đơn đặt lịch nào"
-        emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
-        pagination={pageData}
-        onPageChange={(nextPage) => setCurrentPage(nextPage)}
-      />
+      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
+        <DataTable
+          columns={columns}
+          data={pageData.items}
+          isLoading={isLoading}
+          error={errorMessage}
+          onRetry={loadBookings}
+          emptyTitle="Chưa có đơn đặt lịch nào"
+          emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+          pagination={pageData}
+          onPageChange={(nextPage) => setCurrentPage(nextPage)}
+        />
+      </div>
     </div>
   )
 }

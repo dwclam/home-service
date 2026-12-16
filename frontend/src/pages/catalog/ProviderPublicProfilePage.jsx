@@ -3,8 +3,8 @@ import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   MapPin,
   ShieldCheck,
-  Clock,
   ArrowLeft,
+  ArrowRight,
   MessageCircle,
   LogIn,
 } from 'lucide-react'
@@ -19,6 +19,10 @@ import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
+import {
+  SpotlightCard,
+  StaggerItem,
+} from '../../components/motion/MotionPrimitives'
 
 const formatVnd = (amount) => {
   return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
@@ -42,14 +46,14 @@ function ProviderServiceCardMedia({ service, serviceId }) {
       to={`/services/${serviceId}`}
       tabIndex={-1}
       aria-hidden="true"
-      className="block aspect-[16/10] w-full overflow-hidden border-b border-neutral-100 bg-neutral-50"
+      className="nestify-media-frame block aspect-[16/10] w-full border-b border-[#edf3fc] bg-[#f4f8ff]"
     >
       <img
         src={imageSrc}
         alt=""
         loading="lazy"
         onError={() => setFailedSrc(imageSrc)}
-        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        className="nestify-media-img w-full h-full object-cover"
       />
     </Link>
   )
@@ -159,7 +163,7 @@ export const ProviderPublicProfilePage = () => {
 
   if (showLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 font-sans">
+      <div className="flex-1 flex items-center justify-center py-24 font-sans">
         <p className="text-sm text-neutral-500">Đang tải hồ sơ nhà cung cấp...</p>
       </div>
     )
@@ -167,16 +171,18 @@ export const ProviderPublicProfilePage = () => {
 
   if (needsCustomerLogin) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center">
-        <div className="max-w-md w-full bg-white p-8 rounded-md border border-neutral-200 shadow-xs space-y-4">
-          <LogIn className="w-8 h-8 text-primary-500 mx-auto" aria-hidden="true" />
+      <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 font-sans text-center">
+        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 sm:p-10 space-y-4">
+          <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
+            <LogIn className="w-6 h-6" aria-hidden="true" />
+          </div>
           <h2 className="text-xl font-bold font-display text-ink">
             Đăng nhập để xem hồ sơ nhà cung cấp
           </h2>
-          <p className="text-sm text-neutral-500 leading-relaxed">
+          <p className="text-sm text-neutral-600 leading-relaxed">
             Vui lòng đăng nhập bằng tài khoản Khách hàng để xem hồ sơ đối tác và danh sách dịch vụ đang cung cấp.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
             <Button
               type="button"
               variant="primary"
@@ -203,20 +209,22 @@ export const ProviderPublicProfilePage = () => {
 
   if (!provider) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 font-sans text-center space-y-4">
-        <h2 className="text-xl font-bold font-display text-ink">
-          Không tìm thấy Nhà cung cấp
-        </h2>
-        <p className="text-sm text-neutral-500 max-w-sm">
-          Nhà cung cấp không tồn tại hoặc đã tạm dừng hoạt động trên hệ thống.
-        </p>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => navigate('/services')}
-        >
-          Khám phá dịch vụ khác
-        </Button>
+      <div className="flex-1 flex flex-col items-center justify-center py-20 px-4 font-sans text-center">
+        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 space-y-4">
+          <h2 className="text-xl font-bold font-display text-ink">
+            Không tìm thấy Nhà cung cấp
+          </h2>
+          <p className="text-sm text-neutral-600">
+            Nhà cung cấp không tồn tại hoặc đã tạm dừng hoạt động trên hệ thống.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => navigate('/services')}
+          >
+            Khám phá dịch vụ khác
+          </Button>
+        </div>
       </div>
     )
   }
@@ -224,13 +232,13 @@ export const ProviderPublicProfilePage = () => {
   const initialLetter = (provider.businessName || 'N').trim().charAt(0).toUpperCase()
 
   return (
-    <div className="min-h-screen bg-neutral-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="max-w-7xl mx-auto space-y-7">
         {/* Navigation Breadcrumb */}
-        <div>
+        <div className="nestify-section-enter">
           <Link
             to="/services"
-            className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-primary-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-primary-600 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại danh sách dịch vụ</span>
@@ -238,7 +246,11 @@ export const ProviderPublicProfilePage = () => {
         </div>
 
         {/* Provider Profile Header Card */}
-        <div className="bg-white p-6 sm:p-8 rounded-md border border-neutral-200 shadow-xs space-y-5">
+        <SpotlightCard
+          interactive={false}
+          topAccent
+          className="is-active nestify-section-enter p-6 sm:p-8 space-y-5"
+        >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0 flex-1">
               {/* Avatar / Logo */}
@@ -246,7 +258,7 @@ export const ProviderPublicProfilePage = () => {
                 const logoSrc = provider.logoUrl || ''
                 const showLogo = Boolean(logoSrc) && failedLogoUrl !== logoSrc
                 return (
-                  <div className="w-20 h-20 rounded-full overflow-hidden bg-primary-500 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0 border border-neutral-200">
+                  <div className="w-20 h-20 rounded-[6px] overflow-hidden bg-primary-600 text-white font-display font-bold text-3xl flex items-center justify-center shrink-0 ring-1 ring-[#dce7f5]">
                     {showLogo ? (
                       <img
                         src={logoSrc}
@@ -264,7 +276,7 @@ export const ProviderPublicProfilePage = () => {
               {/* Provider Basic Info */}
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
+                  <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink">
                     {provider.businessName}
                   </h1>
                   <StatusText
@@ -276,7 +288,7 @@ export const ProviderPublicProfilePage = () => {
 
                 {provider.address && (
                   <p className="text-sm text-neutral-600 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <MapPin className="w-4 h-4 text-primary-500/80 shrink-0" />
                     <span>{provider.address}</span>
                     {provider.city && <span className="text-neutral-400">({provider.city})</span>}
                   </p>
@@ -301,15 +313,15 @@ export const ProviderPublicProfilePage = () => {
 
           {/* Bio / Giới thiệu năng lực */}
           {provider.bio && (
-            <div className="border-t border-neutral-100 pt-4 text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
+            <div className="border-t border-[#edf3fc] pt-4 text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
               <p>{provider.bio}</p>
             </div>
           )}
-        </div>
+        </SpotlightCard>
 
         {/* Danh sách các gói dịch vụ của NCC này */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
+        <div className="space-y-5 nestify-section-enter" style={{ animationDelay: '70ms' }}>
+          <div className="flex items-center justify-between border-b border-[#e1ebf7] pb-3.5">
             <div>
               <h2 className="text-xl font-display font-bold text-ink tabular-nums">
                 Các gói dịch vụ đang cung cấp ({services.length})
@@ -318,61 +330,56 @@ export const ProviderPublicProfilePage = () => {
           </div>
 
           {services.length === 0 ? (
-            <div className="bg-white p-8 rounded-md border border-neutral-200 text-center text-sm text-neutral-500">
+            <div className="nestify-card p-10 text-center text-sm text-neutral-500">
               Nhà cung cấp hiện chưa có gói dịch vụ nào đang mở bán.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {services.map((service) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {services.map((service, index) => {
                 const sId = service.id || service.serviceId
                 return (
-                  <article
-                    key={sId}
-                    className="group bg-white rounded-lg border border-neutral-200 hover:border-neutral-300 transition-colors flex flex-col overflow-hidden"
-                  >
-                    <ProviderServiceCardMedia service={service} serviceId={sId} />
+                  <StaggerItem key={sId} index={index}>
+                    <SpotlightCard
+                      as="article"
+                      topAccent
+                      className="group flex h-full flex-col overflow-hidden"
+                    >
+                      <ProviderServiceCardMedia service={service} serviceId={sId} />
 
-                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                          <span className="truncate font-medium">
-                            {service.categoryName || 'Dịch vụ'}
-                          </span>
-                          {service.durationMinutes != null && (
-                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
-                              <Clock
-                                className="h-3.5 w-3.5 text-neutral-400"
-                                aria-hidden="true"
-                              />
-                              ~{service.durationMinutes} phút
+                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate font-semibold text-primary-600">
+                              {service.categoryName || 'Dịch vụ'}
                             </span>
-                          )}
+                          </div>
+
+                          <h3 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
+                            <Link
+                              to={`/services/${sId}`}
+                              className="hover:text-primary-600 transition-colors"
+                            >
+                              {service.title}
+                            </Link>
+                          </h3>
                         </div>
 
-                        <h3 className="line-clamp-2 min-h-[2.75rem] text-[15px] font-semibold leading-snug text-ink">
+                        <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between gap-3">
+                          <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
+                            {formatVnd(service.basePriceVnd)}
+                          </p>
+
                           <Link
-                            to={`/services/${sId}`}
-                            className="hover:text-primary-600 transition-colors"
+                            to={`/booking/new?serviceId=${sId}`}
+                            className="group/cta nestify-btn-sheen inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)] hover:bg-primary-700 active:scale-[0.985] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
                           >
-                            {service.title}
+                            <span>Đặt lịch</span>
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
                           </Link>
-                        </h3>
+                        </div>
                       </div>
-
-                      <div className="pt-3.5 border-t border-neutral-100 flex items-center justify-between gap-3">
-                        <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
-                          {formatVnd(service.basePriceVnd)}
-                        </p>
-
-                        <Link
-                          to={`/booking/new?serviceId=${sId}`}
-                          className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-primary-500 px-3.5 text-xs font-medium text-white hover:bg-primary-600 active:bg-primary-700 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
-                        >
-                          Đặt lịch
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
+                    </SpotlightCard>
+                  </StaggerItem>
                 )
               })}
             </div>

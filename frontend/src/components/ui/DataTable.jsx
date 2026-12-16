@@ -33,11 +33,11 @@ export const DataTable = ({
 
   return (
     <div
-      className={`bg-white border border-neutral-200 rounded-lg shadow-xs overflow-hidden font-sans ${className}`.trim()}
+      className={`nestify-card overflow-hidden font-sans ${className}`.trim()}
     >
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-16 px-4">
-          <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mb-3" />
           <p className="text-sm text-neutral-500 font-medium">
             Đang tải dữ liệu...
           </p>
@@ -72,7 +72,7 @@ export const DataTable = ({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50">
+                <tr className="border-b border-[#e1ebf7] bg-[#f8fbff]">
                   {columns.map((col) => (
                     <th
                       key={col.key || col.title}
@@ -89,11 +89,11 @@ export const DataTable = ({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 text-sm text-neutral-700">
+              <tbody className="divide-y divide-[#edf3fc] text-sm text-neutral-700">
                 {data.map((row, rowIndex) => (
                   <tr
                     key={getRowKey(row, rowIndex)}
-                    className="hover:bg-neutral-100/70 transition-colors duration-150"
+                    className="hover:bg-[#f8fbff] transition-colors duration-150"
                   >
                     {columns.map((col) => (
                       <td

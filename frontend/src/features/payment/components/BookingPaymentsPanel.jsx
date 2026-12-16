@@ -83,10 +83,10 @@ export const BookingPaymentsPanel = ({
   return (
     <section
       aria-labelledby="booking-payments-panel-heading"
-      className="bg-white p-6 rounded-md border border-neutral-200 shadow-xs space-y-5 font-sans"
+      className="nestify-card nestify-section-enter p-6 space-y-5 font-sans"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-neutral-100 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#edf3fc] pb-3.5">
         <div className="space-y-1">
           <h2
             id="booking-payments-panel-heading"

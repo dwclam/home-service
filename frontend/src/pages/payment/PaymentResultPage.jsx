@@ -27,6 +27,11 @@ import { BOOKING_STATUS, BOOKING_STATUS_CONFIG } from '../../constants/status'
 import { formatDateTimeVi } from '../../lib/date'
 import { Button } from '../../components/ui/Button'
 import { StatusText } from '../../components/ui/StatusText'
+import {
+  AnimatedCheckmark,
+  CountUpVnd,
+  SpotlightCard,
+} from '../../components/motion/MotionPrimitives'
 
 const POLL_INTERVAL_MS = 3000
 const MAX_POLL_ATTEMPTS = 10
@@ -360,8 +365,8 @@ export const PaymentResultPage = () => {
   // Thiếu hoặc sai định dạng paymentId (ví dụ returnStatus=unverified khi chữ ký không hợp lệ)
   if (!paymentId) {
     return (
-      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8 font-sans">
-        <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-5">
+      <div className="flex-1 py-14 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="nestify-card nestify-section-enter max-w-2xl mx-auto p-6 sm:p-8 space-y-5">
           <StatusText
             tone="danger"
             icon={XCircle}
@@ -393,8 +398,8 @@ export const PaymentResultPage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 flex flex-col items-center justify-center px-4 font-sans">
-        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
+      <div className="flex-1 flex flex-col items-center justify-center py-24 px-4 font-sans">
+        <Loader2 className="w-8 h-8 text-primary-600 animate-spin mb-3" />
         <p className="text-sm font-medium text-neutral-500">
           Đang kiểm tra trạng thái giao dịch...
         </p>
@@ -404,8 +409,8 @@ export const PaymentResultPage = () => {
 
   if (loadError || !payment) {
     return (
-      <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8 font-sans">
-        <div className="max-w-2xl mx-auto bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-5">
+      <div className="flex-1 py-14 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="nestify-card nestify-section-enter max-w-2xl mx-auto p-6 sm:p-8 space-y-5">
           <StatusText
             tone="danger"
             icon={XCircle}
@@ -565,36 +570,45 @@ export const PaymentResultPage = () => {
       : 'Đồng bộ trạng thái'
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="flex-1 py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-2xl mx-auto space-y-6">
-        <div className="bg-white border border-neutral-200 rounded-md shadow-xs p-6 sm:p-8 space-y-6">
+        <SpotlightCard
+          interactive={false}
+          topAccent
+          className="is-active nestify-section-enter p-7 sm:p-8 space-y-6"
+        >
           {/* Header trạng thái đã xác minh */}
-          <div className="space-y-2 border-b border-neutral-100 pb-5">
-            <StatusText
-              tone={statusIndicator.tone}
-              icon={statusIndicator.icon}
-              spin={statusIndicator.spin}
-              label={statusIndicator.label}
-            />
-            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
-              {heading}
-            </h1>
-            {summaryText && (
-              <p className="text-sm text-neutral-600 leading-relaxed">
-                {summaryText}
-              </p>
+          <div className="flex items-start gap-4 border-b border-[#edf3fc] pb-5">
+            {isAppliedSuccess && (
+              <AnimatedCheckmark size={52} className="mt-0.5" />
             )}
-            {isFailedOrExpired && !canRetryPayment && (
-              <p className="text-sm text-neutral-500">
-                {isBalance
-                  ? 'Đơn đặt lịch hiện không thể thanh toán phần còn lại.'
-                  : 'Đơn đặt lịch không còn trong thời hạn đặt cọc.'}
-              </p>
-            )}
+            <div className="space-y-2 min-w-0 flex-1">
+              <StatusText
+                tone={statusIndicator.tone}
+                icon={statusIndicator.icon}
+                spin={statusIndicator.spin}
+                label={statusIndicator.label}
+              />
+              <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
+                {heading}
+              </h1>
+              {summaryText && (
+                <p className="text-sm text-neutral-600 leading-relaxed">
+                  {summaryText}
+                </p>
+              )}
+              {isFailedOrExpired && !canRetryPayment && (
+                <p className="text-sm text-neutral-500">
+                  {isBalance
+                    ? 'Đơn đặt lịch hiện không thể thanh toán phần còn lại.'
+                    : 'Đơn đặt lịch không còn trong thời hạn đặt cọc.'}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Danh sách thông tin giao dịch phân tách bằng hairline */}
-          <div className="divide-y divide-neutral-100">
+          <div className="divide-y divide-[#edf3fc]">
             <InfoRow
               label="Loại thanh toán"
               value={isBalance ? 'Phần còn lại (70%)' : 'Tiền cọc (30%)'}
@@ -604,7 +618,13 @@ export const PaymentResultPage = () => {
             {isAppliedSuccess && (
               <InfoRow
                 label="Số tiền đã thanh toán"
-                value={formatVerifiedAmount(receivedAmountVnd)}
+                value={
+                  receivedAmountVnd != null ? (
+                    <CountUpVnd value={receivedAmountVnd} />
+                  ) : (
+                    formatVerifiedAmount(receivedAmountVnd)
+                  )
+                }
                 valueClassName="text-emerald-700 font-bold text-base tabular-nums"
               />
             )}
@@ -814,7 +834,7 @@ export const PaymentResultPage = () => {
               </div>
             )
           })()}
-        </div>
+        </SpotlightCard>
       </div>
     </div>
   )
