@@ -30,6 +30,20 @@ import { StatusText } from '../../components/ui/StatusText'
 
 const POLL_INTERVAL_MS = 3000
 const MAX_POLL_ATTEMPTS = 10
+const EXPIRY_POLL_INTERVAL_MS = 10_000
+const EXPIRY_POLL_WINDOW_MS = 90_000
+
+// Sau đợt kiểm tra ban đầu, chờ đến hạn rồi cho tác vụ nền ở backend thời gian xử lý.
+const getNextPollDelay = (expiresAtMs, attempts) => {
+  const initialDelay = attempts < MAX_POLL_ATTEMPTS ? POLL_INTERVAL_MS : null
+  if (!Number.isFinite(expiresAtMs)) return initialDelay
+
+  const remaining = expiresAtMs - Date.now()
+  if (remaining > 0) return Math.min(initialDelay ?? remaining, remaining)
+
+  const windowLeft = EXPIRY_POLL_WINDOW_MS + remaining
+  return windowLeft > 0 ? Math.min(EXPIRY_POLL_INTERVAL_MS, windowLeft) : null
+}
 
 const SYNCABLE_STATUSES = new Set([
   'CREATED',
@@ -83,6 +97,9 @@ export const PaymentResultPage = () => {
   const pollAttemptsRef = useRef(0)
 
   const isLoading = Boolean(paymentId) && loadedPaymentId !== paymentId
+  const isPendingVerification =
+    payment?.status === 'CREATED' || payment?.status === 'PENDING'
+  const expiresAt = payment?.expiresAt
 
   const triggerReload = () => {
     setLoadedPaymentId(null)
@@ -137,29 +154,51 @@ export const PaymentResultPage = () => {
     payment?.kind,
   ])
 
-  // Auto-polling an toàn (3s/lần, tối đa 10 lần = 30 giây) khi giao dịch đang chờ xác minh
+  // Chỉ đọc trạng thái từ backend. Việc tra cứu VNPay qua /sync do khách chủ động.
   useEffect(() => {
-    if (!paymentId || !payment || loadedPaymentId !== paymentId) return
-    if (payment.status !== 'CREATED' && payment.status !== 'PENDING') return
-    if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) return
+    if (!paymentId || loadedPaymentId !== paymentId || !isPendingVerification || isSyncing) {
+      return
+    }
 
+    const expiresAtMs = Date.parse(expiresAt)
     let isActive = true
-    const timer = setTimeout(async () => {
-      pollAttemptsRef.current += 1
+    let inFlight = false
+    let timer
+
+    function scheduleNextPoll() {
+      if (!isActive || document.hidden) return
+      const delay = getNextPollDelay(expiresAtMs, pollAttemptsRef.current)
+      if (delay === null) return
+      timer = setTimeout(() => {
+        pollAttemptsRef.current += 1
+        refreshPayment()
+      }, delay)
+    }
+
+    async function refreshPayment() {
+      clearTimeout(timer)
+      if (!isActive || document.hidden || inFlight) return
+      inFlight = true
       try {
         const latest = await getCustomerPaymentDetail(paymentId)
-        if (!isActive) return
-        setPayment(latest)
+        if (isActive) setPayment(latest)
       } catch {
-        // Bỏ qua lỗi tạm thời khi polling nền; khách vẫn có thể bấm Đồng bộ trạng thái
+        // Giữ kết quả gần nhất khi mạng lỗi và tiếp tục theo lịch.
+      } finally {
+        inFlight = false
+        scheduleNextPoll()
       }
-    }, POLL_INTERVAL_MS)
+    }
+
+    scheduleNextPoll()
+    document.addEventListener('visibilitychange', refreshPayment)
 
     return () => {
       isActive = false
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refreshPayment)
     }
-  }, [paymentId, payment, loadedPaymentId])
+  }, [paymentId, loadedPaymentId, isPendingVerification, isSyncing, expiresAt])
 
   // Đếm ngược khóa nút đồng bộ khi gặp 429 PAYMENT_SYNC_TOO_SOON
   useEffect(() => {
@@ -416,14 +455,12 @@ export const PaymentResultPage = () => {
     refundDueVnd,
     refundReason,
     environment,
-    expiresAt,
     gatewayPaidAt,
     succeededAt,
     failureReason,
   } = payment
 
   const isBalance = kind === 'BALANCE'
-  const isPendingVerification = status === 'CREATED' || status === 'PENDING'
   const isAppliedSuccess =
     status === 'SUCCEEDED' && allocationStatus === 'APPLIED'
   const isReturnRequired =
