@@ -2,20 +2,24 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   MapPin,
+  Clock,
+  Star,
+  CheckCircle2,
   Building,
   ShieldCheck,
   ArrowRight,
   CalendarCheck,
   ChevronRight,
   MessageCircle,
-  LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
   getCustomerServiceDetail,
   getCustomerServiceAvailableSlots,
+  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
+import { ServiceReviewsSection } from '../../features/catalog/components/ServiceReviewsSection'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
@@ -31,12 +35,11 @@ export const ServiceDetailPage = () => {
   const { serviceId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { isInitialized, isAuthenticated, account } = useAuthStore()
+  const { isAuthenticated, account } = useAuthStore()
 
   const [service, setService] = useState(null)
   const [availabilityData, setAvailabilityData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [authRequired, setAuthRequired] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [failedImageUrls, setFailedImageUrls] = useState({})
   const [failedProviderLogoUrl, setFailedProviderLogoUrl] = useState('')
@@ -49,28 +52,12 @@ export const ServiceDetailPage = () => {
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedTime, setSelectedTime] = useState('')
 
-  const canFetchCustomerService =
-    isInitialized &&
-    isAuthenticated &&
-    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
-
-  const needsCustomerLogin =
-    isInitialized &&
-    (!isAuthenticated ||
-      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
-      authRequired)
-
-  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
-
-  // Tải thông tin chi tiết dịch vụ và lịch rảnh
+  // Tải thông tin chi tiết dịch vụ và lịch rảnh công khai (mở cho cả khách chưa đăng nhập)
   useEffect(() => {
-    if (!canFetchCustomerService) return
-
     let isMounted = true
 
     Promise.resolve().then(() => {
       if (isMounted) {
-        setAuthRequired(false)
         setIsLoading(true)
       }
     })
@@ -81,19 +68,11 @@ export const ServiceDetailPage = () => {
     ])
       .then(([svc, avail]) => {
         if (!isMounted) return
-        setAuthRequired(false)
         setService(svc)
         setAvailabilityData(avail)
       })
       .catch((err) => {
         if (!isMounted) return
-        const status = err?.response?.status
-        if (status === 401 || status === 403) {
-          setAuthRequired(true)
-          setService(null)
-          setAvailabilityData(null)
-          return
-        }
         console.warn('Lỗi lấy dữ liệu dịch vụ:', err)
         toast.error('Không thể tải chi tiết dịch vụ.')
       })
@@ -104,7 +83,7 @@ export const ServiceDetailPage = () => {
     return () => {
       isMounted = false
     }
-  }, [serviceId, canFetchCustomerService])
+  }, [serviceId])
 
   // Nhóm các khoảng rảnh availableSlots theo ngày (YYYY-MM-DD theo giờ địa phương)
   const slotsByDate = useMemo(() => {
@@ -176,7 +155,7 @@ export const ServiceDetailPage = () => {
     return { total, deposit, balance }
   }, [service])
 
-  // Điều hướng sang trang Đặt lịch với thông tin đã chọn
+  // Điều hướng sang trang Đặt lịch với thông tin đã chọn (nếu khách chưa đăng nhập -> chuyển sang /login giữ nguyên lịch vừa chọn)
   const handleProceedToBooking = () => {
     if (!activeDate || !selectedTime) {
       toast.error('Vui lòng chọn ngày và khung giờ bạn muốn đặt lịch.')
@@ -184,11 +163,23 @@ export const ServiceDetailPage = () => {
     }
 
     const startsAtParam = `${activeDate}T${selectedTime}:00`
-    navigate(
-      `/booking/new?serviceId=${service.id || service.serviceId}&startsAt=${encodeURIComponent(
-        startsAtParam
-      )}&date=${activeDate}&time=${selectedTime}`
-    )
+    const bookingSearch = `?serviceId=${service.id || service.serviceId}&startsAt=${encodeURIComponent(
+      startsAtParam
+    )}&date=${activeDate}&time=${selectedTime}`
+
+    if (!isAuthenticated) {
+      navigate('/login', {
+        state: {
+          from: {
+            pathname: '/booking/new',
+            search: bookingSearch,
+          },
+        },
+      })
+      return
+    }
+
+    navigate(`/booking/new${bookingSearch}`)
   }
 
   const handleOpenChatWithProvider = async () => {
@@ -218,48 +209,10 @@ export const ServiceDetailPage = () => {
     }
   }
 
-  if (showLoading) {
+  if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center py-24 font-sans">
         <p className="text-sm text-neutral-500">Đang tải thông tin dịch vụ...</p>
-      </div>
-    )
-  }
-
-  if (needsCustomerLogin) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 font-sans text-center">
-        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 sm:p-10 space-y-4">
-          <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
-            <LogIn className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-xl font-bold font-display text-ink">
-            Đăng nhập để xem chi tiết dịch vụ
-          </h2>
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            Vui lòng đăng nhập bằng tài khoản Khách hàng để xem thông tin chi tiết, lịch rảnh và đặt dịch vụ này.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              className="w-full sm:w-auto"
-              onClick={() => navigate('/login', { state: { from: location } })}
-            >
-              Đăng nhập Khách hàng
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full sm:w-auto"
-              onClick={() => navigate('/services')}
-            >
-              Quay lại danh sách
-            </Button>
-          </div>
-        </div>
       </div>
     )
   }
@@ -393,11 +346,42 @@ export const ServiceDetailPage = () => {
                 <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink leading-tight">
                   {service.title}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-500">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-neutral-500">
+                  {Number(service.reviewCount || 0) > 0 && service.averageRating != null && (
+                    <a
+                      href="#service-reviews"
+                      className="inline-flex items-center gap-1 text-ink hover:text-primary-700 transition-colors tabular-nums"
+                    >
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+                      <strong className="font-bold">
+                        {Number(service.averageRating).toFixed(1)}
+                      </strong>
+                      <span className="text-neutral-500 underline underline-offset-2">
+                        ({service.reviewCount} đánh giá)
+                      </span>
+                    </a>
+                  )}
+                  {Number(service.completedBookingCount || 0) > 0 && (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums text-emerald-700 font-medium">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{service.completedBookingCount} đơn hoàn thành</span>
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-primary-500/80" />
                     <span>Khu vực: <strong className="text-ink">{service.providerCity || 'Toàn quốc'}</strong></span>
                   </span>
+                  {service.durationMinutes > 0 && (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Clock className="w-4 h-4 text-primary-500/80" />
+                      <span>
+                        Thời lượng dự kiến:{' '}
+                        <strong className="text-ink">
+                          {formatDurationVi(service.durationMinutes)}
+                        </strong>
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -479,6 +463,16 @@ export const ServiceDetailPage = () => {
                 </div>
               </div>
             </SpotlightCard>
+
+            {/* Khối Đánh giá công khai từ khách hàng đã sử dụng dịch vụ */}
+            <ServiceReviewsSection
+              key={service.id || serviceId}
+              serviceId={service.id || serviceId}
+              averageRating={service.averageRating}
+              reviewCount={service.reviewCount}
+              completedBookingCount={service.completedBookingCount}
+              ratingBreakdown={service.ratingBreakdown}
+            />
           </div>
 
           {/* Cột phải (5 cols) — Widget Xem Lịch Rảnh Thực Tế & Đặt Lịch (UC38) */}
@@ -619,7 +613,7 @@ export const ServiceDetailPage = () => {
                 )}
 
                 {/* Nút Đặt lịch */}
-                <div className="pt-1">
+                <div className="pt-1 space-y-2">
                   <Button
                     type="button"
                     variant="primary"
@@ -631,6 +625,11 @@ export const ServiceDetailPage = () => {
                   >
                     Tiếp tục đặt lịch
                   </Button>
+                  {!isAuthenticated && (
+                    <p className="text-center text-[11px] text-neutral-500">
+                      Bạn sẽ đăng nhập tài khoản Khách hàng ở bước tiếp theo để xác nhận đơn.
+                    </p>
+                  )}
                 </div>
               </div>
             </SpotlightCard>

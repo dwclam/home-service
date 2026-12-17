@@ -822,10 +822,10 @@ export const ProviderBookingsPage = () => {
         })}
       </div>
 
-      {/* Thanh bộ lọc tinh gọn: Tab chính + Dropdown lịch sử + Tìm kiếm (debounce) + Lọc ngày + Đổi chế độ xem */}
+      {/* Thanh bộ lọc cân đối 2 tầng: Hàng 1 nhóm trạng thái toàn chiều rộng, Hàng 2 tìm kiếm + công cụ đồng chiều cao */}
       <div className="nestify-card nestify-section-enter p-4 space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-          {/* Nhóm tab trạng thái */}
+        {/* Hàng 1: Toàn bộ tab trạng thái nằm gọn trên 1 hàng + tổng số đơn bên phải */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {PRIMARY_STATUS_TABS.map((tab) => {
               const active = statusFilter === tab.key
@@ -904,32 +904,41 @@ export const ProviderBookingsPage = () => {
             </div>
           </div>
 
-          {/* Công cụ bên phải: Tìm kiếm + Lọc theo ngày + Chế độ xem */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-            <div className="relative flex-1 sm:w-64">
-              <Input
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Tìm mã đơn, dịch vụ, SĐT, địa chỉ..."
-                leftIcon={<Search className="w-4 h-4" />}
-              />
-              {keyword && (
-                <button
-                  type="button"
-                  onClick={() => setKeyword('')}
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+          {!isLoading && !errorMessage && (
+            <span className="text-xs font-medium text-neutral-500 tabular-nums shrink-0">
+              {pageData.totalElements} đơn hàng
+            </span>
+          )}
+        </div>
 
+        {/* Hàng 2: Thanh tìm kiếm rộng rãi + nút Lọc ngày + chuyển chế độ xem đồng chiều cao h-10 */}
+        <div className="pt-3 border-t border-[#edf3fc] flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm mã đơn, dịch vụ, khách hàng, SĐT, địa chỉ..."
+              leftIcon={<Search className="w-4 h-4" />}
+              className={keyword ? 'pr-8' : ''}
+            />
+            {keyword && (
+              <button
+                type="button"
+                onClick={() => setKeyword('')}
+                aria-label="Xóa từ khóa tìm kiếm"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowDateFilter((prev) => !prev)}
               aria-expanded={showDateFilter}
-              className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                 showDateFilter || isDateFiltered
                   ? 'bg-primary-50 border border-primary-300 text-primary-700'
                   : 'bg-white border border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
@@ -940,7 +949,7 @@ export const ProviderBookingsPage = () => {
             </button>
 
             <div
-              className="inline-flex items-center rounded-lg border border-[#dce7f5] bg-[#f4f8ff] p-0.5 shrink-0"
+              className="inline-flex items-center h-10 rounded-lg border border-[#dce7f5] bg-[#f4f8ff] p-1 shrink-0"
               role="group"
               aria-label="Chế độ hiển thị danh sách đơn"
             >

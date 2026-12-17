@@ -2,18 +2,21 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   MapPin,
+  Clock,
   ShieldCheck,
   ArrowLeft,
   ArrowRight,
   MessageCircle,
-  LogIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
   getPublicProviderProfile,
   searchCustomerServices,
+  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
+import { ServiceCardMedia } from '../../features/catalog/components/ServiceCardMedia'
+import { ServiceTrustBadge } from '../../features/catalog/components/ServiceTrustBadge'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
@@ -28,71 +31,23 @@ const formatVnd = (amount) => {
   return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
 }
 
-function ProviderServiceCardMedia({ service, serviceId }) {
-  const imageSrc =
-    service.thumbnailUrl ||
-    service.image ||
-    service.images?.[0]?.imageUrl ||
-    ''
-  const [failedSrc, setFailedSrc] = useState('')
-  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc
-
-  if (!showImage) {
-    return null
-  }
-
-  return (
-    <Link
-      to={`/services/${serviceId}`}
-      tabIndex={-1}
-      aria-hidden="true"
-      className="nestify-media-frame block aspect-[16/10] w-full border-b border-[#edf3fc] bg-[#f4f8ff]"
-    >
-      <img
-        src={imageSrc}
-        alt=""
-        loading="lazy"
-        onError={() => setFailedSrc(imageSrc)}
-        className="nestify-media-img w-full h-full object-cover"
-      />
-    </Link>
-  )
-}
-
 export const ProviderPublicProfilePage = () => {
   const { providerId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { isInitialized, isAuthenticated, account } = useAuthStore()
+  const { isAuthenticated, account } = useAuthStore()
 
   const [provider, setProvider] = useState(null)
   const [services, setServices] = useState([])
   const [failedLogoUrl, setFailedLogoUrl] = useState('')
   const [isLoading, setIsLoading] = useState(true)
-  const [authRequired, setAuthRequired] = useState(false)
   const [isOpeningChat, setIsOpeningChat] = useState(false)
 
-  const canFetchProviderProfile =
-    isInitialized &&
-    isAuthenticated &&
-    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
-
-  const needsCustomerLogin =
-    isInitialized &&
-    (!isAuthenticated ||
-      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
-      authRequired)
-
-  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
-
   useEffect(() => {
-    if (!canFetchProviderProfile) return
-
     let isMounted = true
 
     Promise.resolve().then(() => {
       if (isMounted) {
-        setAuthRequired(false)
         setIsLoading(true)
       }
     })
@@ -103,7 +58,6 @@ export const ProviderPublicProfilePage = () => {
     ])
       .then(([prov, svcRes]) => {
         if (!isMounted) return
-        setAuthRequired(false)
         setProvider(prov)
         const rawItems = Array.isArray(svcRes?.items) ? svcRes.items : []
         const filteredItems = rawItems.filter(
@@ -115,13 +69,6 @@ export const ProviderPublicProfilePage = () => {
       })
       .catch((err) => {
         if (!isMounted) return
-        const status = err?.response?.status
-        if (status === 401 || status === 403) {
-          setAuthRequired(true)
-          setProvider(null)
-          setServices([])
-          return
-        }
         console.warn('Lỗi tải hồ sơ nhà cung cấp:', err)
         toast.error('Không thể tải hồ sơ nhà cung cấp.')
       })
@@ -132,7 +79,7 @@ export const ProviderPublicProfilePage = () => {
     return () => {
       isMounted = false
     }
-  }, [providerId, canFetchProviderProfile])
+  }, [providerId])
 
   const handleOpenChat = async () => {
     const targetProviderId = provider?.accountId || provider?.id || providerId
@@ -161,48 +108,10 @@ export const ProviderPublicProfilePage = () => {
     }
   }
 
-  if (showLoading) {
+  if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center py-24 font-sans">
         <p className="text-sm text-neutral-500">Đang tải hồ sơ nhà cung cấp...</p>
-      </div>
-    )
-  }
-
-  if (needsCustomerLogin) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 font-sans text-center">
-        <div className="nestify-card nestify-section-enter max-w-md w-full p-8 sm:p-10 space-y-4">
-          <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
-            <LogIn className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-xl font-bold font-display text-ink">
-            Đăng nhập để xem hồ sơ nhà cung cấp
-          </h2>
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            Vui lòng đăng nhập bằng tài khoản Khách hàng để xem hồ sơ đối tác và danh sách dịch vụ đang cung cấp.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              className="w-full sm:w-auto"
-              onClick={() => navigate('/login', { state: { from: location } })}
-            >
-              Đăng nhập Khách hàng
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full sm:w-auto"
-              onClick={() => navigate('/services')}
-            >
-              Quay lại danh sách
-            </Button>
-          </div>
-        </div>
       </div>
     )
   }
@@ -337,6 +246,7 @@ export const ProviderPublicProfilePage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {services.map((service, index) => {
                 const sId = service.id || service.serviceId
+                const durationLabel = formatDurationVi(service.durationMinutes)
                 return (
                   <StaggerItem key={sId} index={index}>
                     <SpotlightCard
@@ -344,7 +254,7 @@ export const ProviderPublicProfilePage = () => {
                       topAccent
                       className="group flex h-full flex-col overflow-hidden"
                     >
-                      <ProviderServiceCardMedia service={service} serviceId={sId} />
+                      <ServiceCardMedia service={service} serviceId={sId} />
 
                       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                         <div className="space-y-2.5">
@@ -352,6 +262,12 @@ export const ProviderPublicProfilePage = () => {
                             <span className="truncate font-semibold text-primary-600">
                               {service.categoryName || 'Dịch vụ'}
                             </span>
+                            {durationLabel && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 shrink-0 tabular-nums">
+                                <Clock className="h-3 w-3 text-neutral-400" aria-hidden="true" />
+                                <span>{durationLabel}</span>
+                              </span>
+                            )}
                           </div>
 
                           <h3 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
@@ -362,6 +278,8 @@ export const ProviderPublicProfilePage = () => {
                               {service.title}
                             </Link>
                           </h3>
+
+                          <ServiceTrustBadge service={service} />
                         </div>
 
                         <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between gap-3">

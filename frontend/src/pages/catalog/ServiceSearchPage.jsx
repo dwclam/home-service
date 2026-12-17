@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
 import {
   Search,
   X,
   MapPin,
+  Clock,
+  Star,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  LogIn,
   ArrowRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -15,9 +16,10 @@ import toast from 'react-hot-toast'
 import {
   searchCustomerServices,
   getPublicCategoryTree,
+  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
-import { useAuthStore } from '../../features/auth/authStore'
-import { ROLES } from '../../constants/roles'
+import { ServiceCardMedia } from '../../features/catalog/components/ServiceCardMedia'
+import { ServiceTrustBadge } from '../../features/catalog/components/ServiceTrustBadge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
@@ -35,6 +37,8 @@ const CITIES = [
 
 const SORT_OPTIONS = [
   { value: 'NEWEST', label: 'Mới nhất' },
+  { value: 'POPULAR_DESC', label: 'Phổ biến nhất' },
+  { value: 'RATING_DESC', label: 'Đánh giá cao nhất' },
   { value: 'PRICE_ASC', label: 'Giá thấp đến cao' },
   { value: 'PRICE_DESC', label: 'Giá cao đến thấp' },
 ]
@@ -53,42 +57,8 @@ const clampPrice = (raw, fallback) => {
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
-function ServiceCardMedia({ service, serviceId }) {
-  const imageSrc =
-    service.thumbnailUrl ||
-    service.image ||
-    service.images?.[0]?.imageUrl ||
-    ''
-  const [failedSrc, setFailedSrc] = useState('')
-  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc
-
-  if (!showImage) {
-    return null
-  }
-
-  return (
-    <Link
-      to={`/services/${serviceId}`}
-      tabIndex={-1}
-      aria-hidden="true"
-      className="nestify-media-frame block aspect-[16/10] w-full border-b border-[#edf3fc] bg-[#f4f8ff]"
-    >
-      <img
-        src={imageSrc}
-        alt=""
-        loading="lazy"
-        onError={() => setFailedSrc(imageSrc)}
-        className="nestify-media-img h-full w-full object-cover"
-      />
-    </Link>
-  )
-}
-
 export const ServiceSearchPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { isInitialized, isAuthenticated, account } = useAuthStore()
 
   // Đọc params từ URL
   const keywordParam = searchParams.get('keyword') || ''
@@ -96,6 +66,7 @@ export const ServiceSearchPage = () => {
   const cityParam = searchParams.get('city') || ''
   const minPriceParam = searchParams.get('minPrice') || ''
   const maxPriceParam = searchParams.get('maxPrice') || ''
+  const minRatingParam = searchParams.get('minRating') || ''
   const sortParam = searchParams.get('sort') || 'NEWEST'
   const pageParam = Number(searchParams.get('page')) || 0
 
@@ -132,26 +103,12 @@ export const ServiceSearchPage = () => {
     totalPages: 1,
   })
   const [loadedQueryKey, setLoadedQueryKey] = useState('')
-  const [authRequired, setAuthRequired] = useState(false)
 
-  const canQueryCustomerCatalog =
-    isInitialized &&
-    isAuthenticated &&
-    (!account?.accountType || account.accountType === ROLES.CUSTOMER)
+  const currentQueryKey = `${keywordParam}|${categoryIdParam}|${cityParam}|${minPriceParam}|${maxPriceParam}|${minRatingParam}|${sortParam}|${pageParam}`
+  const showLoading = loadedQueryKey !== currentQueryKey
 
-  const needsCustomerLogin =
-    isInitialized &&
-    (!isAuthenticated ||
-      (account?.accountType && account.accountType !== ROLES.CUSTOMER) ||
-      authRequired)
-
-  const currentQueryKey = `${keywordParam}|${categoryIdParam}|${cityParam}|${minPriceParam}|${maxPriceParam}|${sortParam}|${pageParam}`
-  const isLoading = canQueryCustomerCatalog && loadedQueryKey !== currentQueryKey
-  const showLoading = !isInitialized || (!needsCustomerLogin && isLoading)
-
-  // Tải cây danh mục (chỉ gọi khi bootstrap xong và đúng phiên Khách hàng để tránh 401 kích hoạt refresh trùng)
+  // Tải cây danh mục công khai (mở cho cả khách vãng lai)
   useEffect(() => {
-    if (!canQueryCustomerCatalog) return undefined
     let isMounted = true
     getPublicCategoryTree()
       .then((data) => {
@@ -163,7 +120,7 @@ export const ServiceSearchPage = () => {
     return () => {
       isMounted = false
     }
-  }, [canQueryCustomerCatalog])
+  }, [])
 
   // Cập nhật URL Search Params
   const updateParams = useCallback(
@@ -199,10 +156,8 @@ export const ServiceSearchPage = () => {
     [minPriceParam, maxPriceParam, updateParams]
   )
 
-  // Tải danh sách dịch vụ (chỉ gọi khi bootstrap xong và đúng phiên Khách hàng)
+  // Tải danh sách dịch vụ công khai (hỗ trợ cả khách chưa đăng nhập)
   useEffect(() => {
-    if (!canQueryCustomerCatalog) return undefined
-
     let isMounted = true
 
     const params = {
@@ -211,6 +166,7 @@ export const ServiceSearchPage = () => {
       city: cityParam,
       minPrice: minPriceParam,
       maxPrice: maxPriceParam,
+      minRating: minRatingParam,
       sort: sortParam,
       page: pageParam,
       size: 9,
@@ -219,25 +175,11 @@ export const ServiceSearchPage = () => {
     searchCustomerServices(params)
       .then((res) => {
         if (!isMounted) return
-        setAuthRequired(false)
         setServicesData(res)
         setLoadedQueryKey(currentQueryKey)
       })
       .catch((err) => {
         if (!isMounted) return
-        const status = err?.response?.status
-        if (status === 401 || status === 403) {
-          setAuthRequired(true)
-          setServicesData({
-            items: [],
-            page: 0,
-            size: 9,
-            totalElements: 0,
-            totalPages: 1,
-          })
-          setLoadedQueryKey(currentQueryKey)
-          return
-        }
         toast.error(
           err?.response?.data?.message || 'Không thể tải danh sách dịch vụ.'
         )
@@ -248,12 +190,12 @@ export const ServiceSearchPage = () => {
       isMounted = false
     }
   }, [
-    canQueryCustomerCatalog,
     keywordParam,
     categoryIdParam,
     cityParam,
     minPriceParam,
     maxPriceParam,
+    minRatingParam,
     sortParam,
     pageParam,
     currentQueryKey,
@@ -307,7 +249,8 @@ export const ServiceSearchPage = () => {
       categoryIdParam ||
       cityParam ||
       minPriceParam ||
-      maxPriceParam
+      maxPriceParam ||
+      minRatingParam
   )
 
   const activeCategoryLabel =
@@ -322,11 +265,7 @@ export const ServiceSearchPage = () => {
     100
 
   return (
-    <div
-      className={`flex-1 px-4 sm:px-6 lg:px-8 font-sans ${
-        needsCustomerLogin ? 'py-14' : 'py-10'
-      }`}
-    >
+    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Page Header */}
         <div className="nestify-section-enter flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -338,7 +277,7 @@ export const ServiceSearchPage = () => {
               Tìm gói dịch vụ theo nhu cầu, khu vực và khoảng giá minh bạch.
             </p>
           </div>
-          {!needsCustomerLogin && !showLoading && (
+          {!showLoading && (
             <p className="text-xs text-neutral-500 tabular-nums">
               Tìm thấy{' '}
               <strong className="font-semibold text-ink">
@@ -350,9 +289,8 @@ export const ServiceSearchPage = () => {
           )}
         </div>
 
-        {/* Thanh tìm kiếm & lọc gọn trực tiếp (không nút Bộ lọc, không chip thừa) */}
-        {!needsCustomerLogin && (
-          <div className="nestify-card nestify-section-enter space-y-4 p-5 sm:p-6">
+        {/* Thanh tìm kiếm & lọc gọn trực tiếp */}
+        <div className="nestify-card nestify-section-enter space-y-4 p-5 sm:p-6">
             {/* Hàng 1: Ô tìm kiếm + Danh mục + Khu vực + Sắp xếp */}
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
               <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
@@ -490,6 +428,32 @@ export const ServiceSearchPage = () => {
                   className="price-range-input absolute inset-0 h-6 w-full"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateParams({
+                    minRating: minRatingParam === '4' ? '' : '4',
+                    page: 0,
+                  })
+                }
+                aria-pressed={minRatingParam === '4'}
+                className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                  minRatingParam === '4'
+                    ? 'border-amber-300 bg-amber-50 text-amber-800 shadow-2xs'
+                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
+                }`}
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    minRatingParam === '4'
+                      ? 'fill-amber-400 text-amber-400'
+                      : 'text-amber-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Từ 4★ trở lên</span>
+              </button>
             </div>
 
             {/* Thanh bộ lọc đang áp dụng */}
@@ -556,6 +520,20 @@ export const ServiceSearchPage = () => {
                   </span>
                 )}
 
+                {minRatingParam && (
+                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-amber-200 bg-amber-50/70 px-2.5 py-1 font-medium text-amber-900">
+                    Đánh giá: Từ {minRatingParam}★ trở lên
+                    <button
+                      type="button"
+                      onClick={() => updateParams({ minRating: '', page: 0 })}
+                      className="cursor-pointer text-amber-700/70 hover:text-amber-950 transition-colors"
+                      aria-label="Xóa bộ lọc đánh giá"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+
                 <button
                   type="button"
                   onClick={handleResetFilters}
@@ -567,9 +545,8 @@ export const ServiceSearchPage = () => {
               </div>
             )}
           </div>
-        )}
 
-        {/* Grid Dịch vụ / Skeletons / Login Prompt / Empty */}
+        {/* Grid Dịch vụ / Skeletons / Empty */}
         {showLoading ? (
           <div
             aria-busy="true"
@@ -579,46 +556,20 @@ export const ServiceSearchPage = () => {
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
-                className="nestify-card overflow-hidden p-5 space-y-3 animate-pulse"
+                className="nestify-card overflow-hidden animate-pulse"
               >
-                <div className="h-3.5 w-1/3 rounded-[4px] bg-[#eef4fd]" />
-                <div className="h-5 w-4/5 rounded-[4px] bg-[#eef4fd]" />
-                <div className="h-3.5 w-1/2 rounded-[4px] bg-[#eef4fd]" />
-                <div className="flex items-center justify-between border-t border-[#edf3fc] pt-4">
-                  <div className="h-5 w-24 rounded-[4px] bg-[#eef4fd]" />
-                  <div className="h-9 w-24 rounded-[6px] bg-[#eef4fd]" />
+                <div className="aspect-[16/10] w-full bg-[#eef4fd]" />
+                <div className="p-5 space-y-3">
+                  <div className="h-3.5 w-1/3 rounded-[4px] bg-[#eef4fd]" />
+                  <div className="h-5 w-4/5 rounded-[4px] bg-[#eef4fd]" />
+                  <div className="h-3.5 w-1/2 rounded-[4px] bg-[#eef4fd]" />
+                  <div className="flex items-center justify-between border-t border-[#edf3fc] pt-4">
+                    <div className="h-5 w-24 rounded-[4px] bg-[#eef4fd]" />
+                    <div className="h-9 w-24 rounded-[6px] bg-[#eef4fd]" />
+                  </div>
                 </div>
               </div>
             ))}
-          </div>
-        ) : needsCustomerLogin ? (
-          <div className="nestify-card nestify-section-enter mx-auto max-w-lg space-y-4 p-8 sm:p-10 text-center">
-            <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
-              <LogIn className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className="font-display text-xl font-bold text-ink">
-              Đăng nhập để xem danh sách dịch vụ
-            </h2>
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-neutral-600">
-              Vui lòng đăng nhập bằng tài khoản Khách hàng để tìm kiếm và đặt các gói dịch vụ trên hệ thống.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="w-full sm:w-auto"
-                onClick={() => navigate('/login', { state: { from: location } })}
-              >
-                Đăng nhập Khách hàng
-              </Button>
-              <Link
-                to="/register"
-                className="inline-flex h-10 w-full sm:w-auto items-center justify-center rounded-[6px] border border-[#dce7f5] bg-white px-5 text-sm font-semibold text-ink transition-colors hover:bg-[#f4f8ff]"
-              >
-                Đăng ký tài khoản
-              </Link>
-            </div>
           </div>
         ) : servicesData.items.length === 0 ? (
           <div className="nestify-card nestify-section-enter space-y-4 p-12 text-center">
@@ -649,6 +600,7 @@ export const ServiceSearchPage = () => {
           >
             {servicesData.items.map((service, index) => {
               const serviceId = service.id || service.serviceId
+              const durationLabel = formatDurationVi(service.durationMinutes)
               return (
                 <StaggerItem key={serviceId} index={index}>
                   <SpotlightCard
@@ -656,7 +608,7 @@ export const ServiceSearchPage = () => {
                     topAccent
                     className="group flex h-full flex-col overflow-hidden"
                   >
-                    {/* Ảnh sạch aspect-[16/10] nếu có ảnh thật */}
+                    {/* Khung media cố định 16:10 (ảnh thật hoặc placeholder theo danh mục) */}
                     <ServiceCardMedia service={service} serviceId={serviceId} />
 
                     {/* Thông tin cô đọng dễ quét */}
@@ -666,6 +618,12 @@ export const ServiceSearchPage = () => {
                           <span className="truncate font-semibold text-primary-600">
                             {service.categoryName || 'Dịch vụ'}
                           </span>
+                          {durationLabel && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 shrink-0 tabular-nums">
+                              <Clock className="h-3 w-3 text-neutral-400" aria-hidden="true" />
+                              <span>{durationLabel}</span>
+                            </span>
+                          )}
                         </div>
 
                         <h2 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
@@ -692,6 +650,8 @@ export const ServiceSearchPage = () => {
                             {service.providerCity || 'Toàn quốc'}
                           </span>
                         </div>
+
+                        <ServiceTrustBadge service={service} />
                       </div>
 
                       <div className="flex items-center justify-between gap-3 border-t border-[#edf3fc] pt-4">
@@ -716,7 +676,7 @@ export const ServiceSearchPage = () => {
         )}
 
         {/* Pagination */}
-        {!needsCustomerLogin && !showLoading && servicesData.totalPages > 1 && (
+        {!showLoading && servicesData.totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 pt-4">
             <Button
               type="button"
