@@ -169,3 +169,73 @@ export const BookingHoverCard = ({ booking, anchorRect }) => {
     document.body
   )
 }
+
+/**
+ * Tooltip gọn nhẹ khi di chuột vào khung lịch rảnh / khóa lịch.
+ */
+export const SlotHoverTooltip = ({ slotInfo, anchorRect }) => {
+  if (!slotInfo || !anchorRect || typeof document === 'undefined') {
+    return null
+  }
+
+  const tooltipWidth = 236
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const anchorCenterX = anchorRect.left + anchorRect.width / 2
+  const clampedLeft = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(anchorCenterX - tooltipWidth / 2, viewportWidth - tooltipWidth - VIEWPORT_MARGIN)
+  )
+  const placeBelow = anchorRect.top < 110
+
+  const positionStyle = placeBelow
+    ? {
+        top: `${Math.min(anchorRect.bottom + 8, viewportHeight - VIEWPORT_MARGIN)}px`,
+        left: `${clampedLeft}px`,
+      }
+    : {
+        top: `${Math.max(VIEWPORT_MARGIN, anchorRect.top - 8)}px`,
+        left: `${clampedLeft}px`,
+        transform: 'translateY(-100%)',
+      }
+
+  return createPortal(
+    <div
+      role="tooltip"
+      style={{
+        position: 'fixed',
+        width: `${tooltipWidth}px`,
+        zIndex: 65,
+        ...positionStyle,
+      }}
+      className="pointer-events-none select-none font-sans"
+    >
+      <div className="rounded-lg bg-ink/95 text-white px-3 py-2 shadow-lg space-y-0.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-white/95">
+            {slotInfo.isAvailable
+              ? slotInfo.isCarved
+                ? 'Khung rảnh còn trống'
+                : 'Lịch rảnh (Mở nhận việc)'
+              : 'Khóa lịch'}
+          </span>
+          <span className="text-[11px] font-bold text-emerald-300 tabular-nums shrink-0">
+            {slotInfo.durationLabel}
+          </span>
+        </div>
+        <p className="text-xs font-bold tabular-nums text-white">
+          {slotInfo.segmentTimeLabel}
+        </p>
+        {slotInfo.isCarved && (
+          <p className="text-[10px] text-white/70 tabular-nums">
+            Ca gốc: {slotInfo.parentTimeLabel}
+          </p>
+        )}
+        <p className="text-[10px] text-white/60 pt-0.5">
+          Bấm để chỉnh sửa hoặc xóa khung lịch
+        </p>
+      </div>
+    </div>,
+    document.body
+  )
+}

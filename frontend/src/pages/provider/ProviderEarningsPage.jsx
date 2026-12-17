@@ -8,6 +8,7 @@ import {
   Landmark,
   ExternalLink,
   Calendar,
+  SlidersHorizontal,
   TrendingUp,
   TrendingDown,
   Minus,
@@ -68,10 +69,10 @@ const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
 
   const pillClass =
     delta.direction === 'up'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/90'
+      ? 'bg-[#e8f6ec] text-[#15803d]'
       : delta.direction === 'down'
-      ? 'bg-rose-50 text-rose-700 border-rose-200/90'
-      : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+      ? 'bg-[#fdece8] text-[#c83214]'
+      : 'bg-neutral-100 text-neutral-600'
 
   const Icon =
     delta.direction === 'up'
@@ -84,9 +85,9 @@ const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
     <div className="space-y-1 pt-0.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${pillClass}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${pillClass}`}
         >
-          <Icon className="w-3 h-3 shrink-0" />
+          <Icon className="w-3.5 h-3.5 shrink-0 stroke-[2.25]" />
           <span>{delta.badgeText}</span>
         </span>
         {shortRef && (
@@ -223,6 +224,7 @@ export const ProviderEarningsPage = () => {
   )
   const [fromInput, setFromInput] = useState(() => activePeriod.from)
   const [toInput, setToInput] = useState(() => activePeriod.to)
+  const [showCustomRange, setShowCustomRange] = useState(false)
   const [currentPage, setCurrentPage] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
 
@@ -444,6 +446,7 @@ export const ProviderEarningsPage = () => {
     setActivePeriod(nextPeriod)
     setFromInput(nextPeriod.from)
     setToInput(nextPeriod.to)
+    setShowCustomRange(false)
     setCurrentPage(0)
   }
 
@@ -456,6 +459,7 @@ export const ProviderEarningsPage = () => {
     const nextPeriod = resolveCustomPeriod(fromInput, toInput)
     setCurrentPage(0)
     setActivePeriod(nextPeriod)
+    setShowCustomRange(false)
   }
 
   const handleResetToThisMonth = () => {
@@ -716,15 +720,16 @@ export const ProviderEarningsPage = () => {
         )}
       </section>
 
-      {/* Bộ lọc theo kỳ: chọn nhanh Tháng này / Tháng trước / Quý này / Năm nay + tùy chỉnh dd/MM/yyyy */}
+      {/* Bộ lọc kỳ gọn nhẹ — bấm "Lọc theo thời gian" mới mở chọn Từ ngày / Đến ngày */}
       <form
         onSubmit={handleApplyFilter}
-        className="nestify-card nestify-section-enter p-5 space-y-4"
+        className="nestify-card nestify-section-enter px-4 py-3.5 sm:px-5 space-y-3"
       >
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {EARNINGS_PERIOD_PRESETS.map((preset) => {
-              const active = activePeriod.presetKey === preset.key
+              const active =
+                activePeriod.presetKey === preset.key && !showCustomRange
               return (
                 <button
                   key={preset.key}
@@ -740,18 +745,32 @@ export const ProviderEarningsPage = () => {
                 </button>
               )
             })}
+
+            <button
+              type="button"
+              onClick={() => setShowCustomRange((prev) => !prev)}
+              aria-expanded={showCustomRange}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                showCustomRange ||
+                activePeriod.presetKey === EARNINGS_PERIOD_KEYS.CUSTOM
+                  ? 'bg-primary-50 border border-primary-300 text-primary-700'
+                  : 'bg-white border border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span>Lọc theo thời gian</span>
+            </button>
           </div>
 
           <div className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
             <Calendar className="w-3.5 h-3.5 text-primary-600 shrink-0" />
             <span>
-              Đang xem:{' '}
               <strong className="text-ink font-semibold">
                 {activePeriod.currentLabel}
               </strong>
               {activePeriod.comparison && (
                 <>
-                  {' · '}So sánh với{' '}
+                  {' · '}so với{' '}
                   <strong className="text-neutral-700 font-semibold">
                     {activePeriod.comparison.periodLabel}
                   </strong>
@@ -761,55 +780,65 @@ export const ProviderEarningsPage = () => {
           </div>
         </div>
 
-        <div className="pt-3.5 border-t border-[#edf3fc] flex flex-col md:flex-row md:items-end gap-3.5">
-          <div className="flex-1 min-w-[180px]">
-            <label
-              htmlFor="earnings-from"
-              className="block text-xs font-semibold text-neutral-600 mb-1.5"
-            >
-              Từ ngày
-            </label>
-            <DateInputVi
-              id="earnings-from"
-              max={toInput || undefined}
-              value={fromInput}
-              onChange={(nextIso) => setFromInput(nextIso)}
-              placeholder="dd/mm/yyyy"
-            />
-          </div>
+        {showCustomRange && (
+          <div className="pt-3 border-t border-[#edf3fc] flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="w-full sm:w-48">
+              <label
+                htmlFor="earnings-from"
+                className="block text-[11px] font-semibold text-neutral-600 mb-1"
+              >
+                Từ ngày
+              </label>
+              <DateInputVi
+                id="earnings-from"
+                max={toInput || undefined}
+                value={fromInput}
+                onChange={(nextIso) => setFromInput(nextIso)}
+                placeholder="dd/mm/yyyy"
+              />
+            </div>
 
-          <div className="flex-1 min-w-[180px]">
-            <label
-              htmlFor="earnings-to"
-              className="block text-xs font-semibold text-neutral-600 mb-1.5"
-            >
-              Đến ngày
-            </label>
-            <DateInputVi
-              id="earnings-to"
-              min={fromInput || undefined}
-              value={toInput}
-              onChange={(nextIso) => setToInput(nextIso)}
-              placeholder="dd/mm/yyyy"
-            />
-          </div>
+            <div className="w-full sm:w-48">
+              <label
+                htmlFor="earnings-to"
+                className="block text-[11px] font-semibold text-neutral-600 mb-1"
+              >
+                Đến ngày
+              </label>
+              <DateInputVi
+                id="earnings-to"
+                min={fromInput || undefined}
+                value={toInput}
+                onChange={(nextIso) => setToInput(nextIso)}
+                placeholder="dd/mm/yyyy"
+              />
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Button type="submit" variant="primary" size="md">
-              Lọc theo kỳ
-            </Button>
-            {activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.THIS_MONTH && (
+            <div className="flex items-center gap-2 shrink-0">
+              <Button type="submit" variant="primary" size="sm">
+                Áp dụng
+              </Button>
+              {activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.THIS_MONTH && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleResetToThisMonth}
+                >
+                  Về tháng này
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="secondary"
-                size="md"
-                onClick={handleResetToThisMonth}
+                size="sm"
+                onClick={() => setShowCustomRange(false)}
               >
-                Về tháng này
+                Đóng
               </Button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </form>
 
       {/* Tổng quan thu nhập + Chỉ số tăng/giảm so với kỳ trước */}

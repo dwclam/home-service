@@ -18,7 +18,8 @@ import {
 } from '../booking/api'
 
 const NAV_BADGES_REFRESH_EVENT = 'nestify:nav-badges-refresh'
-const POLL_INTERVAL_MS = 15000
+const POLL_INTERVAL_MS = 30000
+const POLL_PAGE_SIZE = 20
 const MAX_SEEN_PER_SECTION = 300
 
 export const notifyNavBadgesRefresh = () => {
@@ -252,15 +253,15 @@ export const useAdminNavBadges = () => {
       pendingPayoutsRes,
       pendingBanksRes,
     ] = await Promise.allSettled([
-      getProviderApplications({ status: 'PENDING_REVIEW', page: 0, size: 50 }),
-      getAdminComplaints({ status: 'OPEN', page: 0, size: 50 }),
-      getAdminBookings({ status: 'PENDING_PROVIDER', page: 0, size: 50 }),
-      getAdminBookings({ settlementStatus: 'ON_HOLD', page: 0, size: 50 }),
-      getAdminPayments({ needsAttention: true, page: 0, size: 50 }),
-      getAdminRefunds({ status: 'PENDING', page: 0, size: 50 }),
-      getAdminPayments({ pendingRefundObligation: true, page: 0, size: 50 }),
-      getAdminPayouts({ status: 'PENDING', page: 0, size: 50 }),
-      getAdminProviderBankAccounts({ status: 'PENDING', page: 0, size: 50 }),
+      getProviderApplications({ status: 'PENDING_REVIEW', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminComplaints({ status: 'OPEN', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminBookings({ status: 'PENDING_PROVIDER', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminBookings({ settlementStatus: 'ON_HOLD', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminPayments({ needsAttention: true, page: 0, size: POLL_PAGE_SIZE }),
+      getAdminRefunds({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminPayments({ pendingRefundObligation: true, page: 0, size: POLL_PAGE_SIZE }),
+      getAdminPayouts({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminProviderBankAccounts({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
     ])
 
     const appItems =
@@ -434,7 +435,7 @@ export const useProviderNavBadges = () => {
     const res = await getMyProviderBookings({
       status: 'PENDING_PROVIDER',
       page: 0,
-      size: 50,
+      size: POLL_PAGE_SIZE,
     })
     const items = res?.pageData?.items || []
     const total = Number(res?.pageData?.totalElements ?? items.length)
@@ -475,7 +476,7 @@ export const useCustomerNavBadges = () => {
     const res = await getMyCustomerBookings({
       status: 'PENDING_DEPOSIT',
       page: 0,
-      size: 50,
+      size: POLL_PAGE_SIZE,
     })
     const items = res?.pageData?.items || []
     const total = Number(res?.pageData?.totalElements ?? items.length)

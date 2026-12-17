@@ -38,7 +38,10 @@ import {
 } from '../../constants/status'
 import { Button } from '../../components/ui/Button'
 import { AvailabilityFormModal } from '../../features/provider/components/AvailabilityFormModal'
-import { BookingHoverCard } from '../../features/provider/components/BookingHoverCard'
+import {
+  BookingHoverCard,
+  SlotHoverTooltip,
+} from '../../features/provider/components/BookingHoverCard'
 import { ProviderBookingDetailModal } from '../../features/booking/components/ProviderBookingDetailModal'
 import { ProviderCancelBookingModal } from '../../features/booking/components/ProviderCancelBookingModal'
 import { ServiceActionModal } from '../../features/booking/components/ServiceActionModal'
@@ -152,8 +155,9 @@ export const ProviderAvailabilityPage = () => {
   const [cancellingBooking, setCancellingBooking] = useState(null)
   const [serviceActionTarget, setServiceActionTarget] = useState(null)
 
-  // State cho thẻ hover tóm tắt đơn đặt lịch (render qua Portal)
+  // State cho thẻ hover tóm tắt đơn đặt lịch & khung rảnh (render qua Portal)
   const [hoveredBookingState, setHoveredBookingState] = useState(null)
+  const [hoveredSlotState, setHoveredSlotState] = useState(null)
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60000)
@@ -162,15 +166,18 @@ export const ProviderAvailabilityPage = () => {
 
   // Tự ẩn thẻ hover khi cuộn trang / cuộn ngang bảng timeline hoặc đổi kích thước cửa sổ
   useEffect(() => {
-    if (!hoveredBookingState) return
-    const dismissHover = () => setHoveredBookingState(null)
+    if (!hoveredBookingState && !hoveredSlotState) return
+    const dismissHover = () => {
+      setHoveredBookingState(null)
+      setHoveredSlotState(null)
+    }
     window.addEventListener('scroll', dismissHover, true)
     window.addEventListener('resize', dismissHover)
     return () => {
       window.removeEventListener('scroll', dismissHover, true)
       window.removeEventListener('resize', dismissHover)
     }
-  }, [hoveredBookingState])
+  }, [hoveredBookingState, hoveredSlotState])
 
   const todayIso = useMemo(() => toLocalDateInputValue(new Date(nowMs)), [nowMs])
 
@@ -805,12 +812,23 @@ export const ProviderAvailabilityPage = () => {
   }, [rowsData, bookings, allSlots, matrixDays])
 
   const handleBookingMouseEnter = (booking, event) => {
+    setHoveredSlotState(null)
     const rect = event.currentTarget.getBoundingClientRect()
     setHoveredBookingState({ booking, anchorRect: rect })
   }
 
   const handleBookingMouseLeave = () => {
     setHoveredBookingState(null)
+  }
+
+  const handleSlotMouseEnter = (slotInfo, event) => {
+    setHoveredBookingState(null)
+    const rect = event.currentTarget.getBoundingClientRect()
+    setHoveredSlotState({ slotInfo, anchorRect: rect })
+  }
+
+  const handleSlotMouseLeave = () => {
+    setHoveredSlotState(null)
   }
 
   return (
@@ -1215,7 +1233,7 @@ export const ProviderAvailabilityPage = () => {
                           </div>
 
                           {/* Làn thời gian hợp nhất 1 tầng (Single Unified Track) */}
-                          <div className="flex-1 min-w-0 relative h-[78px]">
+                          <div className="flex-1 min-w-0 relative h-[68px]">
                             {/* Lưới ô giờ nền có thể bấm để tạo ca nhanh */}
                             <div
                               className="absolute inset-0 grid"
@@ -1272,7 +1290,7 @@ export const ProviderAvailabilityPage = () => {
                               })}
                             </div>
 
-                            {/* Lớp lịch rảnh còn trống (đã cắt các khung giờ bận) & khóa lịch */}
+                            {/* Lớp lịch rảnh còn trống (gọn nhẹ, không chèn chữ gây đè) & khóa lịch */}
                             {daySlotSegments.map(
                               ({
                                 slot,
@@ -1282,20 +1300,18 @@ export const ProviderAvailabilityPage = () => {
                                 durationMins,
                                 isCarved,
                                 segmentTimeLabel,
-                                compactStartLabel,
                                 parentTimeLabel,
                               }) => {
                                 const isAvailable =
                                   slot.state === AVAILABILITY_STATE.AVAILABLE
-                                const isNarrow = durationMins < 55
-                                const showSubtitle = durationMins >= 105
-                                const showDeleteBtn = durationMins >= 95
-
-                                const tooltipTitle = isAvailable
-                                  ? isCarved
-                                    ? `Lịch rảnh còn trống: ${segmentTimeLabel} (thuộc ca gốc ${parentTimeLabel} · Bấm để chỉnh sửa)`
-                                    : `Lịch rảnh mở cho khách: ${segmentTimeLabel} (Bấm để chỉnh sửa)`
-                                  : `Khóa lịch: ${segmentTimeLabel} (Bấm để chỉnh sửa)`
+                                const showDeleteBtn = durationMins >= 90
+                                const slotHoverInfo = {
+                                  isAvailable,
+                                  isCarved,
+                                  segmentTimeLabel,
+                                  parentTimeLabel,
+                                  durationLabel: formatMinutesCompactVi(durationMins),
+                                }
 
                                 return (
                                   <div
@@ -1303,70 +1319,58 @@ export const ProviderAvailabilityPage = () => {
                                     data-testid="timeline-slot"
                                     role="button"
                                     tabIndex={0}
-                                    onClick={() => handleOpenEdit(slot)}
+                                    onMouseEnter={(e) =>
+                                      handleSlotMouseEnter(slotHoverInfo, e)
+                                    }
+                                    onMouseLeave={handleSlotMouseLeave}
+                                    onFocus={(e) =>
+                                      handleSlotMouseEnter(slotHoverInfo, e)
+                                    }
+                                    onBlur={handleSlotMouseLeave}
+                                    onClick={() => {
+                                      setHoveredSlotState(null)
+                                      handleOpenEdit(slot)
+                                    }}
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter' || e.key === ' ') {
                                         e.preventDefault()
+                                        setHoveredSlotState(null)
                                         handleOpenEdit(slot)
                                       }
                                     }}
-                                    title={tooltipTitle}
+                                    aria-label={`${
+                                      isAvailable ? 'Lịch rảnh' : 'Khóa lịch'
+                                    } ${segmentTimeLabel}`}
                                     style={{
                                       left: `calc(${leftPct}% + 2px)`,
                                       width: `calc(${widthPct}% - 4px)`,
                                       ...(isAvailable ? {} : BLOCKED_STRIPE_STYLE),
                                     }}
-                                    className={`absolute top-2 bottom-2 z-10 rounded-lg border flex items-center justify-between gap-1 overflow-hidden transition-all cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                                      isNarrow ? 'px-1 justify-center' : 'px-2.5 py-1.5'
-                                    } ${
+                                    className={`absolute top-2 bottom-2 z-10 rounded-lg border flex items-center justify-center overflow-hidden transition-all cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                                       isAvailable
-                                        ? 'bg-emerald-50/95 hover:bg-emerald-100/95 border-emerald-300/90 border-l-[3px] border-l-emerald-500 text-emerald-900 shadow-[0_1px_2px_rgba(16,185,129,0.08)]'
-                                        : 'bg-neutral-100/95 hover:bg-neutral-200/80 border-neutral-300 border-l-[3px] border-l-neutral-400 text-neutral-700'
+                                        ? 'bg-emerald-50/90 hover:bg-emerald-100/95 border-emerald-300/85 border-l-[3px] border-l-emerald-500 text-emerald-800 shadow-[0_1px_2px_rgba(16,185,129,0.06)]'
+                                        : 'bg-neutral-100/95 hover:bg-neutral-200/80 border-neutral-300 border-l-[3px] border-l-neutral-400 text-neutral-600'
                                     }`}
                                   >
-                                    {isNarrow ? (
-                                      <div className="min-w-0 text-center leading-tight">
-                                        <p className="text-[10px] font-bold tabular-nums truncate">
-                                          {formatMinutesCompactVi(durationMins)}
-                                        </p>
-                                      </div>
-                                    ) : (
-                                      <div className="min-w-0 flex items-center gap-1.5">
-                                        {!isAvailable && (
-                                          <Lock className="w-3 h-3 text-neutral-500 shrink-0" />
-                                        )}
-                                        <div className="min-w-0">
-                                          <p className="text-[12px] font-semibold leading-tight truncate tabular-nums">
-                                            {durationMins < 80
-                                              ? compactStartLabel
-                                              : segmentTimeLabel}
-                                          </p>
-                                          {showSubtitle && (
-                                            <p
-                                              className={`text-[11px] leading-tight truncate mt-0.5 ${
-                                                isAvailable
-                                                  ? 'text-emerald-700/90'
-                                                  : 'text-neutral-500'
-                                              }`}
-                                            >
-                                              {isAvailable
-                                                ? isCarved
-                                                  ? 'Còn trống (Mở đặt)'
-                                                  : 'Lịch rảnh (Mở nhận việc)'
-                                                : 'Khóa lịch'}
-                                            </p>
-                                          )}
-                                        </div>
-                                      </div>
+                                    {/* Giữ ngữ nghĩa giờ cho trình đọc màn hình & E2E, không hiển thị đè chữ */}
+                                    <span className="sr-only">
+                                      {segmentTimeLabel}
+                                    </span>
+
+                                    {!isAvailable && (
+                                      <Lock className="w-3.5 h-3.5 text-neutral-500/85 shrink-0" />
                                     )}
 
                                     {showDeleteBtn && (
                                       <button
                                         type="button"
-                                        onClick={(e) => handleDeleteSlot(slot, e)}
+                                        onClick={(e) => {
+                                          setHoveredSlotState(null)
+                                          handleDeleteSlot(slot, e)
+                                        }}
                                         aria-label="Xóa"
                                         title="Xóa khung lịch"
-                                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6 rounded-md bg-white/95 border border-neutral-200 text-neutral-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-opacity cursor-pointer"
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6 rounded-md bg-white/95 border border-neutral-200 text-neutral-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-opacity cursor-pointer shadow-2xs"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -1376,7 +1380,7 @@ export const ProviderAvailabilityPage = () => {
                               }
                             )}
 
-                            {/* Ca làm việc chèn thẳng trên cùng 1 hàng (chiếm trọn khung giờ đã đặt) */}
+                            {/* Ca làm việc chèn thẳng trên cùng 1 hàng — hiển thị tối giản, hover mở BookingHoverCard */}
                             {dayBookings.map(
                               ({
                                 booking,
@@ -1384,14 +1388,12 @@ export const ProviderAvailabilityPage = () => {
                                 leftPct,
                                 widthPct,
                                 durationMins,
-                                startLabel,
-                                endLabel,
                                 timeLabel,
                                 theme,
                               }) => {
-                                const isVeryNarrow = durationMins < 50
-                                const isCompact = durationMins >= 50 && durationMins < 105
-                                const isWide = durationMins >= 105
+                                const showServiceTitle = durationMins >= 120
+                                const showDurationPill =
+                                  durationMins >= 55 && durationMins < 120
                                 const isHovered =
                                   hoveredBookingState?.booking?.id === booking.id
 
@@ -1419,13 +1421,13 @@ export const ProviderAvailabilityPage = () => {
                                       width: `calc(${widthPct}% - 4px)`,
                                     }}
                                     className={`absolute top-2 bottom-2 z-20 hover:z-30 rounded-lg border overflow-hidden transition-all duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-500 flex items-center ${
-                                      isVeryNarrow
-                                        ? 'px-1 justify-center'
-                                        : isCompact
-                                        ? 'px-1.5 justify-center'
-                                        : 'px-2.5 justify-start text-left'
+                                      showServiceTitle
+                                        ? 'px-2.5 justify-start text-left'
+                                        : 'px-1 justify-center'
                                     } ${theme.blockClass} ${
-                                      isHovered ? 'ring-2 ring-white/80 -translate-y-[1px]' : ''
+                                      isHovered
+                                        ? 'ring-2 ring-white/80 -translate-y-[1px]'
+                                        : ''
                                     }`}
                                   >
                                     {/* Vạch nhấn bên trái của khối ca làm việc */}
@@ -1434,65 +1436,34 @@ export const ProviderAvailabilityPage = () => {
                                       className={`absolute left-0 top-0 bottom-0 w-1 ${theme.accentBarClass}`}
                                     />
 
-                                    {isVeryNarrow && (
-                                      <div className="min-w-0 text-center leading-tight pl-0.5">
-                                        <span className="block text-[10px] font-bold tabular-nums truncate">
-                                          {startLabel}
+                                    <div
+                                      className={`min-w-0 flex items-center gap-1.5 ${
+                                        showServiceTitle ? 'pl-1 w-full' : 'pl-0.5 justify-center'
+                                      }`}
+                                    >
+                                      {theme.isLive ? (
+                                        <span className="relative flex h-2 w-2 shrink-0">
+                                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                          <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
                                         </span>
-                                      </div>
-                                    )}
+                                      ) : booking.status === BOOKING_STATUS.COMPLETED ? (
+                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 opacity-95" />
+                                      ) : (
+                                        <span className="w-1.5 h-1.5 rounded-full bg-white/90 shrink-0" />
+                                      )}
 
-                                    {isCompact && (
-                                      <div className="min-w-0 w-full text-center leading-tight pl-0.5 space-y-0.5">
-                                        <div className="flex items-center justify-center gap-1">
-                                          {theme.isLive && (
-                                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
-                                          )}
-                                          {booking.status === BOOKING_STATUS.COMPLETED && (
-                                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0 opacity-90" />
-                                          )}
-                                          <span className="text-[11px] font-bold tabular-nums leading-none">
-                                            {startLabel}
-                                          </span>
-                                        </div>
-                                        <span className="block text-[10px] font-medium opacity-90 tabular-nums leading-none">
-                                          {endLabel}
+                                      {showServiceTitle && (
+                                        <span className="text-xs font-semibold leading-tight truncate">
+                                          {booking.serviceTitle || 'Lịch đến làm'}
                                         </span>
-                                      </div>
-                                    )}
+                                      )}
 
-                                    {isWide && (
-                                      <div className="min-w-0 w-full pl-1 space-y-0.5">
-                                        <div className="flex items-center gap-1.5 min-w-0">
-                                          {theme.isLive && (
-                                            <span className="relative flex h-2 w-2 shrink-0">
-                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                                            </span>
-                                          )}
-                                          {booking.status === BOOKING_STATUS.COMPLETED && (
-                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 opacity-95" />
-                                          )}
-                                          <span className="text-xs font-bold leading-tight truncate">
-                                            {booking.serviceTitle || 'Lịch đến làm'}
-                                          </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-1 text-[11px] text-white/90 leading-tight truncate tabular-nums">
-                                          <span className="font-semibold shrink-0">
-                                            {timeLabel}
-                                          </span>
-                                          {booking.recipientName && durationMins >= 135 && (
-                                            <>
-                                              <span className="opacity-70">·</span>
-                                              <span className="truncate opacity-95">
-                                                {booking.recipientName}
-                                              </span>
-                                            </>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )}
+                                      {showDurationPill && (
+                                        <span className="text-[11px] font-bold tabular-nums leading-none">
+                                          {formatMinutesCompactVi(durationMins)}
+                                        </span>
+                                      )}
+                                    </div>
                                   </button>
                                 )
                               }
@@ -1523,10 +1494,14 @@ export const ProviderAvailabilityPage = () => {
         )}
       </section>
 
-      {/* Thẻ nổi tóm tắt thông tin đơn khi di chuột vào ca làm việc */}
+      {/* Thẻ nổi tóm tắt thông tin đơn & khung rảnh khi di chuột */}
       <BookingHoverCard
         booking={hoveredBookingState?.booking}
         anchorRect={hoveredBookingState?.anchorRect}
+      />
+      <SlotHoverTooltip
+        slotInfo={hoveredSlotState?.slotInfo}
+        anchorRect={hoveredSlotState?.anchorRect}
       />
 
       <AvailabilityFormModal

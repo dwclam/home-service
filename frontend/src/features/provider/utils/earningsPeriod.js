@@ -251,8 +251,8 @@ export const computePeriodDelta = (currentRaw, previousRaw) => {
     return {
       direction: 'up',
       diffVnd,
-      percent: null,
-      badgeText: 'Mới phát sinh',
+      percent: 100,
+      badgeText: '+100%',
       isNewBaseline: true,
       previousVnd: 0,
     }
@@ -262,8 +262,8 @@ export const computePeriodDelta = (currentRaw, previousRaw) => {
     return {
       direction: 'down',
       diffVnd,
-      percent: null,
-      badgeText: 'Giảm mới',
+      percent: -100,
+      badgeText: '-100%',
       isNewBaseline: true,
       previousVnd: 0,
     }
