@@ -19,7 +19,12 @@ import java.time.Instant;
  * Yêu cầu: Khách hàng đã đăng nhập (ROLE_CUSTOMER theo ràng buộc C01).
  */
 @RestController
-@RequestMapping({"/api/v1/customer/services", "/api/customer/services"})
+@RequestMapping({
+        "/api/v1/customer/services",
+        "/api/customer/services",
+        "/api/v1/public/services",
+        "/api/public/services"
+})
 @RequiredArgsConstructor
 public class CustomerServiceAvailabilityController {
 

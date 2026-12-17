@@ -101,7 +101,9 @@ public class SecurityConfig {
                 paths.matcher(HttpMethod.GET, "/api/payments/vnpay/ipn"),
                 paths.matcher(HttpMethod.GET, "/api/payments/vnpay/return"),
                 paths.matcher(HttpMethod.GET, "/api/uploads/**"),
-                paths.matcher(HttpMethod.GET, "/api/v1/uploads/**")
+                paths.matcher(HttpMethod.GET, "/api/v1/uploads/**"),
+                paths.matcher(HttpMethod.GET, "/api/public/**"),
+                paths.matcher(HttpMethod.GET, "/api/v1/public/**")
         );
         var adminEndpoints = new OrRequestMatcher(paths.matcher("/api/admin/**"), paths.matcher("/api/v1/admin/**"));
         http
@@ -151,6 +153,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf",
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/return",
                                 "/api/uploads/**", "/api/v1/uploads/**",
+                                "/api/public/**", "/api/v1/public/**",
                                 "/ws",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/login/admin",

@@ -44,12 +44,11 @@ public final class ServiceSpecifications {
                         cb.like(cb.lower(root.<String>get("title")), pattern, '\\'),
                         cb.like(cb.lower(root.<String>get("description")), pattern, '\\')));
             }
+            if (req.getProviderId() != null) {
+                // Chỉ dịch vụ của NCC này
+                p.add(cb.equal(provider.get("accountId"), req.getProviderId()));
+            }
             if (req.getCategoryId() != null) {
-                if (req.getProviderId() != null) {
-                    // Chỉ dịch vụ của NCC này
-                    p.add(cb.equal(provider.get("accountId"), req.getProviderId()));
-                }
-
                 // Danh mục được chọn, hoặc danh mục con của nó
                 p.add(cb.or(
                         cb.equal(category.get("id"), req.getCategoryId()),

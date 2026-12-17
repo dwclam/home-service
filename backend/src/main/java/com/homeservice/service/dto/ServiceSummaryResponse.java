@@ -25,5 +25,10 @@ public class ServiceSummaryResponse {
     private String providerName;
     private String providerCity;
 
+    // Chỉ số tin cậy công khai (đánh giá VISIBLE và số đơn COMPLETED)
+    private Double averageRating;
+    private long reviewCount;
+    private long completedBookingCount;
+
     private Instant createdAt;
 }

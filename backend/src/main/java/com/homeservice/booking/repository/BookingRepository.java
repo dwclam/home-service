@@ -236,4 +236,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
      * UC13 / UC24 — Kiểm tra cặp Khách hàng – Nhà cung cấp đã từng có ít nhất 1 đơn đặt lịch với nhau hay chưa.
      */
     boolean existsByCustomerIdAndProviderAccountId(Long customerId, Long providerId);
+
+    /**
+     * Đếm batch số đơn đã hoàn thành (COMPLETED) theo danh sách serviceId để hiển thị chỉ số tin cậy công khai.
+     */
+    @Query("SELECT b.service.id, COUNT(b) FROM Booking b " +
+           "WHERE b.service.id IN :serviceIds " +
+           "AND b.status = com.homeservice.booking.enums.BookingStatus.COMPLETED " +
+           "GROUP BY b.service.id")
+    List<Object[]> countCompletedByServiceIds(@Param("serviceIds") java.util.Collection<Long> serviceIds);
 }

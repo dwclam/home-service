@@ -33,6 +33,11 @@ public class ServiceSearchRequest {
     @PositiveOrZero(message = "Giá cao nhất không được âm")
     private Long maxPrice;
 
+    // Lọc theo điểm đánh giá tối thiểu (1..5), không bắt buộc
+    @Min(value = 1, message = "Điểm đánh giá tối thiểu phải từ 1")
+    @Max(value = 5, message = "Điểm đánh giá tối thiểu tối đa là 5")
+    private Integer minRating;
+
     // Kiểu sắp xếp, mặc định mới nhất
     private ServiceSort sort = ServiceSort.NEWEST;
 

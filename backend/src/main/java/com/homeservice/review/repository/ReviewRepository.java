@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,4 +68,32 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
                                 @Param("rating") Integer rating,
                                 @Param("providerId") Long providerId,
                                 Pageable pageable);
+
+    // Thống kê batch điểm sao trung bình & tổng đánh giá VISIBLE theo danh sách serviceId (tránh N+1)
+    @Query("select b.service.id, avg(r.rating), count(r) from Review r join r.booking b "
+            + "where b.service.id in :serviceIds "
+            + "and r.status = com.homeservice.review.enums.ReviewStatus.VISIBLE "
+            + "group by b.service.id")
+    List<Object[]> aggregateVisibleStatsByServiceIds(@Param("serviceIds") Collection<Long> serviceIds);
+
+    // Đếm đánh giá VISIBLE theo từng mức sao (1..5) cho một gói dịch vụ công khai
+    @Query("select r.rating, count(r) from Review r "
+            + "where r.booking.service.id = :serviceId "
+            + "and r.status = com.homeservice.review.enums.ReviewStatus.VISIBLE "
+            + "group by r.rating")
+    List<Object[]> countVisibleByRatingForService(@Param("serviceId") Long serviceId);
+
+    // Danh sách đánh giá VISIBLE công khai của một gói dịch vụ (mới nhất trước)
+    @Query(value = "select r from Review r join fetch r.booking b join fetch b.customer "
+            + "where b.service.id = :serviceId "
+            + "and r.status = com.homeservice.review.enums.ReviewStatus.VISIBLE "
+            + "and (:rating is null or r.rating = :rating) "
+            + "order by r.createdAt desc, r.id desc",
+            countQuery = "select count(r) from Review r "
+                    + "where r.booking.service.id = :serviceId "
+                    + "and r.status = com.homeservice.review.enums.ReviewStatus.VISIBLE "
+                    + "and (:rating is null or r.rating = :rating)")
+    Page<Review> searchPublicByServiceId(@Param("serviceId") Long serviceId,
+                                         @Param("rating") Integer rating,
+                                         Pageable pageable);
 }

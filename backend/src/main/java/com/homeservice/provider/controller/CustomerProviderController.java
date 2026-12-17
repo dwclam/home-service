@@ -11,7 +11,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 // UC07: khách xem hồ sơ công khai của NCC. Bọc StandardResponse.
 @RestController
-@RequestMapping({"/api/customer/providers", "/api/v1/customer/providers"})
+@RequestMapping({
+        "/api/customer/providers",
+        "/api/v1/customer/providers",
+        "/api/public/providers",
+        "/api/v1/public/providers"
+})
 @RequiredArgsConstructor
 public class CustomerProviderController {
 

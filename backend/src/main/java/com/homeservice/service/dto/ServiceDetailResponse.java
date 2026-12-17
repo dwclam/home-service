@@ -4,7 +4,9 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // Dữ liệu đầy đủ một dịch vụ khi khách xem chi tiết (UC06)
 @Getter
@@ -30,4 +32,10 @@ public class ServiceDetailResponse {
     private String providerCity;
     private String providerBio;
     private String providerLogoUrl;
+
+    // Chỉ số tin cậy công khai (đánh giá VISIBLE và số đơn COMPLETED)
+    private Double averageRating;
+    private long reviewCount;
+    private long completedBookingCount;
+    private Map<Integer, Long> ratingBreakdown = new LinkedHashMap<>();
 }
