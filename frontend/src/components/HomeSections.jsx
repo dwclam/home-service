@@ -10,7 +10,6 @@ import {
   GraduationCap,
   Hammer,
   Info,
-  MapPin,
   MessageCircle,
   PawPrint,
   Plus,
@@ -28,8 +27,7 @@ import {
   getPublicCategoryTree,
   searchCustomerServices,
 } from '../features/catalog/customerCatalogApi'
-import { ServiceCardMedia } from '../features/catalog/components/ServiceCardMedia'
-import { ServiceTrustBadge } from '../features/catalog/components/ServiceTrustBadge'
+import { ServiceCard } from '../features/catalog/components/ServiceCard'
 import { ScrollReveal } from './ui/ScrollReveal'
 import { SpotlightCard } from './motion/MotionPrimitives'
 
@@ -161,9 +159,6 @@ const FAQ_ITEMS = [
 ]
 
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'
-
-const formatVnd = (amount) =>
-  new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
 function SectionHeading({ title, subtitle, href, to, centered = false }) {
   if (centered) {
@@ -335,7 +330,7 @@ export function FeaturedServices() {
   useEffect(() => {
     let isMounted = true
 
-    searchCustomerServices({ sort: 'POPULAR_DESC', page: 0, size: 6 })
+    searchCustomerServices({ sort: 'POPULAR_DESC', page: 0, size: 8 })
       .then((res) => {
         if (isMounted) {
           setServices(res?.items || [])
@@ -367,68 +362,10 @@ export function FeaturedServices() {
             to="/services"
           />
         </ScrollReveal>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {services.map((service, index) => (
-            <ScrollReveal key={service.id} delay={index * 55}>
-              <SpotlightCard
-                as="article"
-                topAccent
-                className="group flex h-full flex-col overflow-hidden"
-              >
-                <ServiceCardMedia service={service} serviceId={service.id} />
-
-                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-semibold text-primary-600">
-                        {service.categoryName || 'Dịch vụ'}
-                      </span>
-                    </div>
-
-                    <h3 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
-                      <Link
-                        to={`/services/${service.id}`}
-                        className="transition-colors hover:text-primary-600"
-                      >
-                        {service.title}
-                      </Link>
-                    </h3>
-
-                    <ServiceTrustBadge service={service} />
-
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-500">
-                      <Link
-                        to={`/providers/${service.providerId}`}
-                        className="truncate font-medium text-neutral-700 transition-colors hover:text-primary-600"
-                      >
-                        {service.providerName}
-                      </Link>
-                      {service.providerCity && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin
-                            className="h-3.5 w-3.5 text-primary-500/70"
-                            aria-hidden="true"
-                          />
-                          {service.providerCity}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 border-t border-[#edf3fc] pt-4">
-                    <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
-                      {formatVnd(service.basePriceVnd)}
-                    </p>
-                    <Link
-                      to={`/booking/new?serviceId=${service.id}`}
-                      className="group/cta nestify-btn-sheen inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)] transition-colors hover:bg-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-                    >
-                      <span>Đặt lịch</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </SpotlightCard>
+            <ScrollReveal key={service.id} delay={index * 45}>
+              <ServiceCard service={service} />
             </ScrollReveal>
           ))}
         </div>

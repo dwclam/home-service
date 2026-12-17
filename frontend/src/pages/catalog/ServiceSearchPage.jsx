@@ -1,32 +1,27 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Search,
   X,
-  MapPin,
-  Clock,
   Star,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  ArrowRight,
+  SlidersHorizontal,
+  ChevronDown,
+  MapPin,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
   searchCustomerServices,
   getPublicCategoryTree,
-  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
-import { ServiceCardMedia } from '../../features/catalog/components/ServiceCardMedia'
-import { ServiceTrustBadge } from '../../features/catalog/components/ServiceTrustBadge'
+import { ServiceCard } from '../../features/catalog/components/ServiceCard'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { Select } from '../../components/ui/Select'
-import {
-  SpotlightCard,
-  StaggerItem,
-} from '../../components/motion/MotionPrimitives'
+import { StaggerItem } from '../../components/motion/MotionPrimitives'
+
+const PAGE_SIZE = 12
 
 const CITIES = [
   { value: '', label: 'Tất cả khu vực' },
@@ -47,6 +42,13 @@ const PRICE_SLIDER_MIN = 0
 const PRICE_SLIDER_MAX = 2000000
 const PRICE_SLIDER_STEP = 50000
 
+const PRICE_PRESETS = [
+  { label: 'Dưới 300k', min: 0, max: 300000 },
+  { label: '300k – 700k', min: 300000, max: 700000 },
+  { label: '700k – 1,5tr', min: 700000, max: 1500000 },
+  { label: 'Trên 1,5tr', min: 1500000, max: PRICE_SLIDER_MAX },
+]
+
 const clampPrice = (raw, fallback) => {
   if (raw === '' || raw === null || raw === undefined) return fallback
   const num = Number(raw)
@@ -57,10 +59,19 @@ const clampPrice = (raw, fallback) => {
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
+const formatCompactPrice = (amount) => {
+  const num = Number(amount || 0)
+  if (num >= 1000000) {
+    const tr = num / 1000000
+    return `${Number.isInteger(tr) ? tr : tr.toFixed(1).replace('.', ',')}tr`
+  }
+  if (num >= 1000) return `${Math.round(num / 1000)}k`
+  return `${num}đ`
+}
+
 export const ServiceSearchPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
-  // Đọc params từ URL
   const keywordParam = searchParams.get('keyword') || ''
   const categoryIdParam = searchParams.get('categoryId') || ''
   const cityParam = searchParams.get('city') || ''
@@ -70,16 +81,13 @@ export const ServiceSearchPage = () => {
   const sortParam = searchParams.get('sort') || 'NEWEST'
   const pageParam = Number(searchParams.get('page')) || 0
 
-  // Local state cho ô tìm kiếm (đồng bộ khi URL thay đổi từ ngoài)
   const [keywordInput, setKeywordInput] = useState(keywordParam)
   const [prevKeywordParam, setPrevKeywordParam] = useState(keywordParam)
-
   if (keywordParam !== prevKeywordParam) {
     setPrevKeywordParam(keywordParam)
     setKeywordInput(keywordParam)
   }
 
-  // Local state cho thanh kéo khoảng giá (đồng bộ khi URL thay đổi từ ngoài)
   const urlMinVal = clampPrice(minPriceParam, PRICE_SLIDER_MIN)
   const urlMaxVal = Math.max(
     urlMinVal,
@@ -88,17 +96,19 @@ export const ServiceSearchPage = () => {
   const priceSyncKey = `${minPriceParam}|${maxPriceParam}`
   const [prevPriceSyncKey, setPrevPriceSyncKey] = useState(priceSyncKey)
   const [priceRange, setPriceRange] = useState([urlMinVal, urlMaxVal])
-
   if (priceSyncKey !== prevPriceSyncKey) {
     setPrevPriceSyncKey(priceSyncKey)
     setPriceRange([urlMinVal, urlMaxVal])
   }
 
+  const [pricePopoverOpen, setPricePopoverOpen] = useState(false)
+  const pricePopoverRef = useRef(null)
+
   const [categories, setCategories] = useState([])
   const [servicesData, setServicesData] = useState({
     items: [],
     page: 0,
-    size: 9,
+    size: PAGE_SIZE,
     totalElements: 0,
     totalPages: 1,
   })
@@ -107,7 +117,30 @@ export const ServiceSearchPage = () => {
   const currentQueryKey = `${keywordParam}|${categoryIdParam}|${cityParam}|${minPriceParam}|${maxPriceParam}|${minRatingParam}|${sortParam}|${pageParam}`
   const showLoading = loadedQueryKey !== currentQueryKey
 
-  // Tải cây danh mục công khai (mở cho cả khách vãng lai)
+  // Đóng popover khoảng giá khi bấm ra ngoài hoặc nhấn Escape
+  useEffect(() => {
+    if (!pricePopoverOpen) return undefined
+    const handlePointerDown = (event) => {
+      if (
+        pricePopoverRef.current &&
+        !pricePopoverRef.current.contains(event.target)
+      ) {
+        setPricePopoverOpen(false)
+      }
+    }
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setPricePopoverOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [pricePopoverOpen])
+
   useEffect(() => {
     let isMounted = true
     getPublicCategoryTree()
@@ -122,7 +155,6 @@ export const ServiceSearchPage = () => {
     }
   }, [])
 
-  // Cập nhật URL Search Params
   const updateParams = useCallback(
     (newParams) => {
       setSearchParams((prev) => {
@@ -140,23 +172,18 @@ export const ServiceSearchPage = () => {
     [setSearchParams]
   )
 
-  // Commit giá trị thanh kéo lên URL (tránh bắn API liên tục khi đang kéo)
-  const commitPriceRange = useCallback(
-    (nextMin, nextMax) => {
-      const normalizedMin = nextMin > PRICE_SLIDER_MIN ? String(nextMin) : ''
-      const normalizedMax = nextMax < PRICE_SLIDER_MAX ? String(nextMax) : ''
-      if (normalizedMin !== minPriceParam || normalizedMax !== maxPriceParam) {
-        updateParams({
-          minPrice: normalizedMin,
-          maxPrice: normalizedMax,
-          page: 0,
-        })
-      }
-    },
-    [minPriceParam, maxPriceParam, updateParams]
-  )
+  const commitPriceRange = (nextMin, nextMax) => {
+    const normalizedMin = nextMin > PRICE_SLIDER_MIN ? String(nextMin) : ''
+    const normalizedMax = nextMax < PRICE_SLIDER_MAX ? String(nextMax) : ''
+    if (normalizedMin !== minPriceParam || normalizedMax !== maxPriceParam) {
+      updateParams({
+        minPrice: normalizedMin,
+        maxPrice: normalizedMax,
+        page: 0,
+      })
+    }
+  }
 
-  // Tải danh sách dịch vụ công khai (hỗ trợ cả khách chưa đăng nhập)
   useEffect(() => {
     let isMounted = true
 
@@ -169,7 +196,7 @@ export const ServiceSearchPage = () => {
       minRating: minRatingParam,
       sort: sortParam,
       page: pageParam,
-      size: 9,
+      size: PAGE_SIZE,
     }
 
     searchCustomerServices(params)
@@ -214,34 +241,35 @@ export const ServiceSearchPage = () => {
   const handleResetFilters = () => {
     setKeywordInput('')
     setPriceRange([PRICE_SLIDER_MIN, PRICE_SLIDER_MAX])
+    setPricePopoverOpen(false)
     setSearchParams({})
   }
 
-  // Cây danh mục phẳng cho Select gọn (gồm cả danh mục cha & con)
-  const { categoryOptions, categoryNameById } = useMemo(() => {
-    const options = []
+  // Cây danh mục: dải danh mục cha + map tra tên + danh mục con nếu đang chọn cha
+  const { categoryNameById, activeRootCategory } = useMemo(() => {
     const nameMap = new Map()
+    let matchedRoot = null
 
-    const traverse = (cats, depth = 0) => {
+    const collectNames = (cats, rootRef = null) => {
       cats.forEach((c) => {
-        const prefix = depth > 0 ? `${'— '.repeat(depth)}` : ''
-        options.push({
-          id: String(c.id),
-          label: `${prefix}${c.name}`,
-        })
-        nameMap.set(String(c.id), c.name)
+        const idStr = String(c.id)
+        const currentRoot = rootRef || c
+        nameMap.set(idStr, c.name)
+        if (categoryIdParam && idStr === String(categoryIdParam)) {
+          matchedRoot = currentRoot
+        }
         if (Array.isArray(c.children) && c.children.length > 0) {
-          traverse(c.children, depth + 1)
+          collectNames(c.children, currentRoot)
         }
       })
     }
 
-    traverse(categories)
+    collectNames(categories)
     return {
-      categoryOptions: options,
       categoryNameById: nameMap,
+      activeRootCategory: matchedRoot,
     }
-  }, [categories])
+  }, [categories, categoryIdParam])
 
   const hasPriceFilter = Boolean(minPriceParam || maxPriceParam)
   const isFiltering = Boolean(
@@ -264,171 +292,333 @@ export const ServiceSearchPage = () => {
     ((sliderMax - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) *
     100
 
+  const priceButtonLabel = hasPriceFilter
+    ? `${formatCompactPrice(urlMinVal)} – ${
+        urlMaxVal >= PRICE_SLIDER_MAX
+          ? `${formatCompactPrice(PRICE_SLIDER_MAX)}+`
+          : formatCompactPrice(urlMaxVal)
+      }`
+    : 'Khoảng giá'
+
   return (
-    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* Page Header */}
-        <div className="nestify-section-enter flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex-1 py-7 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="mx-auto max-w-7xl space-y-5">
+        {/* Header gọn 1 hàng */}
+        <div className="nestify-section-enter flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
+            <h1 className="font-display text-xl font-bold tracking-[-0.02em] text-ink sm:text-2xl">
               Danh sách dịch vụ
             </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Tìm gói dịch vụ theo nhu cầu, khu vực và khoảng giá minh bạch.
+            <p className="text-xs sm:text-sm text-neutral-500">
+              Giá niêm yết rõ ràng, xem lịch rảnh trực tiếp và đặt nhanh theo khu vực.
             </p>
           </div>
           {!showLoading && (
             <p className="text-xs text-neutral-500 tabular-nums">
-              Tìm thấy{' '}
               <strong className="font-semibold text-ink">
                 {servicesData.totalElements}
               </strong>{' '}
-              dịch vụ · Trang {servicesData.page + 1} /{' '}
+              dịch vụ · Trang {servicesData.page + 1}/
               {servicesData.totalPages || 1}
             </p>
           )}
         </div>
 
-        {/* Thanh tìm kiếm & lọc gọn trực tiếp */}
-        <div className="nestify-card nestify-section-enter space-y-4 p-5 sm:p-6">
-            {/* Hàng 1: Ô tìm kiếm + Danh mục + Khu vực + Sắp xếp */}
-            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-              <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    value={keywordInput}
-                    onChange={(e) => setKeywordInput(e.target.value)}
-                    placeholder="Tìm tên dịch vụ, nhu cầu hoặc nhà cung cấp..."
-                    leftIcon={<Search className="h-4 w-4 text-primary-500/75" />}
-                    rightIcon={
-                      keywordInput ? (
-                        <button
-                          type="button"
-                          onClick={handleClearKeyword}
-                          className="cursor-pointer text-neutral-400 hover:text-ink"
-                          title="Xóa từ khóa"
-                          aria-label="Xóa từ khóa tìm kiếm"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      ) : null
-                    }
-                  />
-                </div>
-                <Button type="submit" variant="primary" size="md">
-                  Tìm kiếm
-                </Button>
-              </form>
+        {/* Dải danh mục cuộn ngang 1 chạm (Airbnb / Klook pattern) */}
+        {categories.length > 0 && (
+          <div className="nestify-section-enter space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => updateParams({ categoryId: '', page: 0 })}
+                className={`h-8 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  !categoryIdParam
+                    ? 'border-ink bg-ink text-white shadow-2xs'
+                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:text-primary-700'
+                }`}
+              >
+                Tất cả
+              </button>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center lg:shrink-0">
-                <div className="lg:w-48">
-                  <Select
-                    aria-label="Danh mục dịch vụ"
-                    value={categoryIdParam}
-                    onChange={(e) =>
-                      updateParams({ categoryId: e.target.value, page: 0 })
+              {categories.map((cat) => {
+                const isRootActive =
+                  String(activeRootCategory?.id || '') === String(cat.id)
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      updateParams({
+                        categoryId:
+                          String(categoryIdParam) === String(cat.id)
+                            ? ''
+                            : String(cat.id),
+                        page: 0,
+                      })
                     }
+                    className={`h-8 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      isRootActive
+                        ? 'border-primary-600 bg-primary-600 text-white shadow-2xs'
+                        : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:bg-[#f4f8ff] hover:text-primary-700'
+                    }`}
                   >
-                    <option value="">Tất cả danh mục</option>
-                    {categoryOptions.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="lg:w-44">
-                  <Select
-                    aria-label="Khu vực phục vụ"
-                    value={cityParam}
-                    onChange={(e) =>
-                      updateParams({ city: e.target.value, page: 0 })
-                    }
-                  >
-                    {CITIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="lg:w-48">
-                  <Select
-                    aria-label="Sắp xếp dịch vụ"
-                    value={sortParam}
-                    onChange={(e) =>
-                      updateParams({ sort: e.target.value, page: 0 })
-                    }
-                  >
-                    {SORT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
+                    {cat.name}
+                  </button>
+                )
+              })}
             </div>
 
-            {/* Hàng 2: Thanh kéo khoảng giá gọn gàng */}
-            <div className="flex flex-col gap-2.5 border-t border-[#edf3fc] pt-4 sm:flex-row sm:items-center sm:gap-5">
-              <div className="flex items-center justify-between gap-3 sm:shrink-0">
-                <span className="text-xs font-semibold text-neutral-600">
-                  Khoảng giá
-                </span>
-                <span className="text-xs font-semibold text-primary-700 tabular-nums whitespace-nowrap">
-                  {formatVnd(sliderMin)} –{' '}
-                  {sliderMax >= PRICE_SLIDER_MAX
-                    ? `${formatVnd(PRICE_SLIDER_MAX)}+`
-                    : formatVnd(sliderMax)}
-                </span>
+            {/* Danh mục con (nếu danh mục đang chọn có nhánh con) */}
+            {Array.isArray(activeRootCategory?.children) &&
+              activeRootCategory.children.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateParams({
+                        categoryId: String(activeRootCategory.id),
+                        page: 0,
+                      })
+                    }
+                    className={`h-7 shrink-0 rounded-md px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      String(categoryIdParam) === String(activeRootCategory.id)
+                        ? 'bg-primary-50 text-primary-700 border border-primary-200'
+                        : 'bg-neutral-100/80 text-neutral-600 hover:bg-neutral-200/70'
+                    }`}
+                  >
+                    Tất cả {activeRootCategory.name}
+                  </button>
+                  {activeRootCategory.children.map((child) => {
+                    const isChildActive =
+                      String(categoryIdParam) === String(child.id)
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() =>
+                          updateParams({
+                            categoryId: String(child.id),
+                            page: 0,
+                          })
+                        }
+                        className={`h-7 shrink-0 rounded-md px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          isChildActive
+                            ? 'bg-primary-50 text-primary-700 border border-primary-200'
+                            : 'bg-neutral-100/80 text-neutral-600 hover:bg-neutral-200/70'
+                        }`}
+                      >
+                        {child.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+          </div>
+        )}
+
+        {/* Thanh tìm kiếm & lọc gọn đúng 1 hàng */}
+        <div className="nestify-section-enter rounded-xl border border-[#e1ebf7] bg-white p-2.5 shadow-[0_2px_10px_-6px_rgba(17,63,142,0.14)]">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+            {/* Ô tìm kiếm */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="relative flex flex-1 items-center"
+            >
+              <Search
+                className="pointer-events-none absolute left-3 h-4 w-4 text-primary-500/80"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                placeholder="Tìm dịch vụ, nhu cầu hoặc tên đối tác..."
+                className="h-9 w-full rounded-lg border border-[#dce7f5] bg-[#f8fbff] pl-9 pr-20 text-xs sm:text-sm text-ink outline-none transition-colors placeholder:text-neutral-400 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15"
+              />
+              {keywordInput && (
+                <button
+                  type="button"
+                  onClick={handleClearKeyword}
+                  className="absolute right-[66px] cursor-pointer p-1 text-neutral-400 hover:text-ink"
+                  aria-label="Xóa từ khóa"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                type="submit"
+                className="absolute right-1 h-7 rounded-md bg-primary-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-700 cursor-pointer"
+              >
+                Tìm
+              </button>
+            </form>
+
+            {/* Nhóm lọc gọn bên phải */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Khu vực */}
+              <div className="relative flex items-center">
+                <MapPin
+                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-primary-500/80"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label="Khu vực phục vụ"
+                  value={cityParam}
+                  onChange={(e) =>
+                    updateParams({ city: e.target.value, page: 0 })
+                  }
+                  className={`h-9 appearance-none rounded-lg border pl-8 pr-7 text-xs font-semibold outline-none transition-colors cursor-pointer ${
+                    cityParam
+                      ? 'border-primary-300 bg-primary-50/70 text-primary-800'
+                      : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300'
+                  }`}
+                >
+                  {CITIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-neutral-400"
+                  aria-hidden="true"
+                />
               </div>
 
-              <div className="relative flex h-6 flex-1 items-center">
-                <div className="h-1.5 w-full rounded-[2px] bg-[#e6effc]" />
-                <div
-                  className="pointer-events-none absolute h-1.5 rounded-[2px] bg-primary-600 transition-[left,width] duration-75"
-                  style={{
-                    left: `${minPercent}%`,
-                    width: `${Math.max(0, maxPercent - minPercent)}%`,
-                  }}
-                />
-                <input
-                  type="range"
-                  aria-label="Mức giá tối thiểu"
-                  min={PRICE_SLIDER_MIN}
-                  max={PRICE_SLIDER_MAX}
-                  step={PRICE_SLIDER_STEP}
-                  value={sliderMin}
-                  onChange={(e) => {
-                    const nextMin = Math.min(Number(e.target.value), sliderMax)
-                    setPriceRange([nextMin, sliderMax])
-                  }}
-                  onMouseUp={() => commitPriceRange(sliderMin, sliderMax)}
-                  onTouchEnd={() => commitPriceRange(sliderMin, sliderMax)}
-                  onKeyUp={() => commitPriceRange(sliderMin, sliderMax)}
-                  className="price-range-input absolute inset-0 h-6 w-full"
-                />
-                <input
-                  type="range"
-                  aria-label="Mức giá tối đa"
-                  min={PRICE_SLIDER_MIN}
-                  max={PRICE_SLIDER_MAX}
-                  step={PRICE_SLIDER_STEP}
-                  value={sliderMax}
-                  onChange={(e) => {
-                    const nextMax = Math.max(Number(e.target.value), sliderMin)
-                    setPriceRange([sliderMin, nextMax])
-                  }}
-                  onMouseUp={() => commitPriceRange(sliderMin, sliderMax)}
-                  onTouchEnd={() => commitPriceRange(sliderMin, sliderMax)}
-                  onKeyUp={() => commitPriceRange(sliderMin, sliderMax)}
-                  className="price-range-input absolute inset-0 h-6 w-full"
-                />
+              {/* Popover Khoảng giá */}
+              <div className="relative" ref={pricePopoverRef}>
+                <button
+                  type="button"
+                  onClick={() => setPricePopoverOpen((prev) => !prev)}
+                  aria-expanded={pricePopoverOpen}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    hasPriceFilter || pricePopoverOpen
+                      ? 'border-primary-300 bg-primary-50/80 text-primary-800'
+                      : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:bg-[#f8fbff]'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                  <span className="tabular-nums">{priceButtonLabel}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      pricePopoverOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {pricePopoverOpen && (
+                  <div className="nestify-modal-pop absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-72 sm:w-80 rounded-xl border border-[#dce7f5] bg-white p-4 shadow-[0_18px_38px_-14px_rgba(17,63,142,0.24)] space-y-3.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-ink">
+                        Khoảng giá mong muốn
+                      </span>
+                      <span className="font-bold text-primary-700 tabular-nums">
+                        {formatVnd(sliderMin)} –{' '}
+                        {sliderMax >= PRICE_SLIDER_MAX
+                          ? `${formatVnd(PRICE_SLIDER_MAX)}+`
+                          : formatVnd(sliderMax)}
+                      </span>
+                    </div>
+
+                    {/* Chọn nhanh */}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {PRICE_PRESETS.map((preset) => {
+                        const active =
+                          sliderMin === preset.min && sliderMax === preset.max
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              setPriceRange([preset.min, preset.max])
+                              commitPriceRange(preset.min, preset.max)
+                              setPricePopoverOpen(false)
+                            }}
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'border-primary-500 bg-primary-50 text-primary-700'
+                                : 'border-[#e1ebf7] bg-[#f8fbff] text-neutral-700 hover:border-primary-300'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {/* Thanh kéo 2 đầu */}
+                    <div className="relative flex h-6 items-center">
+                      <div className="h-1.5 w-full rounded-[2px] bg-[#e6effc]" />
+                      <div
+                        className="pointer-events-none absolute h-1.5 rounded-[2px] bg-primary-600"
+                        style={{
+                          left: `${minPercent}%`,
+                          width: `${Math.max(0, maxPercent - minPercent)}%`,
+                        }}
+                      />
+                      <input
+                        type="range"
+                        aria-label="Mức giá tối thiểu"
+                        min={PRICE_SLIDER_MIN}
+                        max={PRICE_SLIDER_MAX}
+                        step={PRICE_SLIDER_STEP}
+                        value={sliderMin}
+                        onChange={(e) => {
+                          const nextMin = Math.min(
+                            Number(e.target.value),
+                            sliderMax
+                          )
+                          setPriceRange([nextMin, sliderMax])
+                        }}
+                        className="price-range-input absolute inset-0 h-6 w-full"
+                      />
+                      <input
+                        type="range"
+                        aria-label="Mức giá tối đa"
+                        min={PRICE_SLIDER_MIN}
+                        max={PRICE_SLIDER_MAX}
+                        step={PRICE_SLIDER_STEP}
+                        value={sliderMax}
+                        onChange={(e) => {
+                          const nextMax = Math.max(
+                            Number(e.target.value),
+                            sliderMin
+                          )
+                          setPriceRange([sliderMin, nextMax])
+                        }}
+                        className="price-range-input absolute inset-0 h-6 w-full"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-[#edf3fc] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPriceRange([PRICE_SLIDER_MIN, PRICE_SLIDER_MAX])
+                          commitPriceRange(PRICE_SLIDER_MIN, PRICE_SLIDER_MAX)
+                          setPricePopoverOpen(false)
+                        }}
+                        className="text-xs font-medium text-neutral-500 hover:text-ink cursor-pointer"
+                      >
+                        Đặt lại
+                      </button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          commitPriceRange(sliderMin, sliderMax)
+                          setPricePopoverOpen(false)
+                        }}
+                      >
+                        Áp dụng
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
+              {/* Nút lọc 4 sao */}
               <button
                 type="button"
                 onClick={() =>
@@ -438,10 +628,10 @@ export const ServiceSearchPage = () => {
                   })
                 }
                 aria-pressed={minRatingParam === '4'}
-                className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                   minRatingParam === '4'
-                    ? 'border-amber-300 bg-amber-50 text-amber-800 shadow-2xs'
-                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
+                    ? 'border-amber-300 bg-amber-50 text-amber-800'
+                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-amber-200 hover:bg-amber-50/40'
                 }`}
               >
                 <Star
@@ -452,141 +642,165 @@ export const ServiceSearchPage = () => {
                   }`}
                   aria-hidden="true"
                 />
-                <span>Từ 4★ trở lên</span>
+                <span>Từ 4★</span>
               </button>
-            </div>
 
-            {/* Thanh bộ lọc đang áp dụng */}
-            {isFiltering && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-[#edf3fc] pt-3.5 text-xs">
-                <span className="font-medium text-neutral-500">Đang lọc:</span>
-
-                {keywordParam && (
-                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
-                    Từ khóa: &quot;{keywordParam}&quot;
-                    <button
-                      type="button"
-                      onClick={() => updateParams({ keyword: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
-                      aria-label="Xóa bộ lọc từ khóa"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                {categoryIdParam && (
-                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
-                    Danh mục: {activeCategoryLabel}
-                    <button
-                      type="button"
-                      onClick={() => updateParams({ categoryId: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
-                      aria-label="Xóa bộ lọc danh mục"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                {cityParam && (
-                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink">
-                    Khu vực: {cityParam}
-                    <button
-                      type="button"
-                      onClick={() => updateParams({ city: '', page: 0 })}
-                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
-                      aria-label="Xóa bộ lọc khu vực"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                {hasPriceFilter && (
-                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-[#dce7f5] bg-[#f8fbff] px-2.5 py-1 font-medium text-ink tabular-nums">
-                    Giá: {minPriceParam ? formatVnd(minPriceParam) : '0 đ'} –{' '}
-                    {maxPriceParam ? formatVnd(maxPriceParam) : 'Không giới hạn'}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateParams({ minPrice: '', maxPrice: '', page: 0 })
-                      }
-                      className="cursor-pointer text-neutral-400 hover:text-ink transition-colors"
-                      aria-label="Xóa bộ lọc khoảng giá"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                {minRatingParam && (
-                  <span className="nestify-chip-enter inline-flex items-center gap-1.5 rounded-[5px] border border-amber-200 bg-amber-50/70 px-2.5 py-1 font-medium text-amber-900">
-                    Đánh giá: Từ {minRatingParam}★ trở lên
-                    <button
-                      type="button"
-                      onClick={() => updateParams({ minRating: '', page: 0 })}
-                      className="cursor-pointer text-amber-700/70 hover:text-amber-950 transition-colors"
-                      aria-label="Xóa bộ lọc đánh giá"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="ml-1 inline-flex cursor-pointer items-center gap-1 font-semibold text-primary-700 underline underline-offset-2 transition-colors hover:text-primary-900"
+              {/* Sắp xếp */}
+              <div className="relative flex items-center">
+                <select
+                  aria-label="Sắp xếp dịch vụ"
+                  value={sortParam}
+                  onChange={(e) =>
+                    updateParams({ sort: e.target.value, page: 0 })
+                  }
+                  className="h-9 appearance-none rounded-lg border border-[#dce7f5] bg-white pl-3 pr-7 text-xs font-semibold text-neutral-700 outline-none transition-colors hover:border-primary-300 cursor-pointer"
                 >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Đặt lại tất cả</span>
-                </button>
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-neutral-400"
+                  aria-hidden="true"
+                />
               </div>
-            )}
+            </div>
           </div>
 
-        {/* Grid Dịch vụ / Skeletons / Empty */}
+          {/* Chip bộ lọc đang bật (chỉ hiện khi có lọc) */}
+          {isFiltering && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#edf3fc] pt-2.5 text-xs">
+              <span className="text-[11px] font-medium text-neutral-400">
+                Đang lọc:
+              </span>
+
+              {keywordParam && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#dce7f5] bg-[#f8fbff] px-2 py-0.5 font-medium text-ink">
+                  &quot;{keywordParam}&quot;
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ keyword: '', page: 0 })}
+                    className="cursor-pointer text-neutral-400 hover:text-ink"
+                    aria-label="Xóa từ khóa"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+
+              {categoryIdParam && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#dce7f5] bg-[#f8fbff] px-2 py-0.5 font-medium text-ink">
+                  {activeCategoryLabel}
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ categoryId: '', page: 0 })}
+                    className="cursor-pointer text-neutral-400 hover:text-ink"
+                    aria-label="Xóa lọc danh mục"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+
+              {cityParam && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#dce7f5] bg-[#f8fbff] px-2 py-0.5 font-medium text-ink">
+                  {cityParam}
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ city: '', page: 0 })}
+                    className="cursor-pointer text-neutral-400 hover:text-ink"
+                    aria-label="Xóa lọc khu vực"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+
+              {hasPriceFilter && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#dce7f5] bg-[#f8fbff] px-2 py-0.5 font-medium text-ink tabular-nums">
+                  {priceButtonLabel}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateParams({ minPrice: '', maxPrice: '', page: 0 })
+                    }
+                    className="cursor-pointer text-neutral-400 hover:text-ink"
+                    aria-label="Xóa lọc giá"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+
+              {minRatingParam && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-900">
+                  Từ {minRatingParam}★
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ minRating: '', page: 0 })}
+                    className="cursor-pointer text-amber-700/70 hover:text-amber-950"
+                    aria-label="Xóa lọc đánh giá"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:text-primary-900 underline underline-offset-2"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Xóa tất cả</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Lưới 4 cột tinh gọn / Skeleton / Empty */}
         {showLoading ? (
           <div
             aria-busy="true"
             aria-label="Đang tải danh sách dịch vụ"
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
           >
-            {[1, 2, 3, 4, 5, 6].map((n) => (
+            {Array.from({ length: 8 }).map((_, idx) => (
               <div
-                key={n}
-                className="nestify-card overflow-hidden animate-pulse"
+                key={idx}
+                className="overflow-hidden rounded-xl border border-[#e1ebf7] bg-white animate-pulse"
               >
-                <div className="aspect-[16/10] w-full bg-[#eef4fd]" />
-                <div className="p-5 space-y-3">
-                  <div className="h-3.5 w-1/3 rounded-[4px] bg-[#eef4fd]" />
-                  <div className="h-5 w-4/5 rounded-[4px] bg-[#eef4fd]" />
-                  <div className="h-3.5 w-1/2 rounded-[4px] bg-[#eef4fd]" />
-                  <div className="flex items-center justify-between border-t border-[#edf3fc] pt-4">
-                    <div className="h-5 w-24 rounded-[4px] bg-[#eef4fd]" />
-                    <div className="h-9 w-24 rounded-[6px] bg-[#eef4fd]" />
+                <div className="aspect-[3/2] w-full bg-[#eef4fd]" />
+                <div className="space-y-2.5 p-3.5">
+                  <div className="h-4 w-5/6 rounded bg-[#eef4fd]" />
+                  <div className="h-3 w-2/3 rounded bg-[#eef4fd]" />
+                  <div className="h-3 w-1/2 rounded bg-[#eef4fd]" />
+                  <div className="flex items-center justify-between border-t border-[#eef4fc] pt-2.5">
+                    <div className="h-4 w-20 rounded bg-[#eef4fd]" />
+                    <div className="h-7 w-16 rounded-lg bg-[#eef4fd]" />
                   </div>
                 </div>
               </div>
             ))}
           </div>
         ) : servicesData.items.length === 0 ? (
-          <div className="nestify-card nestify-section-enter space-y-4 p-12 text-center">
-            <div className="nestify-icon-tile mx-auto flex h-12 w-12 items-center justify-center">
-              <Search className="h-6 w-6" aria-hidden="true" />
+          <div className="nestify-card nestify-section-enter space-y-3.5 p-10 text-center">
+            <div className="nestify-icon-tile mx-auto flex h-11 w-11 items-center justify-center">
+              <Search className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 className="font-display text-lg font-bold text-ink">
+            <h2 className="font-display text-base font-bold text-ink">
               Không tìm thấy dịch vụ phù hợp
             </h2>
-            <p className="mx-auto max-w-md text-sm text-neutral-600">
-              Chưa có gói dịch vụ nào khớp với tiêu chí hiện tại. Thử đổi từ khóa ngắn hơn hoặc đặt lại bộ lọc để xem toàn bộ dịch vụ.
+            <p className="mx-auto max-w-md text-xs sm:text-sm text-neutral-600">
+              Thử đổi từ khóa ngắn hơn hoặc đặt lại bộ lọc để xem toàn bộ dịch vụ đang mở đặt lịch.
             </p>
             {isFiltering && (
               <Button
                 type="button"
                 variant="secondary"
-                size="md"
+                size="sm"
                 onClick={handleResetFilters}
               >
                 Xóa toàn bộ bộ lọc
@@ -596,79 +810,13 @@ export const ServiceSearchPage = () => {
         ) : (
           <div
             key={currentQueryKey}
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
           >
             {servicesData.items.map((service, index) => {
               const serviceId = service.id || service.serviceId
-              const durationLabel = formatDurationVi(service.durationMinutes)
               return (
                 <StaggerItem key={serviceId} index={index}>
-                  <SpotlightCard
-                    as="article"
-                    topAccent
-                    className="group flex h-full flex-col overflow-hidden"
-                  >
-                    {/* Khung media cố định 16:10 (ảnh thật hoặc placeholder theo danh mục) */}
-                    <ServiceCardMedia service={service} serviceId={serviceId} />
-
-                    {/* Thông tin cô đọng dễ quét */}
-                    <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-semibold text-primary-600">
-                            {service.categoryName || 'Dịch vụ'}
-                          </span>
-                          {durationLabel && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 shrink-0 tabular-nums">
-                              <Clock className="h-3 w-3 text-neutral-400" aria-hidden="true" />
-                              <span>{durationLabel}</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <h2 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
-                          <Link
-                            to={`/services/${serviceId}`}
-                            className="transition-colors hover:text-primary-600"
-                          >
-                            {service.title}
-                          </Link>
-                        </h2>
-
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-500">
-                          <Link
-                            to={`/providers/${service.providerId}`}
-                            className="truncate font-medium text-neutral-700 transition-colors hover:text-primary-600"
-                          >
-                            {service.providerName}
-                          </Link>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin
-                              className="h-3.5 w-3.5 text-primary-500/75"
-                              aria-hidden="true"
-                            />
-                            {service.providerCity || 'Toàn quốc'}
-                          </span>
-                        </div>
-
-                        <ServiceTrustBadge service={service} />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 border-t border-[#edf3fc] pt-4">
-                        <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
-                          {formatVnd(service.basePriceVnd)}
-                        </p>
-
-                        <Link
-                          to={`/booking/new?serviceId=${serviceId}`}
-                          className="group/cta nestify-btn-sheen inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)] transition-colors hover:bg-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-                        >
-                          <span>Đặt lịch</span>
-                          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </div>
-                  </SpotlightCard>
+                  <ServiceCard service={service} />
                 </StaggerItem>
               )
             })}
@@ -677,7 +825,7 @@ export const ServiceSearchPage = () => {
 
         {/* Pagination */}
         {!showLoading && servicesData.totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-4">
+          <div className="flex items-center justify-center gap-2 pt-2">
             <Button
               type="button"
               variant="secondary"
@@ -689,7 +837,7 @@ export const ServiceSearchPage = () => {
               Trang trước
             </Button>
 
-            <span className="rounded-[6px] border border-[#dce7f5] bg-white px-3.5 py-1.5 text-xs font-semibold text-ink tabular-nums shadow-xs">
+            <span className="rounded-lg border border-[#dce7f5] bg-white px-3 py-1.5 text-xs font-semibold text-ink tabular-nums shadow-2xs">
               {servicesData.page + 1} / {servicesData.totalPages}
             </span>
 

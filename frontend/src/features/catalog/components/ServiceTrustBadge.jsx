@@ -14,34 +14,36 @@ export function ServiceTrustBadge({ service }) {
 
   if (reviewCount === 0 && completedCount === 0) {
     return (
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-500">
-        <span className="inline-flex items-center gap-1 rounded-md border border-[#dce7f5] bg-[#f4f8ff] px-2 py-0.5 text-primary-700 font-semibold">
-          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span>Dịch vụ mới</span>
-        </span>
+      <div className="flex items-center gap-1 text-[11px] font-medium text-primary-600/90">
+        <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span>Dịch vụ mới</span>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
+    <div className="flex items-center gap-2 text-xs tabular-nums whitespace-nowrap overflow-hidden">
       {reviewCount > 0 && avgRating ? (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1 shrink-0">
           <Star
             className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0"
             aria-hidden="true"
           />
           <strong className="font-bold text-ink">{avgRating}</strong>
-          <span className="text-neutral-500">({reviewCount})</span>
+          <span className="text-neutral-400">({reviewCount})</span>
         </span>
-      ) : (
-        <span className="text-[11px] text-neutral-400">Chưa có đánh giá</span>
+      ) : null}
+
+      {reviewCount > 0 && avgRating && completedCount > 0 && (
+        <span className="text-neutral-300" aria-hidden="true">
+          ·
+        </span>
       )}
 
       {completedCount > 0 && (
-        <span className="inline-flex items-center gap-1 text-neutral-600">
+        <span className="inline-flex items-center gap-1 text-neutral-500 truncate">
           <CheckCircle2
-            className="h-3.5 w-3.5 text-emerald-600 shrink-0"
+            className="h-3 w-3 text-emerald-600 shrink-0"
             aria-hidden="true"
           />
           <span>{completedCount} đơn xong</span>

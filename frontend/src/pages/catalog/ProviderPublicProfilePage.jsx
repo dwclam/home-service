@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   MapPin,
-  Clock,
   ShieldCheck,
   ArrowLeft,
-  ArrowRight,
   MessageCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -13,10 +11,8 @@ import toast from 'react-hot-toast'
 import {
   getPublicProviderProfile,
   searchCustomerServices,
-  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
-import { ServiceCardMedia } from '../../features/catalog/components/ServiceCardMedia'
-import { ServiceTrustBadge } from '../../features/catalog/components/ServiceTrustBadge'
+import { ServiceCard } from '../../features/catalog/components/ServiceCard'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
@@ -26,10 +22,6 @@ import {
   SpotlightCard,
   StaggerItem,
 } from '../../components/motion/MotionPrimitives'
-
-const formatVnd = (amount) => {
-  return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
-}
 
 export const ProviderPublicProfilePage = () => {
   const { providerId } = useParams()
@@ -243,60 +235,12 @@ export const ProviderPublicProfilePage = () => {
               Nhà cung cấp hiện chưa có gói dịch vụ nào đang mở bán.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {services.map((service, index) => {
                 const sId = service.id || service.serviceId
-                const durationLabel = formatDurationVi(service.durationMinutes)
                 return (
                   <StaggerItem key={sId} index={index}>
-                    <SpotlightCard
-                      as="article"
-                      topAccent
-                      className="group flex h-full flex-col overflow-hidden"
-                    >
-                      <ServiceCardMedia service={service} serviceId={sId} />
-
-                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate font-semibold text-primary-600">
-                              {service.categoryName || 'Dịch vụ'}
-                            </span>
-                            {durationLabel && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 shrink-0 tabular-nums">
-                                <Clock className="h-3 w-3 text-neutral-400" aria-hidden="true" />
-                                <span>{durationLabel}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          <h3 className="line-clamp-2 min-h-[2.75rem] text-base font-bold leading-snug text-ink">
-                            <Link
-                              to={`/services/${sId}`}
-                              className="hover:text-primary-600 transition-colors"
-                            >
-                              {service.title}
-                            </Link>
-                          </h3>
-
-                          <ServiceTrustBadge service={service} />
-                        </div>
-
-                        <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between gap-3">
-                          <p className="text-base font-bold text-ink whitespace-nowrap shrink-0 tabular-nums">
-                            {formatVnd(service.basePriceVnd)}
-                          </p>
-
-                          <Link
-                            to={`/booking/new?serviceId=${sId}`}
-                            className="group/cta nestify-btn-sheen inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)] hover:bg-primary-700 active:scale-[0.985] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
-                          >
-                            <span>Đặt lịch</span>
-                            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
-                          </Link>
-                        </div>
-                      </div>
-                    </SpotlightCard>
+                    <ServiceCard service={service} hideProvider />
                   </StaggerItem>
                 )
               })}

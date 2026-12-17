@@ -73,12 +73,16 @@ const getCategoryVisual = (categoryName = '', title = '') => {
 }
 
 /**
- * Khung ảnh cố định tỷ lệ aspect-[16/10] cho mọi thẻ dịch vụ.
- * - Có ảnh thật -> hiển thị ảnh sắc nét.
- * - Chưa có ảnh / ảnh lỗi -> hiển thị placeholder kiến trúc đồng bộ theo danh mục,
- *   đảm bảo lưới 3 cột luôn thẳng hàng tuyệt đối và không bị lệch chiều cao.
+ * Khung ảnh cố định tỷ lệ aspect-[3/2] gọn gàng cho lưới thẻ dịch vụ (chuẩn 4 cột).
+ * - Góc trên trái: nhãn danh mục gọn (kiểu Klook).
+ * - Góc trên phải: nút tim lưu yêu thích (kiểu Airbnb).
+ * - Góc dưới phải: thời lượng gói dịch vụ (chỉ hiển thị duy nhất 1 lần).
  */
-export function ServiceCardMedia({ service, serviceId }) {
+export function ServiceCardMedia({
+  service,
+  serviceId,
+  showCategoryBadge = true,
+}) {
   const imageSrc =
     service.thumbnailUrl ||
     service.image ||
@@ -91,52 +95,55 @@ export function ServiceCardMedia({ service, serviceId }) {
   const Icon = visual.icon
 
   return (
-    <Link
-      to={`/services/${serviceId}`}
-      tabIndex={-1}
-      aria-hidden="true"
-      className="nestify-media-frame relative block aspect-[16/10] w-full overflow-hidden border-b border-[#edf3fc] bg-[#f4f8ff]"
-    >
-      {showImage ? (
-        <img
-          src={imageSrc}
-          alt=""
-          loading="lazy"
-          onError={() => setFailedSrc(imageSrc)}
-          className="nestify-media-img h-full w-full object-cover"
-        />
-      ) : (
-        <div
-          className={`relative flex h-full w-full flex-col items-center justify-center gap-2.5 bg-gradient-to-br ${visual.bgClass} p-4 transition-transform duration-300 group-hover:scale-[1.03]`}
-        >
-          {/* Họa tiết lưới chấm nhẹ */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-35"
-            style={{
-              backgroundImage:
-                'radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px)',
-              backgroundSize: '16px 16px',
-            }}
+    <div className="relative">
+      <Link
+        to={`/services/${serviceId}`}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="nestify-media-frame relative block aspect-[3/2] w-full overflow-hidden border-b border-[#edf3fc] bg-[#f4f8ff]"
+      >
+        {showImage ? (
+          <img
+            src={imageSrc}
+            alt=""
+            loading="lazy"
+            onError={() => setFailedSrc(imageSrc)}
+            className="nestify-media-img h-full w-full object-cover"
           />
+        ) : (
           <div
-            className={`relative flex h-12 w-12 items-center justify-center rounded-xl border shadow-xs ${visual.iconWrapClass}`}
+            className={`relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${visual.bgClass} p-4 transition-transform duration-300 group-hover:scale-[1.03]`}
           >
-            <Icon className="h-5 w-5" />
+            {/* Họa tiết lưới chấm nhẹ */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-30"
+              style={{
+                backgroundImage:
+                  'radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px)',
+                backgroundSize: '14px 14px',
+              }}
+            />
+            <div
+              className={`relative flex h-11 w-11 items-center justify-center rounded-xl border shadow-2xs ${visual.iconWrapClass}`}
+            >
+              <Icon className="h-5 w-5" />
+            </div>
           </div>
-          <span
-            className={`relative max-w-[85%] truncate text-[11px] font-semibold tracking-wide uppercase ${visual.accentTextClass}`}
-          >
-            {service.categoryName || 'Dịch vụ tại nhà'}
-          </span>
-        </div>
-      )}
+        )}
 
-      {durationLabel && (
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-md bg-ink/75 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xs tabular-nums shadow-xs">
-          <Clock className="h-3 w-3 shrink-0" />
-          <span>{durationLabel}</span>
-        </span>
-      )}
-    </Link>
+        {showCategoryBadge && service.categoryName && (
+          <span className="pointer-events-none absolute top-2 left-2 max-w-[68%] truncate rounded-md bg-white/92 px-2 py-0.5 text-[11px] font-semibold text-ink shadow-2xs backdrop-blur-xs">
+            {service.categoryName}
+          </span>
+        )}
+
+        {durationLabel && (
+          <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/72 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs tabular-nums shadow-2xs">
+            <Clock className="h-3 w-3 shrink-0" />
+            <span>{durationLabel}</span>
+          </span>
+        )}
+      </Link>
+    </div>
   )
 }
