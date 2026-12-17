@@ -7,6 +7,10 @@ import {
   AlertTriangle,
   Landmark,
   ExternalLink,
+  Calendar,
+  TrendingUp,
+  TrendingDown,
+  Minus,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -31,6 +35,14 @@ import { Input } from '../../components/ui/Input'
 import { DateInputVi } from '../../components/ui/DateInputVi'
 import { FormField } from '../../components/ui/FormField'
 import { formatDateTimeVi } from '../../lib/date'
+import {
+  EARNINGS_PERIOD_KEYS,
+  EARNINGS_PERIOD_PRESETS,
+  computePeriodDelta,
+  formatIsoToViDate,
+  resolveCustomPeriod,
+  resolvePresetPeriod,
+} from '../../features/provider/utils/earningsPeriod'
 
 const PAGE_SIZE = 15
 
@@ -43,6 +55,62 @@ const PAYOUT_FILTER_TABS = [
 
 const formatVnd = (amount) =>
   `${new Intl.NumberFormat('vi-VN').format(Number(amount || 0))} đ`
+
+const formatSignedVnd = (amount) => {
+  const num = Number(amount || 0)
+  if (num > 0) return `+${formatVnd(num)}`
+  if (num < 0) return `-${formatVnd(Math.abs(num))}`
+  return formatVnd(0)
+}
+
+const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
+  if (!delta) return null
+
+  const pillClass =
+    delta.direction === 'up'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/90'
+      : delta.direction === 'down'
+      ? 'bg-rose-50 text-rose-700 border-rose-200/90'
+      : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+
+  const Icon =
+    delta.direction === 'up'
+      ? TrendingUp
+      : delta.direction === 'down'
+      ? TrendingDown
+      : Minus
+
+  return (
+    <div className="space-y-1 pt-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${pillClass}`}
+        >
+          <Icon className="w-3 h-3 shrink-0" />
+          <span>{delta.badgeText}</span>
+        </span>
+        {shortRef && (
+          <span className="text-[11px] text-neutral-500">{shortRef}</span>
+        )}
+      </div>
+
+      {showPreviousLine && (
+        <p className="text-[11px] text-neutral-400 tabular-nums">
+          Kỳ trước: {formatVnd(delta.previousVnd)}
+          {delta.diffVnd !== 0 && (
+            <span
+              className={`ml-1 font-medium ${
+                delta.diffVnd > 0 ? 'text-emerald-600' : 'text-rose-600'
+              }`}
+            >
+              ({formatSignedVnd(delta.diffVnd)})
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
 
 const ProviderBankAccountForm = ({ initialBank, onCancel, onSaved }) => {
   const {
@@ -150,9 +218,11 @@ const ProviderBankAccountForm = ({ initialBank, onCancel, onSaved }) => {
 
 export const ProviderEarningsPage = () => {
   const [activeTab, setActiveTab] = useState('bookings')
-  const [fromInput, setFromInput] = useState('')
-  const [toInput, setToInput] = useState('')
-  const [appliedRange, setAppliedRange] = useState({ from: '', to: '' })
+  const [activePeriod, setActivePeriod] = useState(() =>
+    resolvePresetPeriod(EARNINGS_PERIOD_KEYS.THIS_MONTH)
+  )
+  const [fromInput, setFromInput] = useState(() => activePeriod.from)
+  const [toInput, setToInput] = useState(() => activePeriod.to)
   const [currentPage, setCurrentPage] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
 
@@ -161,6 +231,7 @@ export const ProviderEarningsPage = () => {
   const [isEditingBank, setIsEditingBank] = useState(false)
 
   const [summary, setSummary] = useState(null)
+  const [previousSummary, setPreviousSummary] = useState(null)
   const [summaryLoading, setSummaryLoading] = useState(true)
   const [summaryError, setSummaryError] = useState('')
 
@@ -226,6 +297,9 @@ export const ProviderEarningsPage = () => {
     }
   }, [reloadTick])
 
+  const comparisonFrom = activePeriod.comparison?.from || ''
+  const comparisonTo = activePeriod.comparison?.to || ''
+
   useEffect(() => {
     const controller = new AbortController()
     let isMounted = true
@@ -233,15 +307,32 @@ export const ProviderEarningsPage = () => {
     const fetchSummary = async () => {
       setSummaryLoading(true)
       try {
-        const data = await getProviderEarningsSummary(
+        const currentPromise = getProviderEarningsSummary(
           {
-            from: appliedRange.from || undefined,
-            to: appliedRange.to || undefined,
+            from: activePeriod.from || undefined,
+            to: activePeriod.to || undefined,
           },
           { signal: controller.signal }
         )
+
+        const previousPromise =
+          comparisonFrom && comparisonTo
+            ? getProviderEarningsSummary(
+                {
+                  from: comparisonFrom,
+                  to: comparisonTo,
+                },
+                { signal: controller.signal }
+              ).catch(() => null)
+            : Promise.resolve(null)
+
+        const [currentData, prevData] = await Promise.all([
+          currentPromise,
+          previousPromise,
+        ])
         if (!isMounted || controller.signal.aborted) return
-        setSummary(data)
+        setSummary(currentData)
+        setPreviousSummary(prevData)
         setSummaryError('')
       } catch (error) {
         if (!isMounted || controller.signal.aborted || error?.code === 'ERR_CANCELED') {
@@ -263,7 +354,7 @@ export const ProviderEarningsPage = () => {
       isMounted = false
       controller.abort()
     }
-  }, [appliedRange.from, appliedRange.to, reloadTick])
+  }, [activePeriod.from, activePeriod.to, comparisonFrom, comparisonTo, reloadTick])
 
   useEffect(() => {
     if (activeTab !== 'bookings') return
@@ -275,8 +366,8 @@ export const ProviderEarningsPage = () => {
       try {
         const data = await getProviderEarningsBookings(
           {
-            from: appliedRange.from || undefined,
-            to: appliedRange.to || undefined,
+            from: activePeriod.from || undefined,
+            to: activePeriod.to || undefined,
             page: currentPage,
             size: PAGE_SIZE,
           },
@@ -305,7 +396,7 @@ export const ProviderEarningsPage = () => {
       isMounted = false
       controller.abort()
     }
-  }, [activeTab, appliedRange.from, appliedRange.to, currentPage, reloadTick])
+  }, [activeTab, activePeriod.from, activePeriod.to, currentPage, reloadTick])
 
   useEffect(() => {
     if (activeTab !== 'payouts') return
@@ -348,21 +439,27 @@ export const ProviderEarningsPage = () => {
     }
   }, [activeTab, payoutStatus, payoutPage, reloadTick])
 
+  const handleSelectPreset = (presetKey) => {
+    const nextPeriod = resolvePresetPeriod(presetKey)
+    setActivePeriod(nextPeriod)
+    setFromInput(nextPeriod.from)
+    setToInput(nextPeriod.to)
+    setCurrentPage(0)
+  }
+
   const handleApplyFilter = (e) => {
     e.preventDefault()
     if (fromInput && toInput && fromInput > toInput) {
       toast.error('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
       return
     }
+    const nextPeriod = resolveCustomPeriod(fromInput, toInput)
     setCurrentPage(0)
-    setAppliedRange({ from: fromInput, to: toInput })
+    setActivePeriod(nextPeriod)
   }
 
-  const handleResetFilter = () => {
-    setFromInput('')
-    setToInput('')
-    setCurrentPage(0)
-    setAppliedRange({ from: '', to: '' })
+  const handleResetToThisMonth = () => {
+    handleSelectPreset(EARNINGS_PERIOD_KEYS.THIS_MONTH)
   }
 
   const bookingColumns = [
@@ -518,11 +615,24 @@ export const ProviderEarningsPage = () => {
     },
   ]
 
-  const isPeriodFiltered = Boolean(appliedRange.from || appliedRange.to)
   const hasBankAccount =
     bankAccount &&
     bankAccount.bankVerificationStatus !== 'NOT_PROVIDED' &&
     bankAccount.bankCode
+
+  const hasComparison = Boolean(activePeriod.comparison && previousSummary)
+  const dueDelta = hasComparison
+    ? computePeriodDelta(summary?.dueVnd, previousSummary?.dueVnd)
+    : null
+  const paidDelta = hasComparison
+    ? computePeriodDelta(summary?.paidVnd, previousSummary?.paidVnd)
+    : null
+  const inTransitDelta = hasComparison
+    ? computePeriodDelta(summary?.inTransitVnd, previousSummary?.inTransitVnd)
+    : null
+  const expectedDelta = hasComparison
+    ? computePeriodDelta(summary?.expectedVnd, previousSummary?.expectedVnd)
+    : null
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 font-sans">
@@ -606,61 +716,103 @@ export const ProviderEarningsPage = () => {
         )}
       </section>
 
-      {/* Bộ lọc theo kỳ — chuẩn dd/MM/yyyy */}
+      {/* Bộ lọc theo kỳ: chọn nhanh Tháng này / Tháng trước / Quý này / Năm nay + tùy chỉnh dd/MM/yyyy */}
       <form
         onSubmit={handleApplyFilter}
-        className="nestify-card nestify-section-enter p-5 flex flex-col md:flex-row md:items-end gap-3.5"
+        className="nestify-card nestify-section-enter p-5 space-y-4"
       >
-        <div className="flex-1 min-w-[180px]">
-          <label
-            htmlFor="earnings-from"
-            className="block text-xs font-semibold text-neutral-600 mb-1.5"
-          >
-            Từ ngày
-          </label>
-          <DateInputVi
-            id="earnings-from"
-            max={toInput || undefined}
-            value={fromInput}
-            onChange={(nextIso) => setFromInput(nextIso)}
-            placeholder="dd/mm/yyyy"
-          />
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {EARNINGS_PERIOD_PRESETS.map((preset) => {
+              const active = activePeriod.presetKey === preset.key
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  onClick={() => handleSelectPreset(preset.key)}
+                  className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-primary-600 text-white shadow-xs'
+                      : 'bg-[#f4f8ff] border border-[#dce7f5] text-neutral-700 hover:bg-[#e8f1ff] hover:text-primary-700'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
+            <Calendar className="w-3.5 h-3.5 text-primary-600 shrink-0" />
+            <span>
+              Đang xem:{' '}
+              <strong className="text-ink font-semibold">
+                {activePeriod.currentLabel}
+              </strong>
+              {activePeriod.comparison && (
+                <>
+                  {' · '}So sánh với{' '}
+                  <strong className="text-neutral-700 font-semibold">
+                    {activePeriod.comparison.periodLabel}
+                  </strong>
+                </>
+              )}
+            </span>
+          </div>
         </div>
 
-        <div className="flex-1 min-w-[180px]">
-          <label
-            htmlFor="earnings-to"
-            className="block text-xs font-semibold text-neutral-600 mb-1.5"
-          >
-            Đến ngày
-          </label>
-          <DateInputVi
-            id="earnings-to"
-            min={fromInput || undefined}
-            value={toInput}
-            onChange={(nextIso) => setToInput(nextIso)}
-            placeholder="dd/mm/yyyy"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button type="submit" variant="primary" size="md">
-            Lọc theo kỳ
-          </Button>
-          {isPeriodFiltered && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={handleResetFilter}
+        <div className="pt-3.5 border-t border-[#edf3fc] flex flex-col md:flex-row md:items-end gap-3.5">
+          <div className="flex-1 min-w-[180px]">
+            <label
+              htmlFor="earnings-from"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
             >
-              Toàn thời gian
+              Từ ngày
+            </label>
+            <DateInputVi
+              id="earnings-from"
+              max={toInput || undefined}
+              value={fromInput}
+              onChange={(nextIso) => setFromInput(nextIso)}
+              placeholder="dd/mm/yyyy"
+            />
+          </div>
+
+          <div className="flex-1 min-w-[180px]">
+            <label
+              htmlFor="earnings-to"
+              className="block text-xs font-semibold text-neutral-600 mb-1.5"
+            >
+              Đến ngày
+            </label>
+            <DateInputVi
+              id="earnings-to"
+              min={fromInput || undefined}
+              value={toInput}
+              onChange={(nextIso) => setToInput(nextIso)}
+              placeholder="dd/mm/yyyy"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button type="submit" variant="primary" size="md">
+              Lọc theo kỳ
             </Button>
-          )}
+            {activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.THIS_MONTH && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={handleResetToThisMonth}
+              >
+                Về tháng này
+              </Button>
+            )}
+          </div>
         </div>
       </form>
 
-      {/* Tổng quan thu nhập — thanh 4 cột đồng nhất, không màu mè */}
+      {/* Tổng quan thu nhập + Chỉ số tăng/giảm so với kỳ trước */}
       {summaryError ? (
         <div className="nestify-card p-8 text-center space-y-3">
           <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
@@ -675,7 +827,7 @@ export const ProviderEarningsPage = () => {
           </Button>
         </div>
       ) : summaryLoading || !summary ? (
-        <div className="nestify-card h-28 animate-pulse" />
+        <div className="nestify-card h-44 animate-pulse" />
       ) : (
         <>
           {summary.onHoldCount > 0 && (
@@ -698,31 +850,69 @@ export const ProviderEarningsPage = () => {
           )}
 
           <section className="nestify-card nestify-section-enter overflow-hidden">
+            {/* Dải tóm tắt đối chiếu kỳ hiện tại vs kỳ liền trước (Thu nhập đã chốt) */}
+            <div className="px-5 sm:px-6 py-4 bg-[#f8fbff] border-b border-[#edf3fc] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-neutral-500">
+                  Tổng thu nhập đã chốt đối soát ({activePeriod.currentLabel})
+                </p>
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <span className="font-display text-2xl font-bold text-ink tabular-nums">
+                    {formatVnd(summary.dueVnd)}
+                  </span>
+                  {activePeriod.from && activePeriod.to && (
+                    <span className="text-xs text-neutral-400 tabular-nums">
+                      ({formatIsoToViDate(activePeriod.from)} –{' '}
+                      {formatIsoToViDate(activePeriod.to)})
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {hasComparison && dueDelta && (
+                <div className="sm:text-right">
+                  <PeriodDeltaBadge
+                    delta={dueDelta}
+                    shortRef={activePeriod.comparison.shortRef}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* 4 cột chỉ số chi tiết kèm % tăng/giảm theo kỳ */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#edf3fc]">
               {[
                 {
                   label: 'Đã thực nhận',
                   value: formatVnd(summary.paidVnd),
                   tone: summary.paidVnd > 0 ? 'text-primary-700' : 'text-ink',
+                  delta: paidDelta,
+                  shortRef: activePeriod.comparison?.shortRef,
                 },
                 {
                   label: 'Đang chuyển khoản',
                   value: formatVnd(summary.inTransitVnd),
                   tone: 'text-ink',
+                  delta: inTransitDelta,
+                  shortRef: activePeriod.comparison?.shortRef,
                 },
                 {
                   label: 'Còn chờ nhận',
                   value: formatVnd(summary.outstandingVnd),
                   tone:
                     summary.outstandingVnd < 0 ? 'text-red-600' : 'text-ink',
+                  delta: null,
+                  staticNote: 'Tính lũy kế toàn thời gian',
                 },
                 {
                   label: 'Thu nhập dự kiến',
                   value: formatVnd(summary.expectedVnd),
                   tone: 'text-ink',
+                  delta: expectedDelta,
+                  shortRef: activePeriod.comparison?.shortRef,
                 },
               ].map((card) => (
-                <div key={card.label} className="p-5 sm:p-6 space-y-1.5">
+                <div key={card.label} className="p-5 sm:p-6 space-y-2">
                   <p className="text-xs font-medium text-neutral-500">
                     {card.label}
                   </p>
@@ -731,6 +921,21 @@ export const ProviderEarningsPage = () => {
                   >
                     {card.value}
                   </p>
+
+                  {card.delta ? (
+                    <PeriodDeltaBadge
+                      delta={card.delta}
+                      shortRef={card.shortRef}
+                    />
+                  ) : card.staticNote ? (
+                    <p className="text-[11px] text-neutral-400 pt-0.5">
+                      {card.staticNote}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-neutral-400 pt-0.5">
+                      Tổng hợp toàn thời gian
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
