@@ -12,6 +12,10 @@ import {
   ArrowRight,
   Lock,
   Clock,
+  CheckCircle2,
+  Briefcase,
+  CalendarCheck2,
+  Wallet,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -31,15 +35,23 @@ import {
 import {
   AVAILABILITY_STATE,
   BOOKING_STATUS,
-  BOOKING_STATUS_CONFIG,
 } from '../../constants/status'
 import { Button } from '../../components/ui/Button'
 import { AvailabilityFormModal } from '../../features/provider/components/AvailabilityFormModal'
+import { BookingHoverCard } from '../../features/provider/components/BookingHoverCard'
 import { ProviderBookingDetailModal } from '../../features/booking/components/ProviderBookingDetailModal'
 import { ProviderCancelBookingModal } from '../../features/booking/components/ProviderCancelBookingModal'
 import { ServiceActionModal } from '../../features/booking/components/ServiceActionModal'
 import { notifyNavBadgesRefresh } from '../../features/notifications/useNavBadges'
 import { formatTimeVi, toLocalDateInputValue } from '../../lib/date'
+import {
+  computeRemainingFreeMinutesForDay,
+  formatMinutesCompactVi,
+  formatVndShort,
+  getBookingTimeRangeMs,
+  getBookingTimelineTheme,
+  subtractBusyIntervals,
+} from '../../features/provider/utils/availabilityTimeline'
 
 const DAYS_IN_MATRIX = 7
 const DEFAULT_START_HOUR = 6
@@ -66,9 +78,9 @@ const STATE_FILTERS = [
 ]
 
 /**
- * Chỉ tự động thêm vào Lịch làm việc khi khách đã đặt đơn và thanh toán cọc (CONFIRMED),
- * giữ trên lịch trong quá trình thực hiện / hoàn thành (IN_PROGRESS, COMPLETED).
- * Khi khách hủy đơn đã cọc trước giờ làm việc (chuyển sang CANCELLED), đơn tự động bị xóa khỏi lịch.
+ * Chỉ hiển thị trên Lịch làm việc khi khách đã thanh toán cọc (CONFIRMED)
+ * và giữ trong suốt quá trình thực hiện / hoàn thành (IN_PROGRESS, COMPLETED).
+ * Khi khách hoặc NCC hủy đơn (CANCELLED), khung giờ lập tức xanh/rảnh trở lại.
  */
 const SCHEDULED_MATRIX_BOOKING_STATUSES = new Set([
   BOOKING_STATUS.CONFIRMED,
@@ -78,7 +90,7 @@ const SCHEDULED_MATRIX_BOOKING_STATUSES = new Set([
 
 const BLOCKED_STRIPE_STYLE = {
   backgroundImage:
-    'repeating-linear-gradient(-45deg, rgba(100,116,139,0.12) 0px, rgba(100,116,139,0.12) 5px, transparent 5px, transparent 10px)',
+    'repeating-linear-gradient(-45deg, rgba(100,116,139,0.11) 0px, rgba(100,116,139,0.11) 5px, transparent 5px, transparent 10px)',
 }
 
 const getStartOfLocalDay = (baseDate = new Date(), addDays = 0) =>
@@ -101,25 +113,6 @@ const formatDayMonthVi = (date) => {
 const formatFullDateVi = (date) =>
   `${formatDayMonthVi(date)}/${date.getFullYear()}`
 
-const formatHoursSummary = (totalMinutes) => {
-  if (totalMinutes <= 0) return 'Chưa mở lịch'
-  const hours = totalMinutes / 60
-  const formatted = Number.isInteger(hours)
-    ? String(hours)
-    : hours.toFixed(1).replace(/\.0$/, '')
-  return `${formatted}h mở nhận việc`
-}
-
-const getBookingBlockClass = (status) => {
-  if (status === BOOKING_STATUS.IN_PROGRESS) {
-    return 'bg-red-700 hover:bg-red-800 text-white border-red-800'
-  }
-  if (status === BOOKING_STATUS.COMPLETED) {
-    return 'bg-red-500/90 hover:bg-red-600 text-white border-red-600'
-  }
-  return 'bg-red-600 hover:bg-red-700 text-white border-red-700'
-}
-
 const fetchProviderBookingsForWindow = async (fromIso, toIso) => {
   try {
     return await getMyProviderBookings({
@@ -129,7 +122,6 @@ const fetchProviderBookingsForWindow = async (fromIso, toIso) => {
       size: 200,
     })
   } catch (err) {
-    // Tương thích ngược nếu tiến trình backend cũ chưa restart (giới hạn size <= 50, chưa nhận from/to)
     if (err?.response?.status === 400) {
       return await getMyProviderBookings({ page: 0, size: 50 }).catch(() => ({
         items: [],
@@ -160,10 +152,25 @@ export const ProviderAvailabilityPage = () => {
   const [cancellingBooking, setCancellingBooking] = useState(null)
   const [serviceActionTarget, setServiceActionTarget] = useState(null)
 
+  // State cho thẻ hover tóm tắt đơn đặt lịch (render qua Portal)
+  const [hoveredBookingState, setHoveredBookingState] = useState(null)
+
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
+
+  // Tự ẩn thẻ hover khi cuộn trang / cuộn ngang bảng timeline hoặc đổi kích thước cửa sổ
+  useEffect(() => {
+    if (!hoveredBookingState) return
+    const dismissHover = () => setHoveredBookingState(null)
+    window.addEventListener('scroll', dismissHover, true)
+    window.addEventListener('resize', dismissHover)
+    return () => {
+      window.removeEventListener('scroll', dismissHover, true)
+      window.removeEventListener('resize', dismissHover)
+    }
+  }, [hoveredBookingState])
 
   const todayIso = useMemo(() => toLocalDateInputValue(new Date(nowMs)), [nowMs])
 
@@ -176,6 +183,8 @@ export const ProviderAvailabilityPage = () => {
       return {
         iso,
         dateObj: startDate,
+        dayNumber: String(startDate.getDate()).padStart(2, '0'),
+        monthLabel: `Th${startDate.getMonth() + 1}`,
         startMs: startDate.getTime(),
         endMs: endDate.getTime(),
         weekdayLabel: WEEKDAY_NAMES_VI[startDate.getDay()],
@@ -198,7 +207,6 @@ export const ProviderAvailabilityPage = () => {
     setSilentSyncTick((prev) => prev + 1)
   }, [])
 
-  // Tự động đồng bộ nền khi khách đặt cọc thành công hoặc hủy đơn trước giờ làm việc
   useEffect(() => {
     const pollTimer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
@@ -278,7 +286,10 @@ export const ProviderAvailabilityPage = () => {
   }, [allSlots, stateFilter])
 
   const visibleBookings = useMemo(() => {
-    if (stateFilter === AVAILABILITY_STATE.BLOCKED) {
+    if (
+      stateFilter === AVAILABILITY_STATE.BLOCKED ||
+      stateFilter === AVAILABILITY_STATE.AVAILABLE
+    ) {
       return []
     }
     return bookings
@@ -291,6 +302,7 @@ export const ProviderAvailabilityPage = () => {
   }
 
   const handleShiftWeek = (deltaDays) => {
+    setHoveredBookingState(null)
     setIsLoading(true)
     setError('')
     setDayOffset((prev) => prev + deltaDays)
@@ -298,19 +310,21 @@ export const ProviderAvailabilityPage = () => {
 
   const handleGoToday = () => {
     if (dayOffset === 0) return
+    setHoveredBookingState(null)
     setIsLoading(true)
     setError('')
     setDayOffset(0)
   }
 
   const handleStateTabChange = (nextState) => {
+    setHoveredBookingState(null)
     setStateFilter(nextState)
   }
 
-  const handleBookingActionError = (error, defaultMsg) => {
-    const apiErr = error?.response?.data
-    const code = apiErr?.code || error?.code
-    const status = error?.response?.status || error?.status
+  const handleBookingActionError = (err, defaultMsg) => {
+    const apiErr = err?.response?.data
+    const code = apiErr?.code || err?.code
+    const status = err?.response?.status || err?.status
     if (code === 'DATA_CONFLICT' || status === 409) {
       toast.error(
         apiErr?.message ||
@@ -320,7 +334,7 @@ export const ProviderAvailabilityPage = () => {
       notifyNavBadgesRefresh()
       return
     }
-    toast.error(apiErr?.message || error?.message || defaultMsg)
+    toast.error(apiErr?.message || err?.message || defaultMsg)
   }
 
   const handleConfirmProviderCancelBooking = async (
@@ -331,12 +345,12 @@ export const ProviderAvailabilityPage = () => {
       const res = await cancelProviderBooking(bookingId, { reason, version })
       setCancellingBooking(null)
       toast.success(
-        res.message || 'Đã hủy đơn và tự động xóa khỏi lịch làm việc.'
+        res.message || 'Đã hủy đơn và giải phóng lại khung giờ rảnh trên lịch.'
       )
       triggerReload()
       notifyNavBadgesRefresh()
-    } catch (error) {
-      handleBookingActionError(error, 'Không thể hủy đơn đặt lịch.')
+    } catch (err) {
+      handleBookingActionError(err, 'Không thể hủy đơn đặt lịch.')
     }
   }
 
@@ -359,9 +373,9 @@ export const ProviderAvailabilityPage = () => {
       )
       triggerReload()
       notifyNavBadgesRefresh()
-    } catch (error) {
+    } catch (err) {
       handleBookingActionError(
-        error,
+        err,
         mode === 'START'
           ? 'Không thể bắt đầu dịch vụ.'
           : 'Không thể hoàn thành dịch vụ.'
@@ -370,6 +384,7 @@ export const ProviderAvailabilityPage = () => {
   }
 
   const handleOpenCreate = (draft = null) => {
+    setHoveredBookingState(null)
     setConflictAlert('')
     setEditingSlot(null)
     setPresetDraft(draft)
@@ -377,6 +392,7 @@ export const ProviderAvailabilityPage = () => {
   }
 
   const handleOpenEdit = (slot) => {
+    setHoveredBookingState(null)
     setConflictAlert('')
     setPresetDraft(null)
     setEditingSlot(slot)
@@ -562,7 +578,12 @@ export const ProviderAvailabilityPage = () => {
     }
 
     allSlots.forEach((slot) => expandForRange(slot.startsAt, slot.endsAt))
-    bookings.forEach((b) => expandForRange(b.startsAt, b.endsAt))
+    bookings.forEach((b) => {
+      const { startMs, endMs } = getBookingTimeRangeMs(b)
+      if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+        expandForRange(new Date(startMs).toISOString(), new Date(endMs).toISOString())
+      }
+    })
 
     const hourList = Array.from(
       { length: Math.max(1, maxH - minH) },
@@ -578,146 +599,234 @@ export const ProviderAvailabilityPage = () => {
 
   const totalMatrixMinutes = (endHour - startHour) * 60
 
+  // Xây dựng dữ liệu từng dòng ngày: cắt trực quan khoảng đã có đơn ra khỏi lịch rảnh AVAILABLE
   const rowsData = useMemo(() => {
     return matrixDays.map((day) => {
       const axisStartMs = day.startMs + startHour * 3600 * 1000
       const axisEndMs = day.startMs + endHour * 3600 * 1000
 
-      let openMinutes = 0
-      allSlots.forEach((slot) => {
-        if (slot.state !== AVAILABILITY_STATE.AVAILABLE) return
-        const sMs = new Date(slot.startsAt).getTime()
-        const eMs = new Date(slot.endsAt).getTime()
-        if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
-        if (eMs <= day.startMs || sMs >= day.endMs) return
-        const clippedDayStart = Math.max(sMs, day.startMs)
-        const clippedDayEnd = Math.min(eMs, day.endMs)
-        openMinutes += Math.max(
-          0,
-          Math.round((clippedDayEnd - clippedDayStart) / 60000)
+      // Tất cả khoảng đã bận (đơn đã đặt cọc / đang làm / đã xong) giao với ngày này
+      const dayAllBusyIntervals = bookings
+        .map(getBookingTimeRangeMs)
+        .filter(
+          ({ startMs, endMs }) =>
+            Number.isFinite(startMs) &&
+            Number.isFinite(endMs) &&
+            endMs > day.startMs &&
+            startMs < day.endMs
         )
+
+      const remainingFreeMinutes = computeRemainingFreeMinutesForDay(
+        allSlots,
+        bookings,
+        day.startMs,
+        day.endMs
+      )
+
+      let dayBookedMinutes = 0
+      const dayBookingsAllCount = dayAllBusyIntervals.length
+      dayAllBusyIntervals.forEach(({ startMs, endMs }) => {
+        const clippedStart = Math.max(startMs, day.startMs)
+        const clippedEnd = Math.min(endMs, day.endMs)
+        dayBookedMinutes += Math.max(0, Math.round((clippedEnd - clippedStart) / 60000))
       })
 
-      const daySlots = []
+      // Cắt các khung lịch rảnh (AVAILABLE) quanh các khoảng đã bận; giữ nguyên khung BLOCKED
+      const daySlotSegments = []
       slots.forEach((slot) => {
         const sMs = new Date(slot.startsAt).getTime()
         const eMs = new Date(slot.endsAt).getTime()
         if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
         if (eMs <= day.startMs || sMs >= day.endMs) return
 
-        const visStart = Math.max(sMs, axisStartMs)
-        const visEnd = Math.min(eMs, axisEndMs)
-        if (visEnd <= visStart) return
+        const dayClipStart = Math.max(sMs, day.startMs)
+        const dayClipEnd = Math.min(eMs, day.endMs)
+        const parentTimeLabel = `${formatTimeVi(slot.startsAt)} – ${formatTimeVi(slot.endsAt)}`
 
-        const leftPct =
-          ((visStart - axisStartMs) / (totalMatrixMinutes * 60000)) * 100
-        const widthPct =
-          ((visEnd - visStart) / (totalMatrixMinutes * 60000)) * 100
+        const segments =
+          slot.state === AVAILABILITY_STATE.AVAILABLE
+            ? subtractBusyIntervals(dayClipStart, dayClipEnd, dayAllBusyIntervals)
+            : [{ startMs: dayClipStart, endMs: dayClipEnd }]
 
-        daySlots.push({
-          slot,
-          key: `${slot.id}-${day.iso}`,
-          leftPct,
-          widthPct,
-          durationMins: Math.round((visEnd - visStart) / 60000),
-          timeLabel: `${formatTimeVi(slot.startsAt)} – ${formatTimeVi(slot.endsAt)}`,
+        segments.forEach((seg, segIdx) => {
+          const visStart = Math.max(seg.startMs, axisStartMs)
+          const visEnd = Math.min(seg.endMs, axisEndMs)
+          if (visEnd <= visStart) return
+
+          const leftPct =
+            ((visStart - axisStartMs) / (totalMatrixMinutes * 60000)) * 100
+          const widthPct =
+            ((visEnd - visStart) / (totalMatrixMinutes * 60000)) * 100
+          const durationMins = Math.round((visEnd - visStart) / 60000)
+          const isCarved =
+            slot.state === AVAILABILITY_STATE.AVAILABLE &&
+            (seg.startMs > dayClipStart || seg.endMs < dayClipEnd)
+
+          daySlotSegments.push({
+            slot,
+            key: `${slot.id}-${day.iso}-${segIdx}`,
+            leftPct,
+            widthPct,
+            durationMins,
+            isCarved,
+            segmentTimeLabel: `${formatTimeVi(new Date(seg.startMs).toISOString())} – ${formatTimeVi(
+              new Date(seg.endMs).toISOString()
+            )}`,
+            compactStartLabel: formatTimeVi(new Date(seg.startMs).toISOString()),
+            parentTimeLabel,
+          })
         })
       })
 
+      // Danh sách ca làm việc hiển thị trên cùng 1 làn duy nhất
       const dayBookings = []
       visibleBookings.forEach((booking) => {
-        const sMs = new Date(booking.startsAt).getTime()
-        const rawEndMs = booking.endsAt
-          ? new Date(booking.endsAt).getTime()
-          : sMs + (booking.durationMinutes || 60) * 60000
-        const eMs = rawEndMs > sMs ? rawEndMs : sMs + 60 * 60000
-        if (Number.isNaN(sMs) || Number.isNaN(eMs)) return
-        if (eMs <= day.startMs || sMs >= day.endMs) return
+        const { startMs, endMs } = getBookingTimeRangeMs(booking)
+        if (Number.isNaN(startMs) || Number.isNaN(endMs)) return
+        if (endMs <= day.startMs || startMs >= day.endMs) return
 
-        const visStart = Math.max(sMs, axisStartMs)
-        const visEnd = Math.min(eMs, axisEndMs)
+        const visStart = Math.max(startMs, axisStartMs)
+        const visEnd = Math.min(endMs, axisEndMs)
         if (visEnd <= visStart) return
 
         const leftPct =
           ((visStart - axisStartMs) / (totalMatrixMinutes * 60000)) * 100
         const widthPct =
           ((visEnd - visStart) / (totalMatrixMinutes * 60000)) * 100
+        const durationMins = Math.round((visEnd - visStart) / 60000)
 
         dayBookings.push({
           booking,
           key: `bk-${booking.id}-${day.iso}`,
           leftPct,
           widthPct,
-          durationMins: Math.round((visEnd - visStart) / 60000),
-          timeLabel: `${formatTimeVi(booking.startsAt)}–${formatTimeVi(new Date(eMs).toISOString())}`,
-          statusLabel:
-            BOOKING_STATUS_CONFIG[booking.status]?.label || 'Đơn đặt lịch',
+          durationMins,
+          startLabel: formatTimeVi(booking.startsAt),
+          endLabel: formatTimeVi(new Date(endMs).toISOString()),
+          timeLabel: `${formatTimeVi(booking.startsAt)}–${formatTimeVi(
+            new Date(endMs).toISOString()
+          )}`,
+          theme: getBookingTimelineTheme(booking.status),
         })
       })
 
-      daySlots.sort((a, b) => a.leftPct - b.leftPct)
+      daySlotSegments.sort((a, b) => a.leftPct - b.leftPct)
       dayBookings.sort((a, b) => a.leftPct - b.leftPct)
 
       return {
         day,
-        daySlots,
+        daySlotSegments,
         dayBookings,
-        openMinutes,
+        remainingFreeMinutes,
+        dayBookedMinutes,
+        dayBookingsAllCount,
       }
     })
   }, [
     matrixDays,
     allSlots,
     slots,
+    bookings,
     visibleBookings,
     startHour,
     endHour,
     totalMatrixMinutes,
   ])
 
-  const nowIndicatorLeftPct = useMemo(() => {
+  const nowIndicator = useMemo(() => {
     const now = new Date(nowMs)
     const minsFromMidnight = now.getHours() * 60 + now.getMinutes()
     const minsFromAxisStart = minsFromMidnight - startHour * 60
     if (minsFromAxisStart < 0 || minsFromAxisStart > totalMatrixMinutes) {
       return null
     }
-    return (minsFromAxisStart / totalMatrixMinutes) * 100
+    return {
+      leftPct: (minsFromAxisStart / totalMatrixMinutes) * 100,
+      timeLabel: `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`,
+    }
   }, [nowMs, startHour, totalMatrixMinutes])
 
   const rangeLabel = `${formatDayMonthVi(matrixDays[0].dateObj)} – ${formatFullDateVi(
     matrixDays[matrixDays.length - 1].dateObj
   )}`
 
-  const totalOpenSlotsInWindow = allSlots.filter(
-    (s) => s.state === AVAILABILITY_STATE.AVAILABLE
-  ).length
-  const totalBookingsInWindow = useMemo(() => {
+  // Thống kê tổng hợp 7 ngày đang xem
+  const weekStats = useMemo(() => {
     const windowStart = matrixDays[0].startMs
     const windowEnd = matrixDays[matrixDays.length - 1].endMs
-    return bookings.filter((b) => {
-      const sMs = new Date(b.startsAt).getTime()
-      const eMs = b.endsAt
-        ? new Date(b.endsAt).getTime()
-        : sMs + (b.durationMinutes || 60) * 60000
-      return !Number.isNaN(sMs) && !Number.isNaN(eMs) && eMs > windowStart && sMs < windowEnd
-    }).length
-  }, [bookings, matrixDays])
+
+    const totalRemainingFreeMinutes = rowsData.reduce(
+      (sum, row) => sum + row.remainingFreeMinutes,
+      0
+    )
+
+    const bookingsInWindow = bookings.filter((b) => {
+      const { startMs, endMs } = getBookingTimeRangeMs(b)
+      return (
+        Number.isFinite(startMs) &&
+        Number.isFinite(endMs) &&
+        endMs > windowStart &&
+        startMs < windowEnd
+      )
+    })
+
+    let confirmedCount = 0
+    let inProgressCount = 0
+    let completedCount = 0
+    let totalBookedMinutes = 0
+    let totalRevenueVnd = 0
+
+    bookingsInWindow.forEach((b) => {
+      if (b.status === BOOKING_STATUS.CONFIRMED) confirmedCount++
+      else if (b.status === BOOKING_STATUS.IN_PROGRESS) inProgressCount++
+      else if (b.status === BOOKING_STATUS.COMPLETED) completedCount++
+
+      const { startMs, endMs } = getBookingTimeRangeMs(b)
+      totalBookedMinutes += Math.max(0, Math.round((endMs - startMs) / 60000))
+      totalRevenueVnd += Number(b.totalAmountVnd || 0)
+    })
+
+    const openSlotsCount = allSlots.filter(
+      (s) => s.state === AVAILABILITY_STATE.AVAILABLE
+    ).length
+
+    return {
+      totalRemainingFreeMinutes,
+      openSlotsCount,
+      totalBookingsCount: bookingsInWindow.length,
+      confirmedCount,
+      inProgressCount,
+      completedCount,
+      totalBookedMinutes,
+      totalRevenueVnd,
+    }
+  }, [rowsData, bookings, allSlots, matrixDays])
+
+  const handleBookingMouseEnter = (booking, event) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    setHoveredBookingState({ booking, anchorRect: rect })
+  }
+
+  const handleBookingMouseLeave = () => {
+    setHoveredBookingState(null)
+  }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="max-w-7xl mx-auto space-y-5 font-sans">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 nestify-section-enter">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
             Lịch làm việc
           </h1>
           <p className="text-sm text-neutral-500">
-            Khung xanh lá là lịch rảnh mở cho khách đặt. Thanh màu đỏ hiển thị đúng khung giờ làm việc sau khi khách đặt cọc — bấm vào thanh màu đỏ để xem chi tiết đơn và khách hàng.
+            Ca đến làm đã cọc sẽ tự động chèn vào lịch rảnh để đánh dấu bận. Di chuột vào từng ca để xem nhanh thông tin đơn hoặc bấm để xử lý.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button
             variant="secondary"
             size="md"
@@ -739,16 +848,85 @@ export const ProviderAvailabilityPage = () => {
         </div>
       </div>
 
+      {/* Thanh thống kê nhanh 7 ngày đang xem */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 nestify-section-enter">
+        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+            <CalendarCheck2 className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-neutral-500">
+              Giờ rảnh còn nhận việc
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className="font-display text-lg font-bold text-ink tabular-nums">
+                {formatMinutesCompactVi(weekStats.totalRemainingFreeMinutes)}
+              </span>
+              <span className="text-xs text-neutral-400 tabular-nums truncate">
+                từ {weekStats.openSlotsCount} khung đã mở
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center shrink-0">
+            <Briefcase className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-neutral-500">
+              Lịch đến làm trong tuần
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <span className="font-display text-lg font-bold text-ink tabular-nums">
+                {weekStats.totalBookingsCount} ca
+              </span>
+              {weekStats.totalBookedMinutes > 0 && (
+                <span className="text-xs text-neutral-500 tabular-nums">
+                  ({formatMinutesCompactVi(weekStats.totalBookedMinutes)})
+                </span>
+              )}
+              {weekStats.inProgressCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                  {weekStats.inProgressCount} đang làm
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-primary-50 border border-primary-200/80 text-primary-600 flex items-center justify-center shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-neutral-500">
+              Giá trị đơn trong tuần
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className="font-display text-lg font-bold text-ink tabular-nums">
+                {formatVndShort(weekStats.totalRevenueVnd)}
+              </span>
+              {weekStats.completedCount > 0 && (
+                <span className="text-xs text-neutral-400 tabular-nums">
+                  · {weekStats.completedCount} đã xong
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Cảnh báo xung đột với đơn đang giữ chỗ */}
       {conflictAlert && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs text-red-700 leading-relaxed">
             <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <p>{conflictAlert}</p>
           </div>
           <Link
             to="/provider/bookings"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors shrink-0"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors shrink-0"
           >
             <span>Xem đơn đặt</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -756,12 +934,12 @@ export const ProviderAvailabilityPage = () => {
         </div>
       )}
 
-      {/* Khung Resource Timeline Calendar (Booking Matrix) */}
-      <section className="nestify-card nestify-section-enter overflow-hidden">
-        {/* Thanh điều hướng tuần, bộ lọc & chú giải */}
-        <div className="px-4 sm:px-5 py-4 border-b border-[#edf3fc] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center rounded-xl border border-[#dce7f5] bg-white overflow-hidden">
+      {/* Khung Ma trận Lịch Làm Việc 1 Làn Hợp Nhất */}
+      <section className="rounded-xl bg-white border border-[#dce7f5] shadow-sm nestify-section-enter overflow-hidden">
+        {/* Thanh công cụ điều hướng tuần & bộ lọc */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#edf3fc] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center rounded-lg border border-[#dce7f5] bg-white overflow-hidden shadow-2xs">
               <button
                 type="button"
                 onClick={() => handleShiftWeek(-DAYS_IN_MATRIX)}
@@ -775,7 +953,7 @@ export const ProviderAvailabilityPage = () => {
                 onClick={handleGoToday}
                 className={`h-8 px-3 border-x border-[#dce7f5] text-xs font-semibold transition-colors cursor-pointer ${
                   dayOffset === 0
-                    ? 'bg-[#f0f6ff] text-primary-700'
+                    ? 'bg-primary-50 text-primary-700'
                     : 'text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
@@ -791,7 +969,7 @@ export const ProviderAvailabilityPage = () => {
               </button>
             </div>
 
-            <span className="text-sm font-bold text-ink tabular-nums">
+            <span className="text-sm font-bold text-ink tabular-nums px-1">
               {rangeLabel}
             </span>
 
@@ -800,64 +978,68 @@ export const ProviderAvailabilityPage = () => {
               onClick={triggerReload}
               disabled={isLoading}
               aria-label="Tải lại lịch"
-              className="h-8 w-8 rounded-xl border border-[#dce7f5] bg-white flex items-center justify-center text-neutral-500 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer disabled:opacity-50"
+              title="Tải lại dữ liệu"
+              className="h-8 w-8 rounded-lg border border-[#dce7f5] bg-white flex items-center justify-center text-neutral-500 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
               />
             </button>
-
-            {!isLoading && !error && (
-              <span className="text-xs text-neutral-500 tabular-nums">
-                {totalOpenSlotsInWindow} ca rảnh
-                {totalBookingsInWindow > 0
-                  ? ` · ${totalBookingsInWindow} lịch đến làm`
-                  : ''}
-              </span>
-            )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
-            {/* Chú giải trực quan */}
-            <div className="hidden sm:flex items-center gap-3.5 text-xs text-neutral-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-[4px] bg-emerald-100 border border-emerald-400" />
-                <span>Lịch rảnh (Khách xem)</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-3 h-3 rounded-[4px] bg-neutral-100 border border-neutral-400"
-                  style={BLOCKED_STRIPE_STYLE}
-                />
-                <span>Khóa lịch</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-[4px] bg-red-600" />
-                <span>Lịch đến làm (Đã cọc)</span>
-              </span>
-            </div>
-
-            {/* Bộ lọc trạng thái */}
-            <div className="inline-flex items-center gap-1 bg-[#f0f6ff] border border-[#dce7f5] p-1 rounded-xl">
-              {STATE_FILTERS.map((tab) => {
-                const active = stateFilter === tab.key
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => handleStateTabChange(tab.key)}
-                    className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-primary-600 text-white shadow-2xs'
-                        : 'text-neutral-600 hover:text-primary-700'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                )
-              })}
-            </div>
+          {/* Bộ lọc trạng thái */}
+          <div className="inline-flex items-center gap-1 bg-[#f0f6ff] border border-[#dce7f5] p-1 rounded-lg self-start lg:self-auto">
+            {STATE_FILTERS.map((tab) => {
+              const active = stateFilter === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => handleStateTabChange(tab.key)}
+                  className={`h-7 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-primary-600 text-white shadow-xs'
+                      : 'text-neutral-600 hover:text-primary-700 hover:bg-white/60'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
+        </div>
+
+        {/* Thanh chú giải màu sắc rõ ràng theo trạng thái */}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-neutral-100 bg-neutral-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[4px] bg-emerald-100 border border-emerald-400" />
+              <span>Lịch rảnh còn trống</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="w-3 h-3 rounded-[4px] bg-neutral-100 border border-neutral-400"
+                style={BLOCKED_STRIPE_STYLE}
+              />
+              <span>Khóa lịch</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[4px] bg-rose-600" />
+              <span>Sắp đến làm (Đã cọc)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[4px] bg-amber-500" />
+              <span>Đang thực hiện</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[4px] bg-slate-600" />
+              <span>Đã hoàn thành</span>
+            </span>
+          </div>
+
+          <span className="hidden md:inline text-[11px] text-neutral-400">
+            Bấm vào ô giờ trống để thêm nhanh khung lịch
+          </span>
         </div>
 
         {/* Trạng thái lỗi hoặc Ma trận Timeline */}
@@ -871,11 +1053,11 @@ export const ProviderAvailabilityPage = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <div className="min-w-[880px]">
+            <div className="min-w-[920px]">
               {/* Trục giờ (X-Axis Header) */}
-              <div className="flex border-b border-neutral-200 bg-neutral-50/90">
-                <div className="w-40 sm:w-44 shrink-0 sticky left-0 z-20 bg-neutral-50 border-r border-neutral-200 px-3.5 py-2.5 flex items-center">
-                  <span className="text-xs font-semibold text-neutral-500">
+              <div className="flex border-b border-neutral-200 bg-neutral-50/95">
+                <div className="w-44 sm:w-48 shrink-0 sticky left-0 z-20 bg-neutral-50 border-r border-neutral-200 px-4 py-2.5 flex items-center">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
                     Ngày / Khung giờ
                   </span>
                 </div>
@@ -889,10 +1071,10 @@ export const ProviderAvailabilityPage = () => {
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className={`px-1 py-2.5 text-[11px] font-medium tabular-nums border-r last:border-r-0 ${
+                      className={`px-1.5 py-2.5 text-[11px] tabular-nums border-r last:border-r-0 ${
                         hour === 12
-                          ? 'border-neutral-200 text-ink font-semibold'
-                          : 'border-neutral-100 text-neutral-500'
+                          ? 'border-neutral-200 bg-primary-50/35 text-primary-700 font-bold'
+                          : 'border-neutral-100 text-neutral-500 font-medium'
                       }`}
                     >
                       {String(hour).padStart(2, '0')}:00
@@ -905,99 +1087,135 @@ export const ProviderAvailabilityPage = () => {
               {isLoading ? (
                 <div className="divide-y divide-neutral-100">
                   {Array.from({ length: DAYS_IN_MATRIX }).map((_, idx) => (
-                    <div key={idx} className="flex h-[74px] animate-pulse">
-                      <div className="w-40 sm:w-44 shrink-0 border-r border-neutral-200 p-3.5 space-y-2">
-                        <div className="h-3.5 w-20 bg-neutral-200 rounded" />
-                        <div className="h-3 w-24 bg-neutral-100 rounded" />
+                    <div key={idx} className="flex h-[78px] animate-pulse">
+                      <div className="w-44 sm:w-48 shrink-0 border-r border-neutral-200 p-3.5 flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-neutral-200/80 shrink-0" />
+                        <div className="space-y-2 flex-1">
+                          <div className="h-3.5 w-20 bg-neutral-200 rounded" />
+                          <div className="h-3 w-24 bg-neutral-100 rounded" />
+                        </div>
                       </div>
-                      <div className="flex-1 p-3">
-                        <div className="h-full w-1/3 bg-neutral-100 rounded-md" />
+                      <div className="flex-1 p-3 flex items-center gap-3">
+                        <div className="h-full w-1/4 bg-neutral-100 rounded-lg" />
+                        <div className="h-full w-1/5 bg-neutral-100 rounded-lg" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="divide-y divide-neutral-200/80">
-                  {rowsData.map(({ day, daySlots, dayBookings, openMinutes }) => {
-                    const hasBookings = dayBookings.length > 0
-                    const hasStackedOverlay = hasBookings && daySlots.length > 0
-                    const isBookedOnlyTab = stateFilter === BOOKED_FILTER_KEY
-                    const isPastDay = day.endMs <= nowMs
+                <div className="divide-y divide-neutral-200/75">
+                  {rowsData.map(
+                    ({
+                      day,
+                      daySlotSegments,
+                      dayBookings,
+                      remainingFreeMinutes,
+                      dayBookedMinutes,
+                      dayBookingsAllCount,
+                    }) => {
+                      const isPastDay = day.endMs <= nowMs
 
-                    return (
-                      <div
-                        key={day.iso}
-                        data-testid={`timeline-day-${day.iso}`}
-                        className={`flex transition-colors ${
-                          day.isToday ? 'bg-primary-50/15' : 'bg-white'
-                        }`}
-                      >
-                        {/* Cột ngày cố định bên trái */}
+                      return (
                         <div
-                          className={`w-40 sm:w-44 shrink-0 sticky left-0 z-20 border-r border-neutral-200 px-3.5 py-2.5 flex items-start justify-between gap-2 ${
+                          key={day.iso}
+                          data-testid={`timeline-day-${day.iso}`}
+                          className={`flex transition-colors ${
                             day.isToday
-                              ? 'bg-primary-50/40 border-l-2 border-l-primary-500'
-                              : 'bg-white'
+                              ? 'bg-primary-50/[0.18]'
+                              : 'bg-white hover:bg-neutral-50/40'
                           }`}
                         >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`text-xs font-semibold truncate ${
-                                  day.isToday ? 'text-primary-700' : 'text-ink'
+                          {/* Cột ngày cố định bên trái */}
+                          <div
+                            className={`w-44 sm:w-48 shrink-0 sticky left-0 z-20 border-r border-neutral-200 px-3.5 py-2.5 flex items-center justify-between gap-2 ${
+                              day.isToday
+                                ? 'bg-[#f4f8ff] border-l-[3px] border-l-primary-600'
+                                : 'bg-white'
+                            }`}
+                          >
+                            <div className="min-w-0 flex items-center gap-2.5">
+                              {/* Ô số ngày nổi bật */}
+                              <div
+                                className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 tabular-nums border ${
+                                  day.isToday
+                                    ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
+                                    : isPastDay
+                                    ? 'bg-neutral-50 text-neutral-400 border-neutral-200/80'
+                                    : 'bg-neutral-50 text-ink border-neutral-200'
                                 }`}
                               >
-                                {day.isToday ? 'Hôm nay' : day.weekdayLabel}
-                              </span>
-                              <span className="text-xs text-neutral-500 tabular-nums">
-                                {day.dayMonthLabel}
-                              </span>
+                                <span className="text-sm font-bold leading-none">
+                                  {day.dayNumber}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-medium leading-none mt-0.5 ${
+                                    day.isToday ? 'text-primary-100' : 'text-neutral-400'
+                                  }`}
+                                >
+                                  {day.monthLabel}
+                                </span>
+                              </div>
+
+                              {/* Thứ & Tóm tắt giờ trống / ca làm */}
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-1">
+                                  <span
+                                    className={`text-xs font-bold truncate ${
+                                      day.isToday ? 'text-primary-700' : 'text-ink'
+                                    }`}
+                                  >
+                                    {day.isToday ? 'Hôm nay' : day.weekdayLabel}
+                                  </span>
+                                </div>
+
+                                <p
+                                  className={`text-[11px] truncate tabular-nums ${
+                                    remainingFreeMinutes > 0
+                                      ? 'text-emerald-700 font-semibold'
+                                      : 'text-neutral-400'
+                                  }`}
+                                >
+                                  {remainingFreeMinutes > 0
+                                    ? `${formatMinutesCompactVi(remainingFreeMinutes)} còn trống`
+                                    : dayBookingsAllCount > 0
+                                    ? 'Đã kín lịch'
+                                    : 'Chưa mở lịch'}
+                                </p>
+
+                                {dayBookingsAllCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-rose-50 border border-rose-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 tabular-nums">
+                                    <Clock className="w-2.5 h-2.5 shrink-0" />
+                                    <span>
+                                      {dayBookingsAllCount} ca ·{' '}
+                                      {formatMinutesCompactVi(dayBookedMinutes)}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <p
-                              className={`text-[11px] truncate tabular-nums ${
-                                openMinutes > 0
-                                  ? 'text-emerald-700 font-medium'
-                                  : 'text-neutral-400'
-                              }`}
-                            >
-                              {formatHoursSummary(openMinutes)}
-                            </p>
-                            {hasBookings && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 tabular-nums">
-                                <Clock className="w-2.5 h-2.5 shrink-0" />
-                                <span>{dayBookings.length} ca đến làm</span>
-                              </span>
+
+                            {!isPastDay && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenCreate({
+                                    date: day.iso,
+                                    startTime: '08:00',
+                                    endTime: '12:00',
+                                    state: AVAILABILITY_STATE.AVAILABLE,
+                                  })
+                                }
+                                title={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
+                                aria-label={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
+                                className="w-6 h-6 rounded-md border border-neutral-200 bg-white text-neutral-500 hover:border-primary-300 hover:text-primary-600 hover:bg-primary-50 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
                             )}
                           </div>
 
-                          {!isPastDay && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleOpenCreate({
-                                  date: day.iso,
-                                  startTime: '08:00',
-                                  endTime: '12:00',
-                                  state: AVAILABILITY_STATE.AVAILABLE,
-                                })
-                              }
-                              title={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
-                              aria-label={`Thêm khung lịch ngày ${day.dayMonthLabel}`}
-                              className="w-6 h-6 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-primary-300 hover:text-primary-600 hover:bg-primary-50 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Khối bên phải: Thanh timeline theo giờ + Danh sách giờ cụ thể đến làm cho khách ngay trong dòng ngày */}
-                        <div className="flex-1 min-w-0 flex flex-col">
-                          {/* Làn thời gian theo giờ (Timeline Matrix Track) */}
-                          <div
-                            className={`relative w-full ${
-                              hasStackedOverlay ? 'min-h-[92px]' : 'min-h-[72px]'
-                            }`}
-                          >
+                          {/* Làn thời gian hợp nhất 1 tầng (Single Unified Track) */}
+                          <div className="flex-1 min-w-0 relative h-[78px]">
                             {/* Lưới ô giờ nền có thể bấm để tạo ca nhanh */}
                             <div
                               className="absolute inset-0 grid"
@@ -1022,17 +1240,26 @@ export const ProviderAvailabilityPage = () => {
                                     title={
                                       isPastCell
                                         ? undefined
-                                        : `Bấm để thêm khung lịch ${String(hour).padStart(2, '0')}:00 – ${String(nextH).padStart(2, '0')}:00 (${day.dayMonthLabel})`
+                                        : `Bấm để thêm khung lịch ${String(hour).padStart(
+                                            2,
+                                            '0'
+                                          )}:00 – ${String(nextH).padStart(
+                                            2,
+                                            '0'
+                                          )}:00 (${day.dayMonthLabel})`
                                     }
-                                    aria-label={`Ô giờ ${String(hour).padStart(2, '0')}:00 ngày ${day.dayMonthLabel}`}
+                                    aria-label={`Ô giờ ${String(hour).padStart(
+                                      2,
+                                      '0'
+                                    )}:00 ngày ${day.dayMonthLabel}`}
                                     className={`h-full border-r last:border-r-0 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary-400 ${
                                       hour === 12
-                                        ? 'border-neutral-200/80'
+                                        ? 'border-neutral-200/80 bg-neutral-50/35'
                                         : 'border-neutral-100'
                                     } ${
                                       isPastCell
-                                        ? 'bg-neutral-50/40 cursor-default'
-                                        : 'hover:bg-primary-50/35 cursor-pointer group'
+                                        ? 'bg-neutral-50/50 cursor-default'
+                                        : 'hover:bg-primary-50/40 cursor-pointer group'
                                     }`}
                                   >
                                     {!isPastCell && (
@@ -1045,30 +1272,30 @@ export const ProviderAvailabilityPage = () => {
                               })}
                             </div>
 
-                            {/* Vạch chỉ báo thời điểm hiện tại */}
-                            {day.isToday && nowIndicatorLeftPct !== null && (
-                              <div
-                                aria-hidden="true"
-                                className="absolute top-0 bottom-0 z-20 pointer-events-none"
-                                style={{ left: `${nowIndicatorLeftPct}%` }}
-                              >
-                                <span className="block w-2 h-2 rounded-full bg-primary-600 -translate-x-[3.25px]" />
-                                <span className="block w-[1.5px] h-full bg-primary-600/80" />
-                              </div>
-                            )}
-
-                            {/* Lớp 1: Khung lịch rảnh Mở nhận việc / Khóa lịch */}
-                            {daySlots.map(
+                            {/* Lớp lịch rảnh còn trống (đã cắt các khung giờ bận) & khóa lịch */}
+                            {daySlotSegments.map(
                               ({
                                 slot,
                                 key,
                                 leftPct,
                                 widthPct,
                                 durationMins,
-                                timeLabel,
+                                isCarved,
+                                segmentTimeLabel,
+                                compactStartLabel,
+                                parentTimeLabel,
                               }) => {
                                 const isAvailable =
                                   slot.state === AVAILABILITY_STATE.AVAILABLE
+                                const isNarrow = durationMins < 55
+                                const showSubtitle = durationMins >= 105
+                                const showDeleteBtn = durationMins >= 95
+
+                                const tooltipTitle = isAvailable
+                                  ? isCarved
+                                    ? `Lịch rảnh còn trống: ${segmentTimeLabel} (thuộc ca gốc ${parentTimeLabel} · Bấm để chỉnh sửa)`
+                                    : `Lịch rảnh mở cho khách: ${segmentTimeLabel} (Bấm để chỉnh sửa)`
+                                  : `Khóa lịch: ${segmentTimeLabel} (Bấm để chỉnh sửa)`
 
                                 return (
                                   <div
@@ -1083,65 +1310,73 @@ export const ProviderAvailabilityPage = () => {
                                         handleOpenEdit(slot)
                                       }
                                     }}
-                                    title={`${
-                                      isAvailable
-                                        ? 'Lịch rảnh mở cho khách'
-                                        : 'Khóa lịch'
-                                    }: ${timeLabel} (Bấm để chỉnh sửa)`}
+                                    title={tooltipTitle}
                                     style={{
                                       left: `calc(${leftPct}% + 2px)`,
                                       width: `calc(${widthPct}% - 4px)`,
-                                      ...(isAvailable
-                                        ? {}
-                                        : BLOCKED_STRIPE_STYLE),
+                                      ...(isAvailable ? {} : BLOCKED_STRIPE_STYLE),
                                     }}
-                                    className={`absolute top-2 ${
-                                      hasStackedOverlay ? 'bottom-9' : 'bottom-2'
-                                    } z-10 rounded-md px-2.5 py-1.5 flex items-center justify-between gap-1.5 overflow-hidden transition-colors cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                                    className={`absolute top-2 bottom-2 z-10 rounded-lg border flex items-center justify-between gap-1 overflow-hidden transition-all cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                                      isNarrow ? 'px-1 justify-center' : 'px-2.5 py-1.5'
+                                    } ${
                                       isAvailable
-                                        ? 'bg-emerald-50/95 hover:bg-emerald-100/90 border border-emerald-300 text-emerald-900'
-                                        : 'bg-neutral-100 hover:bg-neutral-200/70 border border-neutral-300 text-neutral-700'
+                                        ? 'bg-emerald-50/95 hover:bg-emerald-100/95 border-emerald-300/90 border-l-[3px] border-l-emerald-500 text-emerald-900 shadow-[0_1px_2px_rgba(16,185,129,0.08)]'
+                                        : 'bg-neutral-100/95 hover:bg-neutral-200/80 border-neutral-300 border-l-[3px] border-l-neutral-400 text-neutral-700'
                                     }`}
                                   >
-                                    <div className="min-w-0 flex items-center gap-1.5">
-                                      {!isAvailable && (
-                                        <Lock className="w-3 h-3 text-neutral-500 shrink-0" />
-                                      )}
-                                      <div className="min-w-0">
-                                        <p className="text-xs font-semibold leading-tight truncate tabular-nums">
-                                          {timeLabel}
+                                    {isNarrow ? (
+                                      <div className="min-w-0 text-center leading-tight">
+                                        <p className="text-[10px] font-bold tabular-nums truncate">
+                                          {formatMinutesCompactVi(durationMins)}
                                         </p>
-                                        {!hasStackedOverlay && durationMins >= 120 && (
-                                          <p
-                                            className={`text-[11px] leading-tight truncate mt-0.5 ${
-                                              isAvailable
-                                                ? 'text-emerald-700'
-                                                : 'text-neutral-500'
-                                            }`}
-                                          >
-                                            {isAvailable
-                                              ? 'Lịch rảnh (Mở nhận việc)'
-                                              : 'Khóa lịch'}
-                                          </p>
-                                        )}
                                       </div>
-                                    </div>
+                                    ) : (
+                                      <div className="min-w-0 flex items-center gap-1.5">
+                                        {!isAvailable && (
+                                          <Lock className="w-3 h-3 text-neutral-500 shrink-0" />
+                                        )}
+                                        <div className="min-w-0">
+                                          <p className="text-[12px] font-semibold leading-tight truncate tabular-nums">
+                                            {durationMins < 80
+                                              ? compactStartLabel
+                                              : segmentTimeLabel}
+                                          </p>
+                                          {showSubtitle && (
+                                            <p
+                                              className={`text-[11px] leading-tight truncate mt-0.5 ${
+                                                isAvailable
+                                                  ? 'text-emerald-700/90'
+                                                  : 'text-neutral-500'
+                                              }`}
+                                            >
+                                              {isAvailable
+                                                ? isCarved
+                                                  ? 'Còn trống (Mở đặt)'
+                                                  : 'Lịch rảnh (Mở nhận việc)'
+                                                : 'Khóa lịch'}
+                                            </p>
+                                          )}
+                                        </div>
+                                      </div>
+                                    )}
 
-                                    <button
-                                      type="button"
-                                      onClick={(e) => handleDeleteSlot(slot, e)}
-                                      aria-label="Xóa"
-                                      title="Xóa khung lịch"
-                                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6 rounded bg-white/90 border border-neutral-200 text-neutral-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-opacity cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
+                                    {showDeleteBtn && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => handleDeleteSlot(slot, e)}
+                                        aria-label="Xóa"
+                                        title="Xóa khung lịch"
+                                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6 rounded-md bg-white/95 border border-neutral-200 text-neutral-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-opacity cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 )
                               }
                             )}
 
-                            {/* Lớp 2: Thanh thời gian làm việc màu đỏ tỷ lệ tương xứng trên trục giờ (bấm để mở cửa sổ thông tin) */}
+                            {/* Ca làm việc chèn thẳng trên cùng 1 hàng (chiếm trọn khung giờ đã đặt) */}
                             {dayBookings.map(
                               ({
                                 booking,
@@ -1149,77 +1384,150 @@ export const ProviderAvailabilityPage = () => {
                                 leftPct,
                                 widthPct,
                                 durationMins,
+                                startLabel,
+                                endLabel,
                                 timeLabel,
-                                statusLabel,
+                                theme,
                               }) => {
-                                const expandFullRow =
-                                  isBookedOnlyTab || daySlots.length === 0
+                                const isVeryNarrow = durationMins < 50
+                                const isCompact = durationMins >= 50 && durationMins < 105
+                                const isWide = durationMins >= 105
+                                const isHovered =
+                                  hoveredBookingState?.booking?.id === booking.id
 
                                 return (
                                   <button
                                     key={key}
                                     type="button"
                                     data-testid="timeline-booking"
+                                    onMouseEnter={(e) =>
+                                      handleBookingMouseEnter(booking, e)
+                                    }
+                                    onMouseLeave={handleBookingMouseLeave}
+                                    onFocus={(e) =>
+                                      handleBookingMouseEnter(booking, e)
+                                    }
+                                    onBlur={handleBookingMouseLeave}
                                     onClick={(e) => {
                                       e.stopPropagation()
+                                      setHoveredBookingState(null)
                                       setDetailBooking(booking)
                                     }}
-                                    title={`${timeLabel} (${statusLabel}) — Bấm để xem chi tiết`}
+                                    aria-label={`${booking.serviceTitle || 'Ca đến làm'} ${timeLabel} (${theme.label})`}
                                     style={{
                                       left: `calc(${leftPct}% + 2px)`,
                                       width: `calc(${widthPct}% - 4px)`,
                                     }}
-                                    className={`absolute ${
-                                      expandFullRow
-                                        ? 'top-2 bottom-2 rounded-md'
-                                        : 'bottom-1.5 h-[26px] rounded'
-                                    } ${
-                                      durationMins <= 60
-                                        ? 'px-0.5 text-[10px] tracking-[-0.02em]'
-                                        : 'px-1.5 text-[11px]'
-                                    } z-20 border font-bold tabular-nums flex items-center justify-center overflow-hidden shadow-2xs transition-colors cursor-pointer ${getBookingBlockClass(
-                                      booking.status
-                                    )}`}
+                                    className={`absolute top-2 bottom-2 z-20 hover:z-30 rounded-lg border overflow-hidden transition-all duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-500 flex items-center ${
+                                      isVeryNarrow
+                                        ? 'px-1 justify-center'
+                                        : isCompact
+                                        ? 'px-1.5 justify-center'
+                                        : 'px-2.5 justify-start text-left'
+                                    } ${theme.blockClass} ${
+                                      isHovered ? 'ring-2 ring-white/80 -translate-y-[1px]' : ''
+                                    }`}
                                   >
-                                    <span className="truncate">
-                                      {durationMins < 45
-                                        ? formatTimeVi(booking.startsAt)
-                                        : timeLabel}
-                                    </span>
+                                    {/* Vạch nhấn bên trái của khối ca làm việc */}
+                                    <span
+                                      aria-hidden="true"
+                                      className={`absolute left-0 top-0 bottom-0 w-1 ${theme.accentBarClass}`}
+                                    />
+
+                                    {isVeryNarrow && (
+                                      <div className="min-w-0 text-center leading-tight pl-0.5">
+                                        <span className="block text-[10px] font-bold tabular-nums truncate">
+                                          {startLabel}
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    {isCompact && (
+                                      <div className="min-w-0 w-full text-center leading-tight pl-0.5 space-y-0.5">
+                                        <div className="flex items-center justify-center gap-1">
+                                          {theme.isLive && (
+                                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+                                          )}
+                                          {booking.status === BOOKING_STATUS.COMPLETED && (
+                                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0 opacity-90" />
+                                          )}
+                                          <span className="text-[11px] font-bold tabular-nums leading-none">
+                                            {startLabel}
+                                          </span>
+                                        </div>
+                                        <span className="block text-[10px] font-medium opacity-90 tabular-nums leading-none">
+                                          {endLabel}
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    {isWide && (
+                                      <div className="min-w-0 w-full pl-1 space-y-0.5">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          {theme.isLive && (
+                                            <span className="relative flex h-2 w-2 shrink-0">
+                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                                            </span>
+                                          )}
+                                          {booking.status === BOOKING_STATUS.COMPLETED && (
+                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 opacity-95" />
+                                          )}
+                                          <span className="text-xs font-bold leading-tight truncate">
+                                            {booking.serviceTitle || 'Lịch đến làm'}
+                                          </span>
+                                        </div>
+
+                                        <div className="flex items-center gap-1 text-[11px] text-white/90 leading-tight truncate tabular-nums">
+                                          <span className="font-semibold shrink-0">
+                                            {timeLabel}
+                                          </span>
+                                          {booking.recipientName && durationMins >= 135 && (
+                                            <>
+                                              <span className="opacity-70">·</span>
+                                              <span className="truncate opacity-95">
+                                                {booking.recipientName}
+                                              </span>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                    )}
                                   </button>
                                 )
                               }
                             )}
+
+                            {/* Vạch chỉ báo thời điểm hiện tại */}
+                            {day.isToday && nowIndicator && (
+                              <div
+                                aria-hidden="true"
+                                className="absolute top-0 bottom-0 z-30 pointer-events-none"
+                                style={{ left: `${nowIndicator.leftPct}%` }}
+                              >
+                                <span className="absolute -top-0.5 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-primary-600 text-[9px] font-bold text-white tabular-nums shadow-xs">
+                                  {nowIndicator.timeLabel}
+                                </span>
+                                <span className="block w-[2px] h-full bg-primary-600/85 -translate-x-[1px]" />
+                              </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    }
+                  )}
                 </div>
               )}
             </div>
           </div>
         )}
-
-        {/* Chú giải rút gọn cho màn hình nhỏ (Mobile) */}
-        <div className="sm:hidden px-4 py-2.5 border-t border-neutral-200 bg-neutral-50 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-400" />
-            <span>Lịch rảnh (Khách xem)</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-xs bg-neutral-100 border border-neutral-400"
-              style={BLOCKED_STRIPE_STYLE}
-            />
-            <span>Khóa lịch</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-red-600" />
-            <span>Lịch đến làm (Đã cọc)</span>
-          </span>
-        </div>
       </section>
+
+      {/* Thẻ nổi tóm tắt thông tin đơn khi di chuột vào ca làm việc */}
+      <BookingHoverCard
+        booking={hoveredBookingState?.booking}
+        anchorRect={hoveredBookingState?.anchorRect}
+      />
 
       <AvailabilityFormModal
         isOpen={modalOpen}
