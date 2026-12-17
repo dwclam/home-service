@@ -21,12 +21,16 @@ export const createCustomerComplaint = async ({
   bookingId,
   subject,
   description,
+  attachmentUrls,
 }) => {
   const payload = {
     category,
     subject: subject.trim(),
     description: description.trim(),
     ...(bookingId ? { bookingId: Number(bookingId) } : {}),
+    ...(Array.isArray(attachmentUrls) && attachmentUrls.length > 0
+      ? { attachmentUrls }
+      : {}),
   }
   const response = await http.post('/v1/customer/complaints', payload)
   return {
@@ -102,10 +106,11 @@ export const getMyComplaintMessages = async (
  */
 export const sendMyComplaintMessage = async (
   complaintId,
-  { body, bookingId } = {}
+  { body = '', attachmentUrl, bookingId } = {}
 ) => {
   const payload = {
-    body: body.trim(),
+    body: String(body || '').trim(),
+    ...(attachmentUrl ? { attachmentUrl } : {}),
     ...(bookingId ? { bookingId: Number(bookingId) } : {}),
   }
   const response = await http.post(

@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * DTO chi tiết yêu cầu hỗ trợ / khiếu nại dành cho Khách hàng (UC 39).
@@ -25,6 +26,7 @@ public class CustomerComplaintDetailResponse {
     private ComplaintCategory category;
     private String subject;
     private String description;
+    private List<String> attachmentUrls;
     private ComplaintStatus status;
     private String resolution;
     private Instant resolvedAt;

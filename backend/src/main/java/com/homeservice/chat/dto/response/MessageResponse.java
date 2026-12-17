@@ -27,6 +27,7 @@ public class MessageResponse {
     private Long bookingId;
     private String bookingCode;
     private String body;
+    private String attachmentUrl;
     private Instant readAt;
     private Instant createdAt;
 }

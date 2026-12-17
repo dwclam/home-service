@@ -18,6 +18,9 @@ import com.homeservice.common.dto.PageResponse;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.DataConflictException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.integration.storage.UploadedImageUrlValidator;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import com.homeservice.support.dto.request.AdminAssignComplaintRequest;
 import com.homeservice.support.dto.request.AdminCloseComplaintRequest;
 import com.homeservice.support.dto.request.AdminComplaintSearchFilter;
@@ -33,6 +36,7 @@ import com.homeservice.support.mapper.ComplaintMapper;
 import com.homeservice.support.repository.ComplaintRepository;
 import com.homeservice.support.repository.specification.ComplaintSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -79,6 +83,12 @@ public class ComplaintService {
     private final AdminAuditLogRepository adminAuditLogRepository;
     private final AdminAuditLogService adminAuditLogService;
     private final ComplaintMapper complaintMapper;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     /**
      * UC 39 — Khách hàng tạo yêu cầu hỗ trợ / khiếu nại mới.
@@ -101,6 +111,9 @@ public class ComplaintService {
 
         String trimmedSubject = validateAndTrim(request.getSubject(), 5, 200, "Tiêu đề yêu cầu");
         String trimmedDescription = validateAndTrim(request.getDescription(), 10, 2000, "Nội dung mô tả");
+        List<String> normalizedAttachments = UploadedImageUrlValidator.normalizeOptionalList(
+                request.getAttachmentUrls(), 3
+        );
 
         // 1. Xác minh tài khoản Khách hàng
         Account customerAccount = loadActiveCustomer(customerId);
@@ -140,6 +153,7 @@ public class ComplaintService {
         complaint.setCategory(request.getCategory());
         complaint.setSubject(trimmedSubject);
         complaint.setDescription(trimmedDescription);
+        complaint.setEvidenceUrls(normalizedAttachments.isEmpty() ? null : String.join("\n", normalizedAttachments));
         complaint.setStatus(ComplaintStatus.OPEN);
         complaint.setResolution(null);
         complaint.setResolvedAt(null);
@@ -157,15 +171,28 @@ public class ComplaintService {
         conversation.setUpdatedAt(now);
         Conversation savedConversation = conversationRepository.saveAndFlush(conversation);
 
-        // 5. Lưu Message đầu tiên chứa nội dung ban đầu của yêu cầu hỗ trợ
+        // 5. Lưu Message đầu tiên chứa nội dung ban đầu của yêu cầu hỗ trợ (kèm ảnh đầu tiên nếu có)
         Message initialMessage = new Message();
         initialMessage.setConversation(savedConversation);
         initialMessage.setSender(customerAccount);
         initialMessage.setBooking(booking);
         initialMessage.setBody(trimmedDescription);
+        initialMessage.setAttachmentUrl(normalizedAttachments.isEmpty() ? null : normalizedAttachments.get(0));
         initialMessage.setReadAt(null);
         initialMessage.setCreatedAt(now);
         messageRepository.saveAndFlush(initialMessage);
+
+        for (int i = 1; i < normalizedAttachments.size(); i++) {
+            Message extraPhotoMsg = new Message();
+            extraPhotoMsg.setConversation(savedConversation);
+            extraPhotoMsg.setSender(customerAccount);
+            extraPhotoMsg.setBooking(booking);
+            extraPhotoMsg.setBody("");
+            extraPhotoMsg.setAttachmentUrl(normalizedAttachments.get(i));
+            extraPhotoMsg.setReadAt(null);
+            extraPhotoMsg.setCreatedAt(now.plusMillis(i));
+            messageRepository.saveAndFlush(extraPhotoMsg);
+        }
 
         return complaintMapper.toCustomerDetailResponse(savedComplaint, savedConversation);
     }
@@ -596,6 +623,19 @@ public class ComplaintService {
                 changes,
                 now
         );
+
+        if (notificationService != null && savedComplaint.getCustomer() != null) {
+            String statusLabel = targetStatus == ComplaintStatus.RESOLVED ? "đã được giải quyết" : "đã đóng (từ chối)";
+            notificationService.notifyUser(
+                    savedComplaint.getCustomer().getId(),
+                    NotificationType.COMPLAINT_RESOLVED,
+                    "Yêu cầu hỗ trợ #" + savedComplaint.getId() + " " + statusLabel,
+                    trimmedResolution,
+                    "/customer/complaints/" + savedComplaint.getId(),
+                    "COMPLAINT",
+                    savedComplaint.getId()
+            );
+        }
 
         // 6. Không tự sửa bookings.settlement_status (MD10 Phương án B); nạp lại 360° kèm unresolvedComplaintCount mới nhất
         return reloadAndBuildAdminDetail(currentAdminId, savedComplaint);

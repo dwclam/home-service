@@ -25,6 +25,7 @@ public class MessageMapper {
                 .bookingId(message.getBooking() != null ? message.getBooking().getId() : null)
                 .bookingCode(message.getBooking() != null ? message.getBooking().getBookingCode() : null)
                 .body(message.getBody())
+                .attachmentUrl(message.getAttachmentUrl())
                 .readAt(message.getReadAt())
                 .createdAt(message.getCreatedAt())
                 .build();

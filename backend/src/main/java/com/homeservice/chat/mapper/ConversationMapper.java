@@ -42,7 +42,7 @@ public class ConversationMapper {
                 .type(conversation.getType())
                 .counterpart(buildCounterpart(conversation, viewerType))
                 .lastMessageId(latestMessage != null ? latestMessage.getId() : null)
-                .lastMessagePreview(latestMessage != null ? truncatePreview(latestMessage.getBody()) : null)
+                .lastMessagePreview(latestMessage != null ? buildMessagePreview(latestMessage) : null)
                 .lastMessageSenderId(latestSender != null ? latestSender.getId() : null)
                 .lastMessageSenderType(latestSender != null ? latestSender.getAccountType() : null)
                 .lastMessageAt(lastMessageAt)
@@ -138,6 +138,20 @@ public class ConversationMapper {
                 .accountStatus(customer.getStatus())
                 .isVisible(null)
                 .build();
+    }
+
+    private String buildMessagePreview(Message latestMessage) {
+        if (latestMessage == null) {
+            return null;
+        }
+        String text = latestMessage.getBody();
+        if (text != null && !text.trim().isEmpty()) {
+            return truncatePreview(text);
+        }
+        if (latestMessage.getAttachmentUrl() != null && !latestMessage.getAttachmentUrl().isBlank()) {
+            return "[Hình ảnh]";
+        }
+        return null;
     }
 
     private String truncatePreview(String text) {

@@ -15,6 +15,7 @@ import { http } from './http'
 
 const messageListeners = new Set()
 const readReceiptListeners = new Set()
+const notificationListeners = new Set()
 const reconnectListeners = new Set()
 const connectionListeners = new Set()
 
@@ -138,6 +139,21 @@ const createClient = () => {
         }
       })
 
+      client.subscribe('/user/queue/notifications', (frame) => {
+        try {
+          const event = JSON.parse(frame.body)
+          notificationListeners.forEach((listener) => {
+            try {
+              listener(event)
+            } catch (err) {
+              console.warn('ChatSocket notification listener error:', err)
+            }
+          })
+        } catch (err) {
+          console.warn('Không thể parse STOMP notification payload:', err)
+        }
+      })
+
       if (hasConnectedOnce) {
         reconnectListeners.forEach((listener) => {
           try {
@@ -219,17 +235,20 @@ export const isChatSocketConnected = () => isConnected
 export const subscribeChatEvents = ({
   onMessage,
   onReadReceipt,
+  onNotification,
   onReconnect,
   onConnectionChange,
 } = {}) => {
   if (onMessage) messageListeners.add(onMessage)
   if (onReadReceipt) readReceiptListeners.add(onReadReceipt)
+  if (onNotification) notificationListeners.add(onNotification)
   if (onReconnect) reconnectListeners.add(onReconnect)
   if (onConnectionChange) connectionListeners.add(onConnectionChange)
 
   return () => {
     if (onMessage) messageListeners.delete(onMessage)
     if (onReadReceipt) readReceiptListeners.delete(onReadReceipt)
+    if (onNotification) notificationListeners.delete(onNotification)
     if (onReconnect) reconnectListeners.delete(onReconnect)
     if (onConnectionChange) connectionListeners.delete(onConnectionChange)
   }

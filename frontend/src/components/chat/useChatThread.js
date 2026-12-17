@@ -288,9 +288,16 @@ export const useChatThread = ({
   }, [isActive, hasMoreOlder, isLoadingOlder, isLoadingInitial, pageSize])
 
   const send = useCallback(
-    async (rawBody) => {
+    async (rawInput) => {
+      const rawBody =
+        typeof rawInput === 'string' ? rawInput : rawInput?.body ?? ''
+      const attachmentUrl =
+        typeof rawInput === 'object' && rawInput?.attachmentUrl
+          ? String(rawInput.attachmentUrl).trim()
+          : undefined
       const trimmed = typeof rawBody === 'string' ? rawBody.trim() : ''
-      if (!trimmed) {
+
+      if (!trimmed && !attachmentUrl) {
         return { ok: false, error: 'Nội dung tin nhắn không được để trống' }
       }
       if (trimmed.length > 2000) {
@@ -304,7 +311,10 @@ export const useChatThread = ({
       setIsSending(true)
 
       try {
-        const sent = await callbacksRef.current.sendMessage({ body: trimmed })
+        const sent = await callbacksRef.current.sendMessage({
+          body: trimmed,
+          ...(attachmentUrl ? { attachmentUrl } : {}),
+        })
         if (requestSeqRef.current !== seq) {
           return { ok: false }
         }

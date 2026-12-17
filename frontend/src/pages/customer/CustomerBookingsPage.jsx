@@ -27,6 +27,10 @@ import {
   evaluateCancellationPolicy,
 } from '../../features/booking/api'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
+import {
+  isChatSocketConnected,
+  subscribeChatEvents,
+} from '../../lib/chatSocket'
 import { BOOKING_STATUS } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
@@ -323,19 +327,8 @@ export const CustomerBookingsPage = () => {
     }
   }, [shouldFetchExternalPendingDeposits, reloadTick])
 
-  // Tự động đồng bộ danh sách ngầm mỗi 8 giây (và khi quay lại tab) nếu còn đơn đang chờ xử lý
+  // Đồng bộ danh sách tức thì qua STOMP /user/queue/notifications (chỉ poll dự phòng 60s khi mất WebSocket)
   useEffect(() => {
-    const activeStatuses = new Set([
-      BOOKING_STATUS.PENDING_PROVIDER,
-      BOOKING_STATUS.PENDING_DEPOSIT,
-      BOOKING_STATUS.CONFIRMED,
-      BOOKING_STATUS.IN_PROGRESS,
-    ])
-    const hasActiveBooking = (pageData.items || []).some((item) =>
-      activeStatuses.has(item.status)
-    )
-    if (!hasActiveBooking) return undefined
-
     let isMounted = true
     let inFlight = false
 
@@ -364,7 +357,36 @@ export const CustomerBookingsPage = () => {
       }
     }
 
-    const timer = setInterval(syncListSilently, 8000)
+    const unsubscribeSocket = subscribeChatEvents({
+      onNotification: (event) => {
+        const entityType = event?.notification?.entityType
+        if (entityType === 'BOOKING' || entityType === 'REFUND') {
+          syncListSilently()
+        }
+      },
+      onReconnect: () => {
+        syncListSilently()
+      },
+    })
+
+    const activeStatuses = new Set([
+      BOOKING_STATUS.PENDING_PROVIDER,
+      BOOKING_STATUS.PENDING_DEPOSIT,
+      BOOKING_STATUS.CONFIRMED,
+      BOOKING_STATUS.IN_PROGRESS,
+    ])
+    const hasActiveBooking = (pageData.items || []).some((item) =>
+      activeStatuses.has(item.status)
+    )
+
+    const timer = hasActiveBooking
+      ? setInterval(() => {
+          if (!isChatSocketConnected()) {
+            syncListSilently()
+          }
+        }, 60000)
+      : null
+
     const handleTabReturn = () => {
       if (
         typeof document === 'undefined' ||
@@ -381,7 +403,8 @@ export const CustomerBookingsPage = () => {
     }
     return () => {
       isMounted = false
-      clearInterval(timer)
+      unsubscribeSocket()
+      if (timer) clearInterval(timer)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleTabReturn)
       }

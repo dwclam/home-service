@@ -307,10 +307,11 @@ export const CustomerMessagesPage = () => {
     pollIntervalMs: 8000,
     fetchMessages: (params) =>
       getCustomerConversationMessages(activeConversationId, params),
-    sendMessage: async ({ body }) => {
+    sendMessage: async ({ body, attachmentUrl }) => {
       const attachedBookingId = bookingContext?.bookingId || undefined
       const sent = await sendCustomerConversationMessage(activeConversationId, {
         body,
+        attachmentUrl,
         bookingId: attachedBookingId,
       })
 
@@ -328,7 +329,15 @@ export const CustomerMessagesPage = () => {
         const updated = {
           ...target,
           lastMessageId: sent?.id ?? target.lastMessageId,
-          lastMessagePreview: truncatePreview(sent?.body || body),
+          lastMessagePreview: truncatePreview(
+            sent?.body?.trim()
+              ? sent.body
+              : body?.trim()
+                ? body
+                : sent?.attachmentUrl || attachmentUrl
+                  ? '[Hình ảnh]'
+                  : ''
+          ),
           lastMessageSenderId: sent?.senderId ?? account?.id,
           lastMessageSenderType: sent?.senderType ?? 'CUSTOMER',
           lastMessageAt: sent?.createdAt || new Date().toISOString(),
@@ -392,7 +401,13 @@ export const CustomerMessagesPage = () => {
             const updated = {
               ...target,
               lastMessageId: msg.id ?? target.lastMessageId,
-              lastMessagePreview: truncatePreview(msg.body),
+              lastMessagePreview: truncatePreview(
+                msg.body?.trim()
+                  ? msg.body
+                  : msg.attachmentUrl
+                    ? '[Hình ảnh]'
+                    : ''
+              ),
               lastMessageSenderId: msg.senderId ?? target.lastMessageSenderId,
               lastMessageSenderType:
                 msg.senderType ?? target.lastMessageSenderType,

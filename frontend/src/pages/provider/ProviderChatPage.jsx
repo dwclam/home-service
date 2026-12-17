@@ -10,6 +10,7 @@ import {
   Lock,
   Loader2,
   AlertCircle,
+  X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -62,6 +63,7 @@ export const ProviderChatPage = () => {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [scrollTrigger, setScrollTrigger] = useState(0)
+  const [lightboxImageUrl, setLightboxImageUrl] = useState('')
   const bottomRef = useRef(null)
   const conversationsRef = useRef(conversations)
 
@@ -72,7 +74,13 @@ export const ProviderChatPage = () => {
   const upsertConversationPreview = useCallback(
     (convId, message, { incrementUnread = false, clearUnread = false } = {}) => {
       const targetId = String(convId)
-      const previewText = truncatePreview(message?.body || '')
+      const previewText = truncatePreview(
+        message?.body?.trim()
+          ? message.body
+          : message?.attachmentUrl
+            ? '[Hình ảnh]'
+            : ''
+      )
       const msgTime = message?.createdAt || new Date().toISOString()
 
       setConversations((prev) => {
@@ -637,13 +645,28 @@ export const ProviderChatPage = () => {
                               {formatTimeVi(msg.createdAt)}
                             </span>
                             <div
-                              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap space-y-2 ${
                                 isProvider
                                   ? 'bg-primary-600 text-white shadow-[0_6px_14px_-8px_rgba(17,99,237,0.5)]'
                                   : 'bg-white border border-[#dce7f5] text-ink'
                               }`}
                             >
-                              {msg.body}
+                              {msg.attachmentUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxImageUrl(msg.attachmentUrl)}
+                                  className="block overflow-hidden rounded-lg cursor-zoom-in"
+                                  aria-label="Phóng to ảnh đính kèm"
+                                >
+                                  <img
+                                    src={msg.attachmentUrl}
+                                    alt="Ảnh đính kèm"
+                                    loading="lazy"
+                                    className="max-h-56 max-w-full rounded-lg object-cover"
+                                  />
+                                </button>
+                              )}
+                              {msg.body ? <div>{msg.body}</div> : null}
                             </div>
                           </div>
                         )
@@ -707,6 +730,31 @@ export const ProviderChatPage = () => {
           )}
         </section>
       </div>
+
+      {lightboxImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh phóng to"
+          onClick={() => setLightboxImageUrl('')}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImageUrl('')}
+            aria-label="Đóng xem ảnh"
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxImageUrl}
+            alt="Ảnh phóng to"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   )
 }

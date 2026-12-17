@@ -28,6 +28,7 @@ public class AdminComplaintDetailResponse {
     private ComplaintCategory category;
     private String subject;
     private String description;
+    private List<String> attachmentUrls;
     private ComplaintStatus status;
     private String resolution;
     private Instant resolvedAt;

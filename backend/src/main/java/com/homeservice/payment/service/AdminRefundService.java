@@ -8,6 +8,8 @@ import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.common.dto.PageResponse;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import com.homeservice.payment.dto.request.*;
 import com.homeservice.payment.dto.response.AdminRefundDetailResponse;
 import com.homeservice.payment.dto.response.AdminRefundSummaryResponse;
@@ -26,6 +28,7 @@ import com.homeservice.payment.util.BankAccountCryptoService;
 import com.homeservice.payment.util.RefundTotals;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -52,6 +55,12 @@ public class AdminRefundService {
     private final AdminRefundMapper mapper;
     private final BankAccountCryptoService crypto;
     private final Clock clock;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<AdminRefundSummaryResponse> list(Long adminId, AdminRefundSearchFilter filter) {
@@ -175,6 +184,19 @@ public class AdminRefundService {
         String reason = input.getNote() == null || input.getNote().isBlank()
                 ? "Admin xác nhận đã chuyển khoản hoàn tiền thành công" : input.getNote();
         record(admin, refund, "ADMIN_CONFIRM_REFUND_SUCCEEDED", reason, changes, now);
+        if (notificationService != null && booking.getCustomer() != null) {
+            String formattedAmount = String.format("%,d đ", refund.getSettledAmountVnd() != null ? refund.getSettledAmountVnd() : 0L)
+                    .replace(',', '.');
+            notificationService.notifyUser(
+                    booking.getCustomer().getId(),
+                    NotificationType.REFUND_SETTLED,
+                    "Hoàn tiền thành công cho đơn " + booking.getBookingCode(),
+                    "Nestify đã chuyển khoản hoàn " + formattedAmount + " (mã GD: " + externalId + ").",
+                    "/customer/payments?bookingId=" + booking.getId(),
+                    "REFUND",
+                    refund.getId()
+            );
+        }
         return detail(refund);
     }
 

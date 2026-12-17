@@ -36,6 +36,10 @@ import {
 } from '../../features/payment/customerPaymentApi'
 import { BookingPaymentsPanel } from '../../features/payment/components/BookingPaymentsPanel'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
+import {
+  isChatSocketConnected,
+  subscribeChatEvents,
+} from '../../lib/chatSocket'
 import { BookingReviewSection } from '../../features/review/components/BookingReviewSection'
 import {
   BOOKING_STATUS_CONFIG,
@@ -199,7 +203,7 @@ export const BookingDetailPage = () => {
     }
   }, [bookingId])
 
-  // Tự động đồng bộ trạng thái ngầm mỗi 5 giây (và khi quay lại tab) để khách thấy ngay khi thợ chấp nhận / bắt đầu / hoàn thành mà không cần F5
+  // Đồng bộ trạng thái tức thì qua STOMP /user/queue/notifications (chỉ poll dự phòng 45s nếu mất WebSocket)
   useEffect(() => {
     const activeStatuses = new Set([
       'PENDING_PROVIDER',
@@ -243,7 +247,29 @@ export const BookingDetailPage = () => {
       }
     }
 
-    const timer = setInterval(syncSilently, 5000)
+    const unsubscribeSocket = subscribeChatEvents({
+      onNotification: (event) => {
+        const notif = event?.notification
+        if (
+          notif?.entityType === 'BOOKING' &&
+          String(notif?.entityId) === String(bookingId)
+        ) {
+          syncSilently()
+        } else if (notif?.entityType === 'REFUND') {
+          syncSilently()
+        }
+      },
+      onReconnect: () => {
+        syncSilently()
+      },
+    })
+
+    const timer = setInterval(() => {
+      if (!isChatSocketConnected()) {
+        syncSilently()
+      }
+    }, 45000)
+
     const handleTabReturn = () => {
       if (
         typeof document === 'undefined' ||
@@ -262,6 +288,7 @@ export const BookingDetailPage = () => {
 
     return () => {
       isMounted = false
+      unsubscribeSocket()
       clearInterval(timer)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleTabReturn)

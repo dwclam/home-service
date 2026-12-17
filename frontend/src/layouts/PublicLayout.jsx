@@ -25,6 +25,7 @@ import { AccountMenu } from '../components/layout/AccountMenu'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
 import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
 import { useCustomerNavBadges } from '../features/notifications/useNavBadges'
+import { NotificationBell } from '../features/notifications/NotificationBell'
 import { ScrollProgressBar } from '../components/motion/MotionPrimitives'
 
 const navLinks = [
@@ -184,6 +185,7 @@ function CustomerHeader() {
                 </span>
               )}
             </Link>
+            <NotificationBell />
             <AccountMenu
               account={account}
               fallbackName="Khách hàng"
@@ -225,6 +227,9 @@ function CustomerHeader() {
                 </span>
               )}
             </Link>
+            <div className="sm:hidden">
+              <NotificationBell />
+            </div>
             <button
               type="button"
               className="flex h-10 w-10 items-center justify-center rounded-md border border-neutral-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"

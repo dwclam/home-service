@@ -40,7 +40,11 @@ public class ComplaintMapper {
                 ? complaint.getAssignedAdmin().getDisplayName()
                 : null;
 
-        String rawPreview = latestMessage != null ? latestMessage.getBody() : complaint.getDescription();
+        String rawPreview = latestMessage != null
+                ? (latestMessage.getBody() != null && !latestMessage.getBody().trim().isEmpty()
+                    ? latestMessage.getBody()
+                    : (latestMessage.getAttachmentUrl() != null ? "[Hình ảnh]" : complaint.getDescription()))
+                : complaint.getDescription();
         String preview = truncatePreview(rawPreview);
         Instant lastMessageAt = latestMessage != null
                 ? latestMessage.getCreatedAt()
@@ -87,6 +91,7 @@ public class ComplaintMapper {
                 .category(complaint.getCategory())
                 .subject(complaint.getSubject())
                 .description(complaint.getDescription())
+                .attachmentUrls(parseEvidenceUrls(complaint.getEvidenceUrls()))
                 .status(complaint.getStatus())
                 .resolution(complaint.getResolution())
                 .resolvedAt(complaint.getResolvedAt())
@@ -134,7 +139,11 @@ public class ComplaintMapper {
                         .email(assignedAdmin.getEmail())
                         .build();
 
-        String rawPreview = latestMessage != null ? latestMessage.getBody() : complaint.getDescription();
+        String rawPreview = latestMessage != null
+                ? (latestMessage.getBody() != null && !latestMessage.getBody().trim().isEmpty()
+                    ? latestMessage.getBody()
+                    : (latestMessage.getAttachmentUrl() != null ? "[Hình ảnh]" : complaint.getDescription()))
+                : complaint.getDescription();
         Instant lastMessageAt = latestMessage != null
                 ? latestMessage.getCreatedAt()
                 : (conversation != null ? conversation.getUpdatedAt() : complaint.getUpdatedAt());
@@ -221,6 +230,7 @@ public class ComplaintMapper {
                 .category(complaint.getCategory())
                 .subject(complaint.getSubject())
                 .description(complaint.getDescription())
+                .attachmentUrls(parseEvidenceUrls(complaint.getEvidenceUrls()))
                 .status(complaint.getStatus())
                 .resolution(complaint.getResolution())
                 .resolvedAt(complaint.getResolvedAt())
@@ -234,6 +244,16 @@ public class ComplaintMapper {
                 .canCurrentAdminReply(canCurrentAdminReply)
                 .adminAuditLogs(auditResponses)
                 .build();
+    }
+
+    private List<String> parseEvidenceUrls(String rawEvidenceUrls) {
+        if (rawEvidenceUrls == null || rawEvidenceUrls.isBlank()) {
+            return List.of();
+        }
+        return rawEvidenceUrls.lines()
+                .map(String::trim)
+                .filter(line -> !line.isEmpty())
+                .toList();
     }
 
     private Object parseChangesJson(String rawChanges) {

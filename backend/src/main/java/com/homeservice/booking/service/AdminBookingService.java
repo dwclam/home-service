@@ -29,6 +29,8 @@ import com.homeservice.common.enums.ActorType;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.DataConflictException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
@@ -80,6 +82,12 @@ public class AdminBookingService {
     private final BookingRefundAccountRepository bookingRefundAccountRepository;
     private final AdminRefundMapper adminRefundMapper;
     private final Clock clock;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     @Autowired
     public AdminBookingService(
@@ -341,6 +349,31 @@ public class AdminBookingService {
                 changes,
                 now
         );
+
+        if (notificationService != null) {
+            if (savedBooking.getCustomer() != null) {
+                notificationService.notifyUser(
+                        savedBooking.getCustomer().getId(),
+                        NotificationType.BOOKING_CANCELLED,
+                        "Quản trị viên đã hủy đơn " + savedBooking.getBookingCode(),
+                        "Lý do: " + trimmedReason,
+                        "/customer/bookings/" + savedBooking.getId(),
+                        "BOOKING",
+                        savedBooking.getId()
+                );
+            }
+            if (savedBooking.getProvider() != null) {
+                notificationService.notifyUser(
+                        savedBooking.getProvider().getAccountId(),
+                        NotificationType.BOOKING_CANCELLED,
+                        "Quản trị viên đã hủy đơn " + savedBooking.getBookingCode(),
+                        "Lý do: " + trimmedReason,
+                        "/provider/bookings?status=CANCELLED",
+                        "BOOKING",
+                        savedBooking.getId()
+                );
+            }
+        }
 
         return reloadAndBuildDetailResponse(savedBooking);
     }

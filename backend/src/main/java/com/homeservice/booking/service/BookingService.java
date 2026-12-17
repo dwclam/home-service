@@ -31,6 +31,8 @@ import com.homeservice.common.enums.ActorType;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.DataConflictException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import com.homeservice.payment.entity.PaymentTransaction;
 import com.homeservice.payment.enums.PaymentAllocationStatus;
 import com.homeservice.payment.enums.PaymentKind;
@@ -74,6 +76,25 @@ public class BookingService {
     private final BookingPolicyProperties policyProperties;
     private final BookingExpirationService bookingExpirationService;
     private final Clock clock;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
+
+    private void notifySafe(
+            Long recipientAccountId,
+            NotificationType type,
+            String title,
+            String body,
+            String linkUrl,
+            Long bookingId
+    ) {
+        if (notificationService != null && recipientAccountId != null) {
+            notificationService.notifyUser(recipientAccountId, type, title, body, linkUrl, "BOOKING", bookingId);
+        }
+    }
 
     @Autowired
     public BookingService(
@@ -333,6 +354,15 @@ public class BookingService {
         history.setCreatedAt(now);
         historyRepository.save(history);
 
+        notifySafe(
+                savedBooking.getProvider() != null ? savedBooking.getProvider().getAccountId() : null,
+                NotificationType.BOOKING_CREATED,
+                "Bạn có yêu cầu đặt lịch mới",
+                "Đơn " + savedBooking.getBookingCode() + " (" + savedBooking.getServiceTitleSnapshot() + ") đang chờ bạn phản hồi trong 30 phút.",
+                "/provider/bookings?status=PENDING_PROVIDER",
+                savedBooking.getId()
+        );
+
         return bookingMapper.toDetailResponse(savedBooking, List.of());
     }
 
@@ -442,6 +472,16 @@ public class BookingService {
         history.setCreatedAt(now);
         historyRepository.save(history);
 
+        notifySafe(
+                savedBooking.getProvider() != null ? savedBooking.getProvider().getAccountId() : null,
+                NotificationType.BOOKING_CANCELLED,
+                "Khách hàng đã hủy đơn " + savedBooking.getBookingCode(),
+                "Đơn " + savedBooking.getServiceTitleSnapshot() + " đã được khách hàng hủy"
+                        + (reasonText != null ? ": " + reasonText : "."),
+                "/provider/bookings?status=CANCELLED",
+                savedBooking.getId()
+        );
+
         return mapBookingDetail(savedBooking);
     }
 
@@ -539,6 +579,16 @@ public class BookingService {
         history.setCreatedAt(now);
         historyRepository.save(history);
 
+        notifySafe(
+                savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                NotificationType.BOOKING_ACCEPTED,
+                "Nhà cung cấp đã nhận đơn — cần đặt cọc 30%",
+                "Đơn " + savedBooking.getBookingCode() + " (" + savedBooking.getServiceTitleSnapshot()
+                        + ") đã được xác nhận. Vui lòng thanh toán cọc trong 15 phút để giữ lịch.",
+                "/customer/bookings/" + savedBooking.getId() + "#deposit",
+                savedBooking.getId()
+        );
+
         return mapBookingDetail(savedBooking);
     }
 
@@ -616,6 +666,15 @@ public class BookingService {
         history.setNote(trimmedReason);
         history.setCreatedAt(now);
         historyRepository.save(history);
+
+        notifySafe(
+                savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                NotificationType.BOOKING_REJECTED,
+                "Nhà cung cấp từ chối đơn " + savedBooking.getBookingCode(),
+                "Đơn " + savedBooking.getServiceTitleSnapshot() + " bị từ chối: " + trimmedReason,
+                "/customer/bookings/" + savedBooking.getId(),
+                savedBooking.getId()
+        );
 
         return mapBookingDetail(savedBooking);
     }
@@ -706,6 +765,15 @@ public class BookingService {
         history.setCreatedAt(now);
         historyRepository.save(history);
 
+        notifySafe(
+                savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                NotificationType.BOOKING_CANCELLED,
+                "Nhà cung cấp đã hủy đơn " + savedBooking.getBookingCode(),
+                "Đơn " + savedBooking.getServiceTitleSnapshot() + " đã bị hủy (" + trimmedReason + "). Nếu đã cọc, bạn sẽ được hoàn 100%.",
+                "/customer/bookings/" + savedBooking.getId(),
+                savedBooking.getId()
+        );
+
         return mapBookingDetail(savedBooking);
     }
 
@@ -779,6 +847,15 @@ public class BookingService {
         history.setCreatedAt(now);
         historyRepository.save(history);
 
+        notifySafe(
+                savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                NotificationType.BOOKING_STARTED,
+                "Nhà cung cấp đã bắt đầu thực hiện dịch vụ",
+                "Đơn " + savedBooking.getBookingCode() + " (" + savedBooking.getServiceTitleSnapshot() + ") đang được thực hiện.",
+                "/customer/bookings/" + savedBooking.getId(),
+                savedBooking.getId()
+        );
+
         return mapBookingDetail(savedBooking);
     }
 
@@ -840,6 +917,16 @@ public class BookingService {
         history.setNote(noteText);
         history.setCreatedAt(now);
         historyRepository.save(history);
+
+        notifySafe(
+                savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                NotificationType.BOOKING_COMPLETED,
+                "Dịch vụ đã hoàn thành — vui lòng thanh toán 70%",
+                "Đơn " + savedBooking.getBookingCode() + " (" + savedBooking.getServiceTitleSnapshot()
+                        + ") đã hoàn tất. Hãy nghiệm thu, thanh toán phần còn lại trong 24h và đánh giá.",
+                "/customer/bookings/" + savedBooking.getId() + "#balance",
+                savedBooking.getId()
+        );
 
         return mapBookingDetail(savedBooking);
     }

@@ -83,10 +83,11 @@ export const getCustomerConversationMessages = async (
  */
 export const sendCustomerConversationMessage = async (
   conversationId,
-  { body, bookingId } = {}
+  { body = '', attachmentUrl, bookingId } = {}
 ) => {
   const payload = {
-    body: body.trim(),
+    body: String(body || '').trim(),
+    ...(attachmentUrl ? { attachmentUrl } : {}),
     ...(bookingId ? { bookingId: Number(bookingId) } : {}),
   }
   const response = await http.post(

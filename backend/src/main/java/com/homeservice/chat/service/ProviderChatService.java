@@ -30,6 +30,7 @@ import com.homeservice.chat.repository.specification.ConversationSpecification;
 import com.homeservice.common.dto.PageResponse;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.integration.storage.UploadedImageUrlValidator;
 import com.homeservice.provider.entity.ProviderProfile;
 import com.homeservice.provider.repository.ProviderProfileRepository;
 import com.homeservice.provider.service.ProviderAccountGuard;
@@ -284,7 +285,8 @@ public class ProviderChatService {
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
 
-        String trimmedBody = validateAndTrimBody(request.getBody());
+        String attachmentUrl = UploadedImageUrlValidator.normalizeOptional(request.getAttachmentUrl());
+        String trimmedBody = validateAndTrimBody(request.getBody(), attachmentUrl != null);
 
         Account customer = accountRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin khách hàng: " + customerId));
@@ -326,6 +328,7 @@ public class ProviderChatService {
         message.setSender(customer);
         message.setBooking(messageBooking);
         message.setBody(trimmedBody);
+        message.setAttachmentUrl(attachmentUrl);
         message.setReadAt(null);
         message.setCreatedAt(now);
         Message savedMessage = messageRepository.saveAndFlush(message);
@@ -593,7 +596,8 @@ public class ProviderChatService {
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
 
-        String trimmedBody = validateAndTrimBody(request.getBody());
+        String attachmentUrl = UploadedImageUrlValidator.normalizeOptional(request.getAttachmentUrl());
+        String trimmedBody = validateAndTrimBody(request.getBody(), attachmentUrl != null);
 
         Account providerAccount = accountRepository.findById(providerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản nhà cung cấp: " + providerId));
@@ -632,6 +636,7 @@ public class ProviderChatService {
         message.setSender(providerAccount);
         message.setBooking(messageBooking);
         message.setBody(trimmedBody);
+        message.setAttachmentUrl(attachmentUrl);
         message.setReadAt(null);
         message.setCreatedAt(now);
         Message savedMessage = messageRepository.saveAndFlush(message);
@@ -825,10 +830,17 @@ public class ProviderChatService {
     }
 
     protected String validateAndTrimBody(String body) {
-        if (body == null || body.trim().isEmpty()) {
+        return validateAndTrimBody(body, false);
+    }
+
+    protected String validateAndTrimBody(String body, boolean hasAttachment) {
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.isEmpty()) {
+            if (hasAttachment) {
+                return "";
+            }
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
-        String trimmed = body.trim();
         if (trimmed.length() > MAX_MESSAGE_BODY_LENGTH) {
             throw new BusinessException("Nội dung tin nhắn không được vượt quá " + MAX_MESSAGE_BODY_LENGTH + " ký tự.");
         }

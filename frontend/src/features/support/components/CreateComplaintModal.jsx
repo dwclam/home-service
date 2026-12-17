@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { X } from 'lucide-react'
+import { ImagePlus, Loader2, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 import { createComplaintSchema } from '../schemas'
 import { getMyCustomerBookings } from '../../booking/api'
+import {
+  IMAGE_FILE_ACCEPT,
+  uploadImageFile,
+} from '../../uploads/uploadApi'
 import {
   COMPLAINT_CATEGORY,
   COMPLAINT_CATEGORY_LABELS,
@@ -14,19 +19,22 @@ import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { FormField } from '../../../components/ui/FormField'
 
-export const CreateComplaintModal = ({
-  isOpen,
+const MAX_EVIDENCE_IMAGES = 3
+
+const CreateComplaintModalBody = ({
   defaultBookingId = '',
   onClose,
   onSubmitComplaint,
 }) => {
+  const fileInputRef = useRef(null)
   const [recentBookings, setRecentBookings] = useState([])
+  const [attachmentUrls, setAttachmentUrls] = useState([])
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
 
   const {
     register,
     control,
     handleSubmit,
-    reset,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -42,14 +50,6 @@ export const CreateComplaintModal = ({
   const descriptionValue = useWatch({ control, name: 'description' }) || ''
 
   useEffect(() => {
-    if (!isOpen) return
-    reset({
-      category: COMPLAINT_CATEGORY.SERVICE,
-      bookingId: defaultBookingId ? String(defaultBookingId) : '',
-      subject: '',
-      description: '',
-    })
-
     let isMounted = true
     getMyCustomerBookings({ page: 0, size: 30 })
       .then((res) => {
@@ -64,32 +64,76 @@ export const CreateComplaintModal = ({
     return () => {
       isMounted = false
     }
-  }, [isOpen, defaultBookingId, reset])
+  }, [])
 
   useEffect(() => {
-    if (!isOpen) return undefined
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !isSubmitting) {
+      if (event.key === 'Escape' && !isSubmitting && !isUploadingImage) {
         onClose?.()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isSubmitting, onClose])
+  }, [isSubmitting, isUploadingImage, onClose])
 
   // Chọn lại đơn mặc định sau khi danh sách <option> đơn hàng đã mount xong vào DOM
   useEffect(() => {
-    if (!isOpen || !defaultBookingId || recentBookings.length === 0) return
+    if (!defaultBookingId || recentBookings.length === 0) return
     const targetId = String(defaultBookingId)
     if (recentBookings.some((b) => String(b.id) === targetId)) {
       setValue('bookingId', targetId)
     }
-  }, [isOpen, defaultBookingId, recentBookings, setValue])
+  }, [defaultBookingId, recentBookings, setValue])
 
-  if (!isOpen) return null
+  const handleSelectFiles = async (event) => {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (files.length === 0) return
+
+    const remainingSlots = MAX_EVIDENCE_IMAGES - attachmentUrls.length
+    if (remainingSlots <= 0) {
+      toast.error(`Chỉ được đính kèm tối đa ${MAX_EVIDENCE_IMAGES} ảnh bằng chứng.`)
+      return
+    }
+
+    const filesToUpload = files.slice(0, remainingSlots)
+    setIsUploadingImage(true)
+    try {
+      const uploadedUrls = []
+      for (const file of filesToUpload) {
+        const res = await uploadImageFile(file)
+        if (res?.url) {
+          uploadedUrls.push(res.url)
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        setAttachmentUrls((prev) =>
+          Array.from(new Set([...prev, ...uploadedUrls])).slice(
+            0,
+            MAX_EVIDENCE_IMAGES
+          )
+        )
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Không thể tải ảnh bằng chứng lên. Vui lòng thử lại.'
+      )
+    } finally {
+      setIsUploadingImage(false)
+    }
+  }
+
+  const handleRemoveAttachment = (targetUrl) => {
+    setAttachmentUrls((prev) => prev.filter((url) => url !== targetUrl))
+  }
 
   const onSubmit = async (values) => {
-    await onSubmitComplaint(values)
+    await onSubmitComplaint({
+      ...values,
+      attachmentUrls,
+    })
   }
 
   return (
@@ -99,7 +143,11 @@ export const CreateComplaintModal = ({
       aria-modal="true"
       aria-labelledby="create-complaint-modal-title"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) {
+        if (
+          event.target === event.currentTarget &&
+          !isSubmitting &&
+          !isUploadingImage
+        ) {
           onClose?.()
         }
       }}
@@ -114,7 +162,7 @@ export const CreateComplaintModal = ({
           </h3>
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isUploadingImage}
             onClick={onClose}
             className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
             aria-label="Đóng hộp thoại"
@@ -188,13 +236,74 @@ export const CreateComplaintModal = ({
             </div>
           </FormField>
 
+          {/* Đính kèm ảnh bằng chứng hiện trường (tối đa 3 ảnh) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-neutral-700">
+                Ảnh bằng chứng hiện trường (tùy chọn)
+              </span>
+              <span className="text-[11px] text-neutral-400 tabular-nums">
+                {attachmentUrls.length}/{MAX_EVIDENCE_IMAGES} ảnh · tối đa 5MB/ảnh
+              </span>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={IMAGE_FILE_ACCEPT}
+              multiple
+              onChange={handleSelectFiles}
+              className="hidden"
+              tabIndex={-1}
+            />
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {attachmentUrls.map((url, idx) => (
+                <div key={url} className="relative">
+                  <img
+                    src={url}
+                    alt={`Ảnh bằng chứng ${idx + 1}`}
+                    className="h-18 w-20 rounded-lg object-cover border border-[#dce7f5]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAttachment(url)}
+                    disabled={isSubmitting}
+                    aria-label={`Xóa ảnh bằng chứng ${idx + 1}`}
+                    className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-white shadow hover:bg-red-600 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+
+              {attachmentUrls.length < MAX_EVIDENCE_IMAGES && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSubmitting || isUploadingImage}
+                  className="inline-flex h-18 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#c8dbf5] bg-[#f8fbff] text-xs font-medium text-primary-700 transition-colors hover:border-primary-400 hover:bg-[#eef5ff] disabled:opacity-50 cursor-pointer"
+                >
+                  {isUploadingImage ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span className="text-[11px]">
+                    {isUploadingImage ? 'Đang tải...' : 'Thêm ảnh'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="pt-2 flex items-center justify-end gap-3">
             <Button
               type="button"
               variant="secondary"
               size="md"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingImage}
             >
               Hủy
             </Button>
@@ -203,6 +312,7 @@ export const CreateComplaintModal = ({
               variant="primary"
               size="md"
               isLoading={isSubmitting}
+              disabled={isUploadingImage}
             >
               Gửi yêu cầu
             </Button>
@@ -210,6 +320,22 @@ export const CreateComplaintModal = ({
         </form>
       </div>
     </div>
+  )
+}
+
+export const CreateComplaintModal = ({
+  isOpen,
+  defaultBookingId = '',
+  onClose,
+  onSubmitComplaint,
+}) => {
+  if (!isOpen) return null
+  return (
+    <CreateComplaintModalBody
+      defaultBookingId={defaultBookingId}
+      onClose={onClose}
+      onSubmitComplaint={onSubmitComplaint}
+    />
   )
 }
 

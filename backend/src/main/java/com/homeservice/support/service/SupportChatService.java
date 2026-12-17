@@ -19,10 +19,14 @@ import com.homeservice.chat.repository.ConversationRepository;
 import com.homeservice.chat.repository.MessageRepository;
 import com.homeservice.common.exception.BusinessException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.integration.storage.UploadedImageUrlValidator;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import com.homeservice.support.entity.Complaint;
 import com.homeservice.support.enums.ComplaintStatus;
 import com.homeservice.support.repository.ComplaintRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -54,6 +58,12 @@ public class SupportChatService {
     private final AccountRepository accountRepository;
     private final MessageMapper messageMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     /**
      * UC 39 — Khách hàng lấy lịch sử tin nhắn hỗ trợ (hỗ trợ cursor beforeId và polling afterId).
@@ -108,7 +118,8 @@ public class SupportChatService {
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
 
-        String trimmedBody = validateAndTrimBody(request.getBody());
+        String attachmentUrl = UploadedImageUrlValidator.normalizeOptional(request.getAttachmentUrl());
+        String trimmedBody = validateAndTrimBody(request.getBody(), attachmentUrl != null);
         Account customerAccount = loadActiveCustomer(customerId);
 
         // Khóa bi quan complaint chống race condition khi Admin đóng khiếu nại đồng thời
@@ -138,6 +149,7 @@ public class SupportChatService {
         message.setSender(customerAccount);
         message.setBooking(messageBooking);
         message.setBody(trimmedBody);
+        message.setAttachmentUrl(attachmentUrl);
         message.setReadAt(null);
         message.setCreatedAt(now);
         Message savedMessage = messageRepository.saveAndFlush(message);
@@ -206,7 +218,8 @@ public class SupportChatService {
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
 
-        String trimmedBody = validateAndTrimBody(request.getBody());
+        String attachmentUrl = UploadedImageUrlValidator.normalizeOptional(request.getAttachmentUrl());
+        String trimmedBody = validateAndTrimBody(request.getBody(), attachmentUrl != null);
         Account adminAccount = loadActiveAdmin(currentAdminId);
 
         // Khóa bi quan complaint chống race condition khi Admin khác reassign hoặc đóng khiếu nại đồng thời
@@ -242,6 +255,7 @@ public class SupportChatService {
         message.setSender(adminAccount);
         message.setBooking(messageBooking);
         message.setBody(trimmedBody);
+        message.setAttachmentUrl(attachmentUrl);
         message.setReadAt(null);
         message.setCreatedAt(now);
         Message savedMessage = messageRepository.saveAndFlush(message);
@@ -254,6 +268,17 @@ public class SupportChatService {
 
         MessageResponse response = messageMapper.toResponse(savedMessage);
         publishSupportMessageEvent(conversation, complaint, adminAccount.getId(), response);
+        if (notificationService != null && complaint.getCustomer() != null) {
+            notificationService.notifyUser(
+                    complaint.getCustomer().getId(),
+                    NotificationType.COMPLAINT_REPLIED,
+                    "Hỗ trợ Nestify đã phản hồi khiếu nại #" + complaint.getId(),
+                    trimmedBody.isEmpty() ? "Quản trị viên đã gửi một hình ảnh phản hồi." : trimmedBody,
+                    "/customer/complaints/" + complaint.getId(),
+                    "COMPLAINT",
+                    complaint.getId()
+            );
+        }
         return response;
     }
 
@@ -418,11 +443,14 @@ public class SupportChatService {
         return admin;
     }
 
-    private String validateAndTrimBody(String body) {
-        if (body == null || body.trim().isEmpty()) {
+    private String validateAndTrimBody(String body, boolean hasAttachment) {
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.isEmpty()) {
+            if (hasAttachment) {
+                return "";
+            }
             throw new BusinessException("Nội dung tin nhắn không được để trống.");
         }
-        String trimmed = body.trim();
         if (trimmed.length() > 2000) {
             throw new BusinessException("Nội dung tin nhắn không được vượt quá 2000 ký tự.");
         }

@@ -44,6 +44,9 @@ public class Complaint {
     @Column(name = "description", nullable = false, columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "evidence_urls", columnDefinition = "TEXT")
+    private String evidenceUrls;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private ComplaintStatus status = ComplaintStatus.OPEN;

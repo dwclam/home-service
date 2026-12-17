@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 /**
  * Request tạo yêu cầu hỗ trợ / khiếu nại của Khách hàng (UC 39).
  */
@@ -32,4 +34,7 @@ public class CreateComplaintRequest {
     @NotBlank(message = "Nội dung mô tả không được để trống")
     @Size(min = 10, max = 2000, message = "Nội dung mô tả phải từ 10 đến 2000 ký tự")
     private String description;
+
+    @Size(max = 3, message = "Chỉ được đính kèm tối đa 3 ảnh bằng chứng")
+    private List<String> attachmentUrls;
 }

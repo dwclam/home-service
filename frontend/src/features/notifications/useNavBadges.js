@@ -16,9 +16,13 @@ import {
   getMyCustomerBookings,
   getMyProviderBookings,
 } from '../booking/api'
+import {
+  isChatSocketConnected,
+  subscribeChatEvents,
+} from '../../lib/chatSocket'
 
 const NAV_BADGES_REFRESH_EVENT = 'nestify:nav-badges-refresh'
-const POLL_INTERVAL_MS = 30000
+const POLL_INTERVAL_MS = 60000
 const POLL_PAGE_SIZE = 20
 const MAX_SEEN_PER_SECTION = 300
 
@@ -171,7 +175,12 @@ const useSeenAwareBadgePoller = ({
   useEffect(() => {
     if (!isEnabled || !accountId) return undefined
 
+    const isRealtimeDriven = scope === 'customer' || scope === 'provider'
+
     const intervalId = setInterval(() => {
+      if (isRealtimeDriven && isChatSocketConnected()) {
+        return
+      }
       if (
         typeof document === 'undefined' ||
         document.visibilityState === 'visible'
@@ -179,6 +188,17 @@ const useSeenAwareBadgePoller = ({
         runFetch()
       }
     }, POLL_INTERVAL_MS)
+
+    const unsubscribeSocket = isRealtimeDriven
+      ? subscribeChatEvents({
+          onNotification: () => {
+            runFetch()
+          },
+          onReconnect: () => {
+            runFetch()
+          },
+        })
+      : null
 
     const handleRefresh = () => {
       runFetch()
@@ -203,6 +223,7 @@ const useSeenAwareBadgePoller = ({
 
     return () => {
       clearInterval(intervalId)
+      unsubscribeSocket?.()
       if (typeof window !== 'undefined') {
         window.removeEventListener(NAV_BADGES_REFRESH_EVENT, handleRefresh)
         window.removeEventListener('focus', handleRefresh)
@@ -211,7 +232,7 @@ const useSeenAwareBadgePoller = ({
         document.removeEventListener('visibilitychange', handleVisibility)
       }
     }
-  }, [isEnabled, accountId, runFetch])
+  }, [isEnabled, accountId, scope, runFetch])
 
   return isEnabled ? counts : initialCounts
 }

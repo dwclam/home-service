@@ -23,6 +23,7 @@ import { AccountMenu } from '../components/layout/AccountMenu'
 import { ROLES } from '../constants/roles'
 import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
 import { useProviderNavBadges } from '../features/notifications/useNavBadges'
+import { NotificationBell } from '../features/notifications/NotificationBell'
 
 export const ProviderLayout = () => {
   const navigate = useNavigate()
@@ -162,14 +163,17 @@ export const ProviderLayout = () => {
             </span>
           </div>
 
-          <AccountMenu
-            account={account}
-            fallbackName="Nhà cung cấp"
-            menuLinks={[
-              { label: 'Hồ sơ cơ sở', to: '/provider/profile', icon: Store },
-            ]}
-            onLogout={handleLogout}
-          />
+          <div className="flex items-center gap-2.5">
+            <NotificationBell />
+            <AccountMenu
+              account={account}
+              fallbackName="Nhà cung cấp"
+              menuLinks={[
+                { label: 'Hồ sơ cơ sở', to: '/provider/profile', icon: Store },
+              ]}
+              onLogout={handleLogout}
+            />
+          </div>
         </header>
 
         {mobileMenuOpen && (

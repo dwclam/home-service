@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, Loader2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, Loader2, X } from 'lucide-react'
 import { Button } from '../ui/Button'
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000
@@ -118,6 +118,18 @@ export const ChatMessageList = ({
   const [prevTailId, setPrevTailId] = useState(null)
   const [seenTailId, setSeenTailId] = useState(null)
   const [isNearBottom, setIsNearBottom] = useState(true)
+  const [lightboxImageUrl, setLightboxImageUrl] = useState('')
+
+  useEffect(() => {
+    if (!lightboxImageUrl) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setLightboxImageUrl('')
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [lightboxImageUrl])
 
   if (tailId !== prevTailId) {
     setPrevTailId(tailId)
@@ -338,7 +350,7 @@ export const ChatMessageList = ({
                     )}
 
                     <div
-                      className={`max-w-[82%] rounded-lg px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                      className={`max-w-[82%] rounded-lg px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words space-y-2 ${
                         isOwn
                           ? 'bg-primary-500 text-white'
                           : 'bg-neutral-100 text-ink'
@@ -346,7 +358,7 @@ export const ChatMessageList = ({
                     >
                       {bookingRefNode && (
                         <div
-                          className={`mb-1.5 pb-1.5 border-b text-xs ${
+                          className={`pb-1.5 border-b text-xs ${
                             isOwn
                               ? 'border-white/20 text-white/95'
                               : 'border-neutral-200 text-primary-600'
@@ -355,7 +367,22 @@ export const ChatMessageList = ({
                           {bookingRefNode}
                         </div>
                       )}
-                      {msg.body}
+                      {msg.attachmentUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImageUrl(msg.attachmentUrl)}
+                          className="block overflow-hidden rounded-md cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                          aria-label="Phóng to ảnh đính kèm"
+                        >
+                          <img
+                            src={msg.attachmentUrl}
+                            alt="Ảnh đính kèm trong tin nhắn"
+                            loading="lazy"
+                            className="max-h-56 max-w-full rounded-md object-cover bg-black/5"
+                          />
+                        </button>
+                      )}
+                      {msg.body ? <div>{msg.body}</div> : null}
                     </div>
 
                     <div className="flex items-center gap-2 text-[11px] text-neutral-500 mt-1 px-0.5 tabular-nums">
@@ -382,6 +409,31 @@ export const ChatMessageList = ({
             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Tin nhắn mới</span>
           </button>
+        </div>
+      )}
+
+      {lightboxImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh phóng to"
+          onClick={() => setLightboxImageUrl('')}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImageUrl('')}
+            aria-label="Đóng xem ảnh"
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxImageUrl}
+            alt="Ảnh phóng to"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
         </div>
       )}
     </div>

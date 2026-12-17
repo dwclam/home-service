@@ -35,6 +35,9 @@ public class Message {
     @Column(name = "body", nullable = false, columnDefinition = "TEXT")
     private String body;
 
+    @Column(name = "attachment_url", length = 500)
+    private String attachmentUrl;
+
     @Column(name = "read_at")
     private Instant readAt;
 

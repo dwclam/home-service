@@ -31,10 +31,12 @@ public class StompJwtAuthChannelInterceptor implements ChannelInterceptor {
 
     public static final String USER_MESSAGES_QUEUE = "/user/queue/messages";
     public static final String USER_READ_RECEIPTS_QUEUE = "/user/queue/read-receipts";
+    public static final String USER_NOTIFICATIONS_QUEUE = "/user/queue/notifications";
 
     private static final Set<String> ALLOWED_SUBSCRIBE_DESTINATIONS = Set.of(
             USER_MESSAGES_QUEUE,
-            USER_READ_RECEIPTS_QUEUE
+            USER_READ_RECEIPTS_QUEUE,
+            USER_NOTIFICATIONS_QUEUE
     );
 
     private final JwtDecoder accessJwtDecoder;

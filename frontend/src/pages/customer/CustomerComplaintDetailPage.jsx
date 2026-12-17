@@ -42,6 +42,7 @@ export const CustomerComplaintDetailPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  const [previewEvidenceUrl, setPreviewEvidenceUrl] = useState('')
 
   const reloadComplaintDetail = async () => {
     if (!complaintId) return
@@ -57,9 +58,10 @@ export const CustomerComplaintDetailPage = () => {
     threadKey: complaintId ? `complaint:${complaintId}` : null,
     enabled: Boolean(complaintId),
     fetchMessages: (params) => getMyComplaintMessages(complaintId, params),
-    sendMessage: ({ body }) =>
+    sendMessage: ({ body, attachmentUrl }) =>
       sendMyComplaintMessage(complaintId, {
         body,
+        attachmentUrl,
         bookingId: complaint?.booking?.id,
       }),
     onCanSendChange: (canSend) => {
@@ -228,6 +230,33 @@ export const CustomerComplaintDetailPage = () => {
             )
           })()}
 
+          {Array.isArray(complaint.attachmentUrls) &&
+            complaint.attachmentUrls.length > 0 && (
+              <div className="space-y-2 border-t border-[#edf3fc] pt-4">
+                <p className="text-xs font-semibold text-neutral-600">
+                  Ảnh bằng chứng đính kèm ({complaint.attachmentUrls.length})
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {complaint.attachmentUrls.map((url, idx) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => setPreviewEvidenceUrl(url)}
+                      className="group relative h-20 w-24 overflow-hidden rounded-lg border border-[#dce7f5] bg-[#f4f8ff] cursor-zoom-in"
+                      aria-label={`Xem ảnh bằng chứng ${idx + 1}`}
+                    >
+                      <img
+                        src={url}
+                        alt={`Ảnh bằng chứng ${idx + 1}`}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
           {complaint.booking && (
             <div className="border-t border-[#edf3fc] pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -305,6 +334,23 @@ export const CustomerComplaintDetailPage = () => {
           emptyText="Chưa có tin nhắn nào. Bạn có thể gửi tin nhắn bổ sung thông tin bên dưới."
         />
       </div>
+
+      {previewEvidenceUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh bằng chứng"
+          onClick={() => setPreviewEvidenceUrl('')}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
+        >
+          <img
+            src={previewEvidenceUrl}
+            alt="Ảnh bằng chứng phóng to"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   )
 }
