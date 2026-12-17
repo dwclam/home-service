@@ -10,6 +10,8 @@ import com.homeservice.booking.policy.BookingExpirationProperties;
 import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.booking.repository.BookingStatusHistoryRepository;
 import com.homeservice.common.enums.ActorType;
+import com.homeservice.notification.enums.NotificationType;
+import com.homeservice.notification.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +49,12 @@ public class BookingExpirationService {
     private final BookingExpirationProperties properties;
     private final Clock clock;
     private final TransactionTemplate requiresNewTransaction;
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     @Autowired
     public BookingExpirationService(
@@ -308,6 +316,26 @@ public class BookingExpirationService {
         history.setNote(note);
         history.setCreatedAt(now);
         historyRepository.saveAndFlush(history);
+
+        if (notificationService != null && savedBooking.getCustomer() != null) {
+            String title = reason == TerminationReason.DEPOSIT_TIMEOUT
+                    ? "Đơn " + savedBooking.getBookingCode() + " đã hết hạn thanh toán cọc"
+                    : "Đơn " + savedBooking.getBookingCode() + " đã hết hạn chờ xác nhận";
+            String body = reason == TerminationReason.DEPOSIT_TIMEOUT
+                    ? "Đơn " + savedBooking.getServiceTitleSnapshot()
+                            + " đã tự động hủy do quá thời hạn đặt cọc 15 phút."
+                    : "Nhà cung cấp không kịp phản hồi đơn " + savedBooking.getServiceTitleSnapshot()
+                            + " trong 30 phút. Bạn có thể chọn lịch hoặc đối tác khác.";
+            notificationService.notifyUser(
+                    savedBooking.getCustomer().getId(),
+                    NotificationType.BOOKING_EXPIRED,
+                    title,
+                    body,
+                    "/customer/bookings/" + savedBooking.getId(),
+                    "BOOKING",
+                    savedBooking.getId()
+            );
+        }
 
         return true;
     }

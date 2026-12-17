@@ -978,6 +978,25 @@ public class BookingService {
                 history.setCreatedAt(effectiveNow);
                 historyRepository.saveAndFlush(history);
 
+                notifySafe(
+                        savedBooking.getCustomer() != null ? savedBooking.getCustomer().getId() : null,
+                        NotificationType.DEPOSIT_PAID,
+                        "Đặt cọc 30% thành công — lịch hẹn đã được chốt",
+                        "Đơn " + savedBooking.getBookingCode() + " (" + savedBooking.getServiceTitleSnapshot()
+                                + ") đã được xác nhận. Đối tác sẽ đến phục vụ đúng khung giờ hẹn.",
+                        "/customer/bookings/" + savedBooking.getId(),
+                        savedBooking.getId()
+                );
+                notifySafe(
+                        savedBooking.getProvider() != null ? savedBooking.getProvider().getAccountId() : null,
+                        NotificationType.DEPOSIT_PAID,
+                        "Khách hàng đã đặt cọc 30% cho đơn " + savedBooking.getBookingCode(),
+                        "Đơn " + savedBooking.getServiceTitleSnapshot()
+                                + " đã được chốt lịch (CONFIRMED). Vui lòng chuẩn bị phục vụ đúng hẹn.",
+                        "/provider/bookings?status=CONFIRMED",
+                        savedBooking.getId()
+                );
+
                 yield new DepositConfirmationResult(
                         DepositConfirmationResult.Outcome.CONFIRMED,
                         BookingStatus.CONFIRMED,

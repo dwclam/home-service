@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, Loader2, X } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, Loader2, ZoomIn } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { ImageLightbox } from '../ui/ImageLightbox'
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000
 const NEAR_BOTTOM_THRESHOLD_PX = 120
@@ -118,18 +119,38 @@ export const ChatMessageList = ({
   const [prevTailId, setPrevTailId] = useState(null)
   const [seenTailId, setSeenTailId] = useState(null)
   const [isNearBottom, setIsNearBottom] = useState(true)
-  const [lightboxImageUrl, setLightboxImageUrl] = useState('')
+  const [lightboxIndex, setLightboxIndex] = useState(-1)
 
-  useEffect(() => {
-    if (!lightboxImageUrl) return undefined
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setLightboxImageUrl('')
-      }
+  const galleryImages = useMemo(() => {
+    return messages
+      .filter((m) => Boolean(m?.attachmentUrl))
+      .map((m) => {
+        const own =
+          currentAccountId != null && m.senderId != null
+            ? String(m.senderId) === String(currentAccountId)
+            : Boolean(currentAccountType && m.senderType === currentAccountType)
+        const roleLabel = m.senderType ? roleLabelMap[m.senderType] : ''
+        const sender = own
+          ? roleLabel || 'Bạn'
+          : m.senderDisplayName || roleLabel || 'Người tham gia'
+        const dateLabel = formatDateDividerLabel(m.createdAt)
+        const timeLabel = formatTimeShort(m.createdAt)
+        return {
+          messageId: m.id,
+          url: m.attachmentUrl,
+          caption: m.body || '',
+          sender,
+          timestamp: [dateLabel, timeLabel].filter(Boolean).join(' · '),
+        }
+      })
+  }, [messages, currentAccountId, currentAccountType, roleLabelMap])
+
+  const openLightboxForMessage = (messageId) => {
+    const idx = galleryImages.findIndex((item) => item.messageId === messageId)
+    if (idx >= 0) {
+      setLightboxIndex(idx)
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [lightboxImageUrl])
+  }
 
   if (tailId !== prevTailId) {
     setPrevTailId(tailId)
@@ -349,41 +370,104 @@ export const ChatMessageList = ({
                       </span>
                     )}
 
-                    <div
-                      className={`max-w-[82%] rounded-lg px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words space-y-2 ${
-                        isOwn
-                          ? 'bg-primary-500 text-white'
-                          : 'bg-neutral-100 text-ink'
-                      }`}
-                    >
-                      {bookingRefNode && (
+                    {(() => {
+                      const hasImage = Boolean(msg.attachmentUrl)
+                      const hasText = Boolean(msg.body && msg.body.trim())
+                      const isImageOnly = hasImage && !hasText && !bookingRefNode
+
+                      if (isImageOnly) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => openLightboxForMessage(msg.id)}
+                            className="group relative block max-w-[280px] sm:max-w-[320px] overflow-hidden rounded-2xl border border-black/8 bg-neutral-100 shadow-xs transition-all duration-200 hover:shadow-md cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                            aria-label="Phóng to ảnh đính kèm"
+                          >
+                            <img
+                              src={msg.attachmentUrl}
+                              alt="Ảnh đính kèm trong tin nhắn"
+                              loading="lazy"
+                              className="block max-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                            />
+                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
+                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all duration-200 group-hover:opacity-100 group-hover:scale-100">
+                                <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      }
+
+                      if (hasImage) {
+                        return (
+                          <div
+                            className={`max-w-[300px] sm:max-w-[340px] overflow-hidden rounded-2xl shadow-xs ${
+                              isOwn
+                                ? 'bg-primary-600 text-white'
+                                : 'bg-neutral-100 text-ink border border-neutral-200/80'
+                            }`}
+                          >
+                            {bookingRefNode && (
+                              <div
+                                className={`px-3.5 py-2 border-b text-xs ${
+                                  isOwn
+                                    ? 'border-white/20 text-white/95'
+                                    : 'border-neutral-200 text-primary-600'
+                                }`}
+                              >
+                                {bookingRefNode}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openLightboxForMessage(msg.id)}
+                              className="group relative block w-full overflow-hidden bg-black/5 cursor-zoom-in focus:outline-none"
+                              aria-label="Phóng to ảnh đính kèm"
+                            >
+                              <img
+                                src={msg.attachmentUrl}
+                                alt="Ảnh đính kèm trong tin nhắn"
+                                loading="lazy"
+                                className="block max-h-[260px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                              />
+                              <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all duration-200 group-hover:opacity-100 group-hover:scale-100">
+                                  <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                                </span>
+                              </span>
+                            </button>
+                            {hasText && (
+                              <div className="px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words">
+                                {msg.body}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      }
+
+                      return (
                         <div
-                          className={`pb-1.5 border-b text-xs ${
+                          className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                             isOwn
-                              ? 'border-white/20 text-white/95'
-                              : 'border-neutral-200 text-primary-600'
+                              ? 'bg-primary-600 text-white'
+                              : 'bg-neutral-100 text-ink'
                           }`}
                         >
-                          {bookingRefNode}
+                          {bookingRefNode && (
+                            <div
+                              className={`mb-1.5 pb-1.5 border-b text-xs ${
+                                isOwn
+                                  ? 'border-white/20 text-white/95'
+                                  : 'border-neutral-200 text-primary-600'
+                              }`}
+                            >
+                              {bookingRefNode}
+                            </div>
+                          )}
+                          {msg.body}
                         </div>
-                      )}
-                      {msg.attachmentUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxImageUrl(msg.attachmentUrl)}
-                          className="block overflow-hidden rounded-md cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                          aria-label="Phóng to ảnh đính kèm"
-                        >
-                          <img
-                            src={msg.attachmentUrl}
-                            alt="Ảnh đính kèm trong tin nhắn"
-                            loading="lazy"
-                            className="max-h-56 max-w-full rounded-md object-cover bg-black/5"
-                          />
-                        </button>
-                      )}
-                      {msg.body ? <div>{msg.body}</div> : null}
-                    </div>
+                      )
+                    })()}
 
                     <div className="flex items-center gap-2 text-[11px] text-neutral-500 mt-1 px-0.5 tabular-nums">
                       <span>{formatTimeShort(msg.createdAt)}</span>
@@ -412,30 +496,12 @@ export const ChatMessageList = ({
         </div>
       )}
 
-      {lightboxImageUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xem ảnh phóng to"
-          onClick={() => setLightboxImageUrl('')}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxImageUrl('')}
-            aria-label="Đóng xem ảnh"
-            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxImageUrl}
-            alt="Ảnh phóng to"
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        isOpen={lightboxIndex >= 0}
+        images={galleryImages}
+        initialIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(-1)}
+      />
     </div>
   )
 }

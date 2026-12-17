@@ -5,10 +5,12 @@ import {
   CalendarCheck,
   CheckCheck,
   CheckCircle2,
+  Clock,
   CreditCard,
   Loader2,
   MessageSquare,
   Play,
+  Star,
   Wallet,
   XCircle,
 } from 'lucide-react'
@@ -32,6 +34,10 @@ const TYPE_META = {
     icon: CreditCard,
     tone: 'bg-amber-50 text-amber-700 border-amber-200',
   },
+  DEPOSIT_PAID: {
+    icon: CheckCircle2,
+    tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
   BOOKING_STARTED: {
     icon: Play,
     tone: 'bg-sky-50 text-sky-700 border-sky-200',
@@ -47,6 +53,14 @@ const TYPE_META = {
   BOOKING_CANCELLED: {
     icon: XCircle,
     tone: 'bg-rose-50 text-rose-600 border-rose-200',
+  },
+  BOOKING_EXPIRED: {
+    icon: Clock,
+    tone: 'bg-neutral-100 text-neutral-600 border-neutral-200',
+  },
+  REVIEW_RECEIVED: {
+    icon: Star,
+    tone: 'bg-amber-50 text-amber-600 border-amber-200',
   },
   COMPLAINT_REPLIED: {
     icon: MessageSquare,

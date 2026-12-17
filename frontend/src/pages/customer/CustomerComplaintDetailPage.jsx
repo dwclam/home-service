@@ -24,6 +24,7 @@ import {
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { ChatThreadPanel, useChatThread } from '../../components/chat'
+import { ImageLightbox } from '../../components/ui/ImageLightbox'
 import { SpotlightCard } from '../../components/motion/MotionPrimitives'
 import { formatDateTimeVi } from '../../lib/date'
 
@@ -42,7 +43,7 @@ export const CustomerComplaintDetailPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
-  const [previewEvidenceUrl, setPreviewEvidenceUrl] = useState('')
+  const [previewEvidenceIndex, setPreviewEvidenceIndex] = useState(-1)
 
   const reloadComplaintDetail = async () => {
     if (!complaintId) return
@@ -241,8 +242,8 @@ export const CustomerComplaintDetailPage = () => {
                     <button
                       key={url}
                       type="button"
-                      onClick={() => setPreviewEvidenceUrl(url)}
-                      className="group relative h-20 w-24 overflow-hidden rounded-lg border border-[#dce7f5] bg-[#f4f8ff] cursor-zoom-in"
+                      onClick={() => setPreviewEvidenceIndex(idx)}
+                      className="group relative h-20 w-24 overflow-hidden rounded-xl border border-[#dce7f5] bg-[#f4f8ff] shadow-xs cursor-zoom-in"
                       aria-label={`Xem ảnh bằng chứng ${idx + 1}`}
                     >
                       <img
@@ -335,22 +336,17 @@ export const CustomerComplaintDetailPage = () => {
         />
       </div>
 
-      {previewEvidenceUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xem ảnh bằng chứng"
-          onClick={() => setPreviewEvidenceUrl('')}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
-        >
-          <img
-            src={previewEvidenceUrl}
-            alt="Ảnh bằng chứng phóng to"
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        isOpen={previewEvidenceIndex >= 0}
+        images={(complaint.attachmentUrls || []).map((url, idx) => ({
+          url,
+          sender: 'Ảnh bằng chứng khiếu nại',
+          caption: `${complaint.subject} (${idx + 1}/${complaint.attachmentUrls.length})`,
+          timestamp: formatDateTimeVi(complaint.createdAt),
+        }))}
+        initialIndex={previewEvidenceIndex}
+        onClose={() => setPreviewEvidenceIndex(-1)}
+      />
     </div>
   )
 }

@@ -15,7 +15,7 @@ import {
   ClipboardList,
   User,
   ShieldAlert,
-  X,
+  ZoomIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -37,6 +37,7 @@ import {
 } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
+import { ImageLightbox } from '../../components/ui/ImageLightbox'
 import { AdminCloseComplaintModal } from '../../features/admin/components/AdminCloseComplaintModal'
 import { formatDateTimeVi } from '../../lib/date'
 
@@ -64,7 +65,7 @@ export const AdminComplaintDetailPage = () => {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [isAssigning, setIsAssigning] = useState(false)
   const [closeModalMode, setCloseModalMode] = useState(null)
-  const [lightboxImageUrl, setLightboxImageUrl] = useState('')
+  const [lightboxState, setLightboxState] = useState({ images: [], index: -1 })
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
   const [scrollTrigger, setScrollTrigger] = useState(0)
@@ -376,8 +377,18 @@ export const AdminComplaintDetailPage = () => {
                       <button
                         key={url}
                         type="button"
-                        onClick={() => setLightboxImageUrl(url)}
-                        className="h-20 w-24 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 cursor-zoom-in"
+                        onClick={() =>
+                          setLightboxState({
+                            images: complaint.attachmentUrls.map((u, i) => ({
+                              url: u,
+                              sender: complaint.customer?.displayName || 'Khách hàng',
+                              caption: `Ảnh bằng chứng #${i + 1} · ${complaint.subject}`,
+                              timestamp: formatDateTimeVi(complaint.createdAt),
+                            })),
+                            index: idx,
+                          })
+                        }
+                        className="h-20 w-24 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 shadow-xs cursor-zoom-in"
                         aria-label={`Xem ảnh bằng chứng ${idx + 1}`}
                       >
                         <img
@@ -469,30 +480,99 @@ export const AdminComplaintDetailPage = () => {
                           {formatDateTimeVi(msg.createdAt)}
                         </span>
                       </span>
-                      <div
-                        className={`max-w-[82%] rounded-lg px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap space-y-2 ${
-                          isAdmin
-                            ? 'bg-primary-500 text-white'
-                            : 'bg-white border border-neutral-200 text-ink'
-                        }`}
-                      >
-                        {msg.attachmentUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setLightboxImageUrl(msg.attachmentUrl)}
-                            className="block overflow-hidden rounded-md cursor-zoom-in"
-                            aria-label="Phóng to ảnh đính kèm"
+                      {(() => {
+                        const hasImage = Boolean(msg.attachmentUrl)
+                        const hasText = Boolean(msg.body && msg.body.trim())
+                        const openMsgLightbox = () => {
+                          const threadImages = messages
+                            .filter((m) => Boolean(m?.attachmentUrl))
+                            .map((m) => ({
+                              id: m.id,
+                              url: m.attachmentUrl,
+                              sender:
+                                m.senderDisplayName ||
+                                (m.senderType === 'ADMIN'
+                                  ? 'Quản trị viên'
+                                  : 'Khách hàng'),
+                              caption: m.body || '',
+                              timestamp: formatDateTimeVi(m.createdAt),
+                            }))
+                          const idx = threadImages.findIndex((i) => i.id === msg.id)
+                          setLightboxState({
+                            images: threadImages,
+                            index: idx >= 0 ? idx : 0,
+                          })
+                        }
+
+                        if (hasImage && !hasText) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={openMsgLightbox}
+                              className="group relative block max-w-[280px] overflow-hidden rounded-2xl border border-black/8 bg-neutral-100 shadow-xs cursor-zoom-in"
+                              aria-label="Phóng to ảnh đính kèm"
+                            >
+                              <img
+                                src={msg.attachmentUrl}
+                                alt="Ảnh đính kèm"
+                                loading="lazy"
+                                className="block max-h-[260px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                              />
+                              <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all group-hover:opacity-100 group-hover:scale-100">
+                                  <ZoomIn className="w-4 h-4" />
+                                </span>
+                              </span>
+                            </button>
+                          )
+                        }
+
+                        if (hasImage) {
+                          return (
+                            <div
+                              className={`max-w-[300px] overflow-hidden rounded-2xl shadow-xs ${
+                                isAdmin
+                                  ? 'bg-primary-600 text-white'
+                                  : 'bg-white border border-neutral-200 text-ink'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={openMsgLightbox}
+                                className="group relative block w-full overflow-hidden cursor-zoom-in"
+                                aria-label="Phóng to ảnh đính kèm"
+                              >
+                                <img
+                                  src={msg.attachmentUrl}
+                                  alt="Ảnh đính kèm"
+                                  loading="lazy"
+                                  className="block max-h-[250px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
+                                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all group-hover:opacity-100 group-hover:scale-100">
+                                    <ZoomIn className="w-4 h-4" />
+                                  </span>
+                                </span>
+                              </button>
+                              <div className="px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap">
+                                {msg.body}
+                              </div>
+                            </div>
+                          )
+                        }
+
+                        return (
+                          <div
+                            className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                              isAdmin
+                                ? 'bg-primary-600 text-white'
+                                : 'bg-white border border-neutral-200 text-ink'
+                            }`}
                           >
-                            <img
-                              src={msg.attachmentUrl}
-                              alt="Ảnh đính kèm"
-                              loading="lazy"
-                              className="max-h-56 max-w-full rounded-md object-cover"
-                            />
-                          </button>
-                        )}
-                        {msg.body ? <div>{msg.body}</div> : null}
-                      </div>
+                            {msg.body}
+                          </div>
+                        )
+                      })()}
                     </div>
                   )
                 })
@@ -666,30 +746,12 @@ export const AdminComplaintDetailPage = () => {
         onConfirm={handleCloseComplaint}
       />
 
-      {lightboxImageUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xem ảnh phóng to"
-          onClick={() => setLightboxImageUrl('')}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxImageUrl('')}
-            aria-label="Đóng xem ảnh"
-            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxImageUrl}
-            alt="Ảnh phóng to"
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        isOpen={lightboxState.index >= 0}
+        images={lightboxState.images}
+        initialIndex={lightboxState.index}
+        onClose={() => setLightboxState({ images: [], index: -1 })}
+      />
     </div>
   )
 }

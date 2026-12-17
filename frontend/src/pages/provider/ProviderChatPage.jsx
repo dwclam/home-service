@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Search,
-  Send,
   MessageSquare,
   Phone,
   Lock,
   Loader2,
   AlertCircle,
-  X,
+  ZoomIn,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -25,9 +22,10 @@ import {
 } from '../../features/chat/providerChatApi'
 import { subscribeChatEvents } from '../../lib/chatSocket'
 import { notifyUnreadChatSync } from '../../features/chat/useUnreadChatCount'
-import { sendSupportMessageSchema } from '../../features/support/schemas'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { ImageLightbox } from '../../components/ui/ImageLightbox'
+import { ChatComposer } from '../../components/chat/ChatComposer'
 import { formatDateTimeVi } from '../../lib/date'
 
 const formatTimeVi = (isoStr) => formatDateTimeVi(isoStr, '')
@@ -62,8 +60,9 @@ export const ProviderChatPage = () => {
   const [lastMessageId, setLastMessageId] = useState(null)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
+  const [isSending, setIsSending] = useState(false)
   const [scrollTrigger, setScrollTrigger] = useState(0)
-  const [lightboxImageUrl, setLightboxImageUrl] = useState('')
+  const [lightboxIndex, setLightboxIndex] = useState(-1)
   const bottomRef = useRef(null)
   const conversationsRef = useRef(conversations)
 
@@ -105,16 +104,6 @@ export const ProviderChatPage = () => {
     },
     []
   )
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(sendSupportMessageSchema),
-    defaultValues: { body: '' },
-  })
 
   // Nếu có ?bookingId= trên URL, tự động mở/tạo hội thoại với khách của đơn đó
   useEffect(() => {
@@ -387,11 +376,18 @@ export const ProviderChatPage = () => {
     }
   }
 
-  const onSendMessage = async (values) => {
-    if (!selectedId) return
+  const handleSendMessage = async (rawInput) => {
+    if (!selectedId || isSending) return { ok: false }
+    const rawBody = typeof rawInput === 'string' ? rawInput : rawInput?.body ?? ''
+    const attachmentUrl =
+      typeof rawInput === 'object' && rawInput?.attachmentUrl
+        ? rawInput.attachmentUrl
+        : undefined
+    setIsSending(true)
     try {
       const sent = await sendProviderConversationMessage(selectedId, {
-        body: values.body,
+        body: rawBody,
+        ...(attachmentUrl ? { attachmentUrl } : {}),
       })
       setMessages((prev) =>
         prev.some((m) => String(m.id) === String(sent.id)) ? prev : [...prev, sent]
@@ -399,16 +395,43 @@ export const ProviderChatPage = () => {
       if (sent?.id) {
         setLastMessageId(sent.id)
       }
-      upsertConversationPreview(selectedId, sent || { body: values.body }, {
-        clearUnread: true,
-      })
-      reset({ body: '' })
-      setScrollTrigger((prev) => prev + 1)
-    } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể gửi tin nhắn lúc này.'
+      upsertConversationPreview(
+        selectedId,
+        sent || { body: rawBody, attachmentUrl },
+        { clearUnread: true }
       )
+      setScrollTrigger((prev) => prev + 1)
+      return { ok: true, message: sent }
+    } catch (error) {
+      const msg =
+        error?.response?.data?.message || 'Không thể gửi tin nhắn lúc này.'
+      toast.error(msg)
+      return { ok: false, error: msg }
+    } finally {
+      setIsSending(false)
     }
+  }
+
+  const galleryImages = useMemo(
+    () =>
+      messages
+        .filter((m) => Boolean(m?.attachmentUrl))
+        .map((m) => ({
+          messageId: m.id,
+          url: m.attachmentUrl,
+          caption: m.body || '',
+          sender:
+            m.senderType === 'PROVIDER'
+              ? 'Bạn'
+              : m.senderDisplayName || 'Khách hàng',
+          timestamp: formatTimeVi(m.createdAt),
+        })),
+    [messages]
+  )
+
+  const openLightboxForMessage = (messageId) => {
+    const idx = galleryImages.findIndex((item) => item.messageId === messageId)
+    if (idx >= 0) setLightboxIndex(idx)
   }
 
   return (
@@ -644,30 +667,76 @@ export const ProviderChatPage = () => {
                               {' · '}
                               {formatTimeVi(msg.createdAt)}
                             </span>
-                            <div
-                              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap space-y-2 ${
-                                isProvider
-                                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-8px_rgba(17,99,237,0.5)]'
-                                  : 'bg-white border border-[#dce7f5] text-ink'
-                              }`}
-                            >
-                              {msg.attachmentUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() => setLightboxImageUrl(msg.attachmentUrl)}
-                                  className="block overflow-hidden rounded-lg cursor-zoom-in"
-                                  aria-label="Phóng to ảnh đính kèm"
+                            {(() => {
+                              const hasImage = Boolean(msg.attachmentUrl)
+                              const hasText = Boolean(msg.body && msg.body.trim())
+                              if (hasImage && !hasText) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => openLightboxForMessage(msg.id)}
+                                    className="group relative block max-w-[280px] overflow-hidden rounded-2xl border border-black/8 bg-neutral-100 shadow-xs transition-all hover:shadow-md cursor-zoom-in"
+                                    aria-label="Phóng to ảnh đính kèm"
+                                  >
+                                    <img
+                                      src={msg.attachmentUrl}
+                                      alt="Ảnh đính kèm"
+                                      loading="lazy"
+                                      className="block max-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                    />
+                                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
+                                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all group-hover:opacity-100 group-hover:scale-100">
+                                        <ZoomIn className="w-4 h-4" />
+                                      </span>
+                                    </span>
+                                  </button>
+                                )
+                              }
+                              if (hasImage) {
+                                return (
+                                  <div
+                                    className={`max-w-[300px] overflow-hidden rounded-2xl shadow-xs ${
+                                      isProvider
+                                        ? 'bg-primary-600 text-white'
+                                        : 'bg-white border border-[#dce7f5] text-ink'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => openLightboxForMessage(msg.id)}
+                                      className="group relative block w-full overflow-hidden cursor-zoom-in"
+                                      aria-label="Phóng to ảnh đính kèm"
+                                    >
+                                      <img
+                                        src={msg.attachmentUrl}
+                                        alt="Ảnh đính kèm"
+                                        loading="lazy"
+                                        className="block max-h-[260px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                      />
+                                      <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
+                                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 scale-90 backdrop-blur-xs transition-all group-hover:opacity-100 group-hover:scale-100">
+                                          <ZoomIn className="w-4 h-4" />
+                                        </span>
+                                      </span>
+                                    </button>
+                                    <div className="px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words">
+                                      {msg.body}
+                                    </div>
+                                  </div>
+                                )
+                              }
+                              return (
+                                <div
+                                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                                    isProvider
+                                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-8px_rgba(17,99,237,0.5)]'
+                                      : 'bg-white border border-[#dce7f5] text-ink'
+                                  }`}
                                 >
-                                  <img
-                                    src={msg.attachmentUrl}
-                                    alt="Ảnh đính kèm"
-                                    loading="lazy"
-                                    className="max-h-56 max-w-full rounded-lg object-cover"
-                                  />
-                                </button>
-                              )}
-                              {msg.body ? <div>{msg.body}</div> : null}
-                            </div>
+                                  {msg.body}
+                                </div>
+                              )
+                            })()}
                           </div>
                         )
                       })
@@ -677,84 +746,27 @@ export const ProviderChatPage = () => {
                 )}
               </div>
 
-              {canSendMessage ? (
-                <form
-                  onSubmit={handleSubmit(onSendMessage)}
-                  className="p-4 border-t border-[#edf3fc] bg-white space-y-1.5"
-                >
-                  <div className="flex items-end gap-2.5">
-                    <div className="flex-1">
-                      <textarea
-                        rows={2}
-                        {...register('body')}
-                        disabled={isSubmitting}
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Enter') return
-                          if (
-                            event.shiftKey ||
-                            event.nativeEvent?.isComposing ||
-                            event.keyCode === 229
-                          ) {
-                            return
-                          }
-                          event.preventDefault()
-                          if (!isSubmitting) {
-                            handleSubmit(onSendMessage)()
-                          }
-                        }}
-                        placeholder="Nhập tin nhắn gửi khách hàng..."
-                        className="w-full rounded-xl border border-[#dce7f5] px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-none disabled:bg-neutral-50 disabled:text-neutral-400"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="md"
-                      isLoading={isSubmitting}
-                      leftIcon={<Send className="w-4 h-4" />}
-                    >
-                      Gửi
-                    </Button>
-                  </div>
-                  {errors.body?.message && (
-                    <p className="text-xs text-red-600">{errors.body.message}</p>
-                  )}
-                </form>
-              ) : (
-                <div className="p-4 border-t border-[#edf3fc] bg-[#f8fbff] text-xs text-neutral-500 text-center">
-                  {activeDetail?.cannotSendReason ||
-                    'Hiện không thể gửi thêm tin nhắn trong cuộc trò chuyện này.'}
-                </div>
-              )}
+              <ChatComposer
+                canSendMessage={canSendMessage}
+                isSending={isSending}
+                onSend={handleSendMessage}
+                placeholder="Nhập tin nhắn gửi khách hàng..."
+                lockedMessage={
+                  activeDetail?.cannotSendReason ||
+                  'Hiện không thể gửi thêm tin nhắn trong cuộc trò chuyện này.'
+                }
+              />
             </>
           )}
         </section>
       </div>
 
-      {lightboxImageUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xem ảnh phóng to"
-          onClick={() => setLightboxImageUrl('')}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxImageUrl('')}
-            aria-label="Đóng xem ảnh"
-            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxImageUrl}
-            alt="Ảnh phóng to"
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        isOpen={lightboxIndex >= 0}
+        images={galleryImages}
+        initialIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(-1)}
+      />
     </div>
   )
 }
