@@ -13,6 +13,7 @@ import com.homeservice.payment.dto.request.CustomerPaymentSearchFilter;
 import com.homeservice.payment.dto.response.CustomerBookingPaymentsResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentHistoryItemResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentListItemResponse;
+import com.homeservice.payment.dto.response.CustomerPaymentSummaryResponse;
 import com.homeservice.payment.dto.response.CustomerRefundItemResponse;
 import com.homeservice.payment.dto.response.PaymentDetailResponse;
 import com.homeservice.payment.dto.response.PaymentResponse;
@@ -301,12 +302,32 @@ public class CustomerPaymentService {
             populateHistoryItem(response, payment, environment, paymentRefunds);
             response.setBookingId(payment.getBooking().getId());
             response.setBookingCode(payment.getBooking().getBookingCode());
+            response.setServiceTitle(payment.getBooking().getServiceTitleSnapshot());
             response.setBookingStatus(payment.getBooking().getStatus());
             response.setHasPendingRefund(paymentRefunds.stream().anyMatch(refund ->
                     refund.getStatus().isOpen()));
             return response;
         }).toList();
         return new PageResponse<>(items, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** Read-only customer-scoped payment overview KPIs without calling external payment gateways. */
+    @Transactional(readOnly = true)
+    public CustomerPaymentSummaryResponse getPaymentSummaryForCustomer(Long customerId) {
+        customerAccessGuard.requireActiveCustomer(customerId);
+        long totalPaid = paymentRepository.sumSucceededReceivedAmountByCustomerId(customerId);
+        long totalRefunded = refundRepository.sumSucceededSettledAmountByCustomerId(customerId);
+        long pendingPaymentCount = paymentRepository.countByCustomerIdAndStatusIn(
+                customerId, PaymentTransactionRepository.OPEN_STATUSES);
+        long pendingRefundCount = refundRepository.countOpenRefundsByCustomerId(customerId);
+        long totalTransactionCount = paymentRepository.countByCustomerId(customerId);
+        return CustomerPaymentSummaryResponse.builder()
+                .totalPaidVnd(totalPaid)
+                .totalRefundedVnd(totalRefunded)
+                .pendingPaymentCount(pendingPaymentCount)
+                .pendingRefundCount(pendingRefundCount)
+                .totalTransactionCount(totalTransactionCount)
+                .build();
     }
 
     /** Reads history without gateway requests, row locks, or changes to booking/payment state. */

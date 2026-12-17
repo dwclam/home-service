@@ -4,11 +4,14 @@ import toast from 'react-hot-toast'
 import {
   AlertCircle,
   AlertTriangle,
+  CheckCircle2,
+  Clock,
   Loader2,
   Receipt,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Wallet,
   X,
 } from 'lucide-react'
 
@@ -16,6 +19,7 @@ import {
   REFUND_REASON_LABELS,
   getCustomerBookingPayments,
   getCustomerPayments,
+  getCustomerPaymentSummary,
 } from '../../features/payment/customerPaymentApi'
 import { BookingPaymentsPanel } from '../../features/payment/components/BookingPaymentsPanel'
 import {
@@ -127,21 +131,20 @@ export const CustomerPaymentHistoryPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const bookingIdParam = searchParams.get('bookingId') || ''
+  const keywordParam = searchParams.get('keyword') || ''
   const kindParam = searchParams.get('kind') || ''
   const statusParam = searchParams.get('status') || ''
   const fromDateParam = searchParams.get('fromDate') || ''
   const toDateParam = searchParams.get('toDate') || ''
   const pageParam = parsePageParam(searchParams.get('page'))
 
-  // Đồng bộ ô nhập bookingId khi URL đổi qua Back/Forward theo chuẩn React docs
-  const [bookingIdInput, setBookingIdInput] = useState(bookingIdParam)
-  const [prevBookingIdParam, setPrevBookingIdParam] = useState(bookingIdParam)
-  const [bookingIdInputError, setBookingIdInputError] = useState('')
+  // Đồng bộ ô tìm kiếm (mã đơn BK-..., dịch vụ, mã giao dịch) khi URL đổi qua Back/Forward
+  const [searchInput, setSearchInput] = useState(keywordParam)
+  const [prevKeywordParam, setPrevKeywordParam] = useState(keywordParam)
 
-  if (bookingIdParam !== prevBookingIdParam) {
-    setPrevBookingIdParam(bookingIdParam)
-    setBookingIdInput(bookingIdParam)
-    setBookingIdInputError('')
+  if (keywordParam !== prevKeywordParam) {
+    setPrevKeywordParam(keywordParam)
+    setSearchInput(keywordParam)
   }
 
   const trimmedUrlBookingId = bookingIdParam.trim()
@@ -158,6 +161,7 @@ export const CustomerPaymentHistoryPage = () => {
 
   const [listReloadTick, setListReloadTick] = useState(0)
   const [bookingReloadTick, setBookingReloadTick] = useState(0)
+  const [summaryData, setSummaryData] = useState(null)
   const hasSecondaryFilterParams = Boolean(
     kindParam || statusParam || fromDateParam || toDateParam
   )
@@ -179,7 +183,7 @@ export const CustomerPaymentHistoryPage = () => {
   const [loadedBookingKey, setLoadedBookingKey] = useState('')
   const [bookingError, setBookingError] = useState('')
 
-  const listQueryKey = `${validBookingId ?? ''}|${kindParam}|${statusParam}|${fromDateParam}|${toDateParam}|${pageParam}|${listReloadTick}`
+  const listQueryKey = `${validBookingId ?? ''}|${keywordParam}|${kindParam}|${statusParam}|${fromDateParam}|${toDateParam}|${pageParam}|${listReloadTick}`
   const bookingQueryKey = validBookingId
     ? `${validBookingId}|${bookingReloadTick}`
     : ''
@@ -206,6 +210,28 @@ export const CustomerPaymentHistoryPage = () => {
     })
   }
 
+  // Fetch thống kê tổng quan thanh toán (3 KPI card) chỉ đọc
+  useEffect(() => {
+    const controller = new AbortController()
+    let isActive = true
+
+    getCustomerPaymentSummary(controller.signal)
+      .then((res) => {
+        if (isActive) {
+          setSummaryData(res)
+        }
+      })
+      .catch((error) => {
+        if (!isActive || isAbortError(error)) return
+        setSummaryData(null)
+      })
+
+    return () => {
+      isActive = false
+      controller.abort()
+    }
+  }, [listReloadTick])
+
   // Fetch danh sách lịch sử thanh toán phân trang (GET /v1/customer/payments) có AbortController
   useEffect(() => {
     if (isUrlBookingIdInvalid || isDateRangeInvalid) return undefined
@@ -216,6 +242,7 @@ export const CustomerPaymentHistoryPage = () => {
     getCustomerPayments(
       {
         bookingId: validBookingId ?? undefined,
+        keyword: keywordParam.trim() || undefined,
         kind: kindParam || undefined,
         status: statusParam || undefined,
         createdFrom: toCreatedFromIso(fromDateParam),
@@ -246,6 +273,7 @@ export const CustomerPaymentHistoryPage = () => {
     }
   }, [
     validBookingId,
+    keywordParam,
     isUrlBookingIdInvalid,
     isDateRangeInvalid,
     kindParam,
@@ -286,20 +314,14 @@ export const CustomerPaymentHistoryPage = () => {
     }
   }, [validBookingId, bookingQueryKey])
 
-  const handleBookingIdSubmit = (event) => {
+  const handleSearchSubmit = (event) => {
     event.preventDefault()
-    const trimmed = bookingIdInput.trim()
-    if (!trimmed) {
-      setBookingIdInputError('')
-      updateFilters({ bookingId: '', page: 0 })
-      return
-    }
-    if (!POSITIVE_INT_RE.test(trimmed)) {
-      setBookingIdInputError('Mã số đơn phải là số nguyên dương.')
-      return
-    }
-    setBookingIdInputError('')
-    updateFilters({ bookingId: trimmed, page: 0 })
+    const trimmed = searchInput.trim()
+    updateFilters({
+      keyword: trimmed,
+      bookingId: '',
+      page: 0,
+    })
   }
 
   const handleFromDateChange = (nextFromDate) => {
@@ -319,8 +341,7 @@ export const CustomerPaymentHistoryPage = () => {
   }
 
   const handleResetFilters = () => {
-    setBookingIdInput('')
-    setBookingIdInputError('')
+    setSearchInput('')
     setShowSecondaryFilters(false)
     setSearchParams({})
   }
@@ -339,12 +360,16 @@ export const CustomerPaymentHistoryPage = () => {
   }
 
   const handleFilterByBooking = (targetBookingId) => {
-    setBookingIdInputError('')
-    updateFilters({ bookingId: String(targetBookingId), page: 0 })
+    updateFilters({ bookingId: String(targetBookingId), keyword: '', page: 0 })
   }
 
   const hasActiveFilters = Boolean(
-    bookingIdParam || kindParam || statusParam || fromDateParam || toDateParam
+    bookingIdParam ||
+      keywordParam ||
+      kindParam ||
+      statusParam ||
+      fromDateParam ||
+      toDateParam
   )
   const activeSecondaryCount = [
     kindParam,
@@ -353,9 +378,13 @@ export const CustomerPaymentHistoryPage = () => {
     toDateParam,
   ].filter(Boolean).length
   const isFiltersPanelOpen = showSecondaryFilters || hasSecondaryFilterParams
-  const displayedBookingIdError =
-    bookingIdInputError ||
-    (isUrlBookingIdInvalid ? 'Mã số đơn phải là số nguyên dương.' : '')
+  const displayedBookingIdError = isUrlBookingIdInvalid
+    ? 'Mã số đơn phải là số nguyên dương.'
+    : ''
+
+  const pendingAttentionCount =
+    (summaryData?.pendingPaymentCount ?? 0) +
+    (summaryData?.pendingRefundCount ?? 0)
 
   const items = pageData.items || []
 
@@ -386,46 +415,135 @@ export const CustomerPaymentHistoryPage = () => {
           )}
         </div>
 
+        {/* 3 KPI Summary Cards (Stripe Customer Portal / Shopee Billing pattern) */}
+        <div className="nestify-section-enter grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="nestify-card p-5 flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-medium text-neutral-500">
+                Tổng đã thanh toán
+              </p>
+              <p className="font-display text-2xl font-bold text-ink tabular-nums">
+                {summaryData ? formatVndExact(summaryData.totalPaidVnd) : '—'}
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                Gồm đặt cọc 30% &amp; thanh toán 70% thành công
+              </p>
+            </div>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 border border-primary-100">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+          </div>
+
+          <div className="nestify-card p-5 flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-medium text-neutral-500">
+                Tổng đã được hoàn
+              </p>
+              <p className="font-display text-2xl font-bold text-emerald-700 tabular-nums">
+                {summaryData ? formatVndExact(summaryData.totalRefundedVnd) : '—'}
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                Các khoản hoàn tiền đã chuyển khoản thành công
+              </p>
+            </div>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if ((summaryData?.pendingPaymentCount ?? 0) > 0) {
+                updateFilters({
+                  status: statusParam === 'PENDING' ? '' : 'PENDING',
+                  bookingId: '',
+                  page: 0,
+                })
+                setShowSecondaryFilters(true)
+              }
+            }}
+            disabled={!summaryData || summaryData.pendingPaymentCount === 0}
+            className={`nestify-card p-5 flex items-start justify-between gap-3 text-left transition-colors ${
+              pendingAttentionCount > 0
+                ? 'border-amber-200 bg-amber-50/40 hover:border-amber-300 cursor-pointer'
+                : 'cursor-default'
+            }`}
+          >
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-medium text-neutral-500">
+                Đang chờ xác nhận / Cần chú ý
+              </p>
+              <p
+                className={`font-display text-2xl font-bold tabular-nums ${
+                  pendingAttentionCount > 0 ? 'text-amber-700' : 'text-ink'
+                }`}
+              >
+                {summaryData ? `${pendingAttentionCount} mục` : '—'}
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                {!summaryData
+                  ? 'Đang tổng hợp dữ liệu...'
+                  : pendingAttentionCount === 0
+                    ? 'Tất cả giao dịch đều đã rõ ràng'
+                    : [
+                        summaryData.pendingPaymentCount > 0
+                          ? `${summaryData.pendingPaymentCount} giao dịch chờ xác minh`
+                          : null,
+                        summaryData.pendingRefundCount > 0
+                          ? `${summaryData.pendingRefundCount} yêu cầu hoàn tiền đang xử lý`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+              </p>
+            </div>
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                pendingAttentionCount > 0
+                  ? 'bg-amber-100/80 text-amber-700 border-amber-200'
+                  : 'bg-neutral-50 text-neutral-500 border-neutral-200'
+              }`}
+            >
+              <Clock className="h-5 w-5" aria-hidden="true" />
+            </div>
+          </button>
+        </div>
+
         {/* Bộ lọc đồng bộ URL */}
         <div className="nestify-card nestify-section-enter p-5 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-end gap-3">
-            {/* Lọc theo ID đơn */}
+            {/* Tìm theo mã đơn BK-..., tên dịch vụ hoặc mã giao dịch */}
             <form
-              onSubmit={handleBookingIdSubmit}
+              onSubmit={handleSearchSubmit}
               className="flex-1 min-w-0 space-y-1"
             >
               <label
-                htmlFor="filter-booking-id"
+                htmlFor="filter-payment-search"
                 className="block text-xs font-semibold text-neutral-600"
               >
-                Lọc theo đơn
+                Tìm kiếm giao dịch
               </label>
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                   <Input
-                    id="filter-booking-id"
+                    id="filter-payment-search"
                     type="text"
-                    inputMode="numeric"
-                    value={bookingIdInput}
-                    error={Boolean(displayedBookingIdError)}
-                    onChange={(e) => {
-                      setBookingIdInput(e.target.value)
-                      if (bookingIdInputError) setBookingIdInputError('')
-                    }}
-                    placeholder="Nhập ID đơn hàng (VD: 12)"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Nhập mã đơn (VD: BK-2026...), tên dịch vụ hoặc mã giao dịch..."
                     leftIcon={<Search className="w-4 h-4 text-primary-500/75" aria-hidden="true" />}
                     rightIcon={
-                      bookingIdInput ? (
+                      searchInput ? (
                         <button
                           type="button"
                           onClick={() => {
-                            setBookingIdInput('')
-                            setBookingIdInputError('')
-                            if (bookingIdParam) {
-                              updateFilters({ bookingId: '', page: 0 })
+                            setSearchInput('')
+                            if (keywordParam) {
+                              updateFilters({ keyword: '', page: 0 })
                             }
                           }}
-                          aria-label="Xóa lọc theo đơn"
+                          aria-label="Xóa từ khóa tìm kiếm"
                           className="text-neutral-400 hover:text-ink cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -435,7 +553,7 @@ export const CustomerPaymentHistoryPage = () => {
                   />
                 </div>
                 <Button type="submit" variant="secondary" size="md">
-                  Lọc
+                  Tìm kiếm
                 </Button>
               </div>
             </form>
@@ -458,6 +576,27 @@ export const CustomerPaymentHistoryPage = () => {
               </Button>
             </div>
           </div>
+
+          {validBookingId && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-[#f4f8ff] px-3 py-1 font-medium text-primary-800">
+                <span>
+                  Đang xem riêng đơn{' '}
+                  <strong className="font-mono">
+                    {bookingHistory?.bookingCode || `#${validBookingId}`}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateFilters({ bookingId: '', page: 0 })}
+                  aria-label="Bỏ lọc theo đơn"
+                  className="ml-0.5 text-primary-600 hover:text-primary-900 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            </div>
+          )}
 
           {displayedBookingIdError && (
             <p className="text-xs text-red-600">{displayedBookingIdError}</p>
@@ -685,32 +824,39 @@ export const CustomerPaymentHistoryPage = () => {
                   return (
                     <StaggerItem key={item.id} index={index} stepMs={30}>
                       <div className="px-6 py-4 space-y-2 border-l-2 border-l-transparent hover:border-l-primary-500 hover:bg-[#f8fbff] transition-[background-color,border-color] duration-150">
-                        {/* Hàng 1: Loại thanh toán, Mã đơn, Trạng thái & Số tiền nổi bật */}
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
-                            <span className="text-sm font-semibold text-ink">
-                              {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
-                            </span>
-                            <span className="text-neutral-300" aria-hidden="true">
-                              ·
-                            </span>
-                            <Link
-                              to={`/customer/bookings/${item.bookingId}`}
-                              className="font-mono text-xs font-semibold text-neutral-700 hover:text-primary-600 hover:underline tabular-nums"
-                            >
-                              {item.bookingCode || `BK-${item.bookingId}`}
-                            </Link>
-                            <StatusBadge
-                              status={getPaymentDisplayStatus(
-                                item.status,
-                                item.allocationStatus
-                              )}
-                              configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
-                            />
-                            <StatusBadge
-                              status={item.bookingStatus}
-                              configMap={BOOKING_STATUS_CONFIG}
-                            />
+                        {/* Hàng 1: Loại thanh toán, Tên dịch vụ, Mã đơn, Trạng thái & Số tiền nổi bật */}
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+                              <span className="text-sm font-semibold text-ink">
+                                {PAYMENT_KIND_LABELS[item.kind] || 'Thanh toán'}
+                              </span>
+                              <span className="text-neutral-300" aria-hidden="true">
+                                ·
+                              </span>
+                              <Link
+                                to={`/customer/bookings/${item.bookingId}`}
+                                className="font-mono text-xs font-semibold text-primary-700 hover:text-primary-800 hover:underline tabular-nums"
+                              >
+                                {item.bookingCode || `BK-${item.bookingId}`}
+                              </Link>
+                              <StatusBadge
+                                status={getPaymentDisplayStatus(
+                                  item.status,
+                                  item.allocationStatus
+                                )}
+                                configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
+                              />
+                              <StatusBadge
+                                status={item.bookingStatus}
+                                configMap={BOOKING_STATUS_CONFIG}
+                              />
+                            </div>
+                            {item.serviceTitle && (
+                              <p className="text-xs font-medium text-neutral-700 truncate">
+                                {item.serviceTitle}
+                              </p>
+                            )}
                           </div>
 
                           <div className="shrink-0 sm:text-right">

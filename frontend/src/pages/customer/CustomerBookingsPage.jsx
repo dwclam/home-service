@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Plus,
-  Calendar,
   Ban,
   Timer,
   Eye,
   AlertCircle,
+  AlertTriangle,
   Star,
   CreditCard,
+  Search,
+  X,
+  MessageCircle,
+  Clock,
+  MapPin,
+  Store,
+  ArrowRight,
+  Loader2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -18,9 +26,11 @@ import {
   cancelCustomerBooking,
   evaluateCancellationPolicy,
 } from '../../features/booking/api'
+import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { BOOKING_STATUS } from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Pagination } from '../../components/ui/Pagination'
@@ -30,9 +40,11 @@ import {
   SlidingTabs,
   StaggerItem,
 } from '../../components/motion/MotionPrimitives'
-import { formatDateTimeVi } from '../../lib/date'
+import { formatTimeVi, toLocalDateInputValue } from '../../lib/date'
 
 const PAGE_SIZE = 10
+const SEARCH_FETCH_SIZE = 50
+const SEARCH_DEBOUNCE_MS = 250
 
 const PRIMARY_STATUS_TABS = [
   { key: 'ALL', label: 'Tất cả' },
@@ -51,17 +63,81 @@ const SECONDARY_STATUS_OPTIONS = [
 
 const SECONDARY_STATUS_KEYS = new Set(SECONDARY_STATUS_OPTIONS.map((o) => o.value))
 
+const STATUS_LEFT_BORDER = {
+  [BOOKING_STATUS.PENDING_PROVIDER]: 'border-l-amber-500',
+  [BOOKING_STATUS.PENDING_DEPOSIT]: 'border-l-amber-600',
+  [BOOKING_STATUS.CONFIRMED]: 'border-l-primary-600',
+  [BOOKING_STATUS.IN_PROGRESS]: 'border-l-orange-500',
+  [BOOKING_STATUS.COMPLETED]: 'border-l-emerald-500',
+  [BOOKING_STATUS.CANCELLED]: 'border-l-neutral-300',
+  [BOOKING_STATUS.REJECTED]: 'border-l-rose-300',
+  [BOOKING_STATUS.EXPIRED]: 'border-l-neutral-300',
+}
+
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
 
-const formatCountdown = (targetIso, nowMs) => {
+const formatDurationShort = (minutes) => {
+  const m = Number(minutes || 0)
+  if (m <= 0) return ''
+  const h = Math.floor(m / 60)
+  const rem = m % 60
+  if (h > 0 && rem > 0) return `${h}h${String(rem).padStart(2, '0')}p`
+  if (h > 0) return `${h}h`
+  return `${rem}p`
+}
+
+const getCountdownMeta = (targetIso, nowMs, activePrefix, expiredLabel) => {
   if (!targetIso) return null
   const diffSec = Math.floor((new Date(targetIso).getTime() - nowMs) / 1000)
-  if (diffSec <= 0) return 'Đã hết hạn phản hồi'
+  if (diffSec <= 0) {
+    return { expired: true, urgent: false, text: expiredLabel }
+  }
   const mins = Math.floor(diffSec / 60)
   const secs = diffSec % 60
-  return `Còn ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} để phản hồi`
+  return {
+    expired: false,
+    urgent: diffSec <= 180,
+    text: `${activePrefix} ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+  }
 }
+
+const getScheduleTileMeta = (booking, todayIso, tomorrowIso) => {
+  const startDate = booking.startsAt ? new Date(booking.startsAt) : null
+  if (!startDate || Number.isNaN(startDate.getTime())) {
+    return {
+      dayNum: '--',
+      monthLabel: '',
+      timeRange: '—',
+      durationLabel: '',
+      dayTag: null,
+    }
+  }
+
+  const startMs = startDate.getTime()
+  const endDate = booking.endsAt
+    ? new Date(booking.endsAt)
+    : new Date(startMs + (booking.durationMinutes || 60) * 60000)
+  const durationMins =
+    booking.durationMinutes ||
+    Math.max(0, Math.round((endDate.getTime() - startMs) / 60000))
+  const iso = toLocalDateInputValue(startDate)
+
+  let dayTag = null
+  if (iso === todayIso) dayTag = 'Hôm nay'
+  else if (iso === tomorrowIso) dayTag = 'Ngày mai'
+
+  return {
+    dayNum: String(startDate.getDate()).padStart(2, '0'),
+    monthLabel: `Th${startDate.getMonth() + 1}`,
+    timeRange: `${formatTimeVi(booking.startsAt)} – ${formatTimeVi(endDate.toISOString())}`,
+    durationLabel: formatDurationShort(durationMins),
+    dayTag,
+  }
+}
+
+const getCompactAddress = (booking) =>
+  [booking.addressLine, booking.ward, booking.city].filter(Boolean).join(', ')
 
 const hasInlineBalanceFields = (booking) =>
   booking.balancePaid !== undefined ||
@@ -156,13 +232,31 @@ export const CustomerBookingsPage = () => {
     totalPages: 1,
   })
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
+  const [loadedQueryKey, setLoadedQueryKey] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [cancellingBooking, setCancellingBooking] = useState(null)
   const [completedDetailsById, setCompletedDetailsById] = useState({})
+  const [externalPendingDeposits, setExternalPendingDeposits] = useState([])
+  const [openingChatBookingId, setOpeningChatBookingId] = useState(null)
+
+  const trimmedKeyword = debouncedSearch.trim()
+  const effectivePageSize = trimmedKeyword ? SEARCH_FETCH_SIZE : PAGE_SIZE
+  const effectivePage = trimmedKeyword ? 0 : currentPage
+  const queryKey = `${statusFilter}|${effectivePage}|${effectivePageSize}|${reloadTick}`
+  const isLoading = loadedQueryKey !== queryKey
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput)
+      setCurrentPage(0)
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [searchInput])
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -172,7 +266,6 @@ export const CustomerBookingsPage = () => {
   }, [])
 
   const loadBookings = () => {
-    setIsLoading(true)
     setErrorMessage('')
     setReloadTick((prev) => prev + 1)
   }
@@ -183,27 +276,52 @@ export const CustomerBookingsPage = () => {
       try {
         const res = await getMyCustomerBookings({
           status: statusFilter,
-          page: currentPage,
-          size: PAGE_SIZE,
+          page: effectivePage,
+          size: effectivePageSize,
         })
         if (!isMounted) return
         setPageData(res.pageData)
         setErrorMessage('')
+        setLoadedQueryKey(queryKey)
       } catch (error) {
         if (!isMounted) return
         setErrorMessage(
           error?.response?.data?.message ||
             'Không thể tải danh sách đơn đặt lịch.'
         )
-      } finally {
-        if (isMounted) setIsLoading(false)
+        setLoadedQueryKey(queryKey)
       }
     }
     fetchBookings()
     return () => {
       isMounted = false
     }
-  }, [statusFilter, currentPage, reloadTick])
+  }, [statusFilter, effectivePage, effectivePageSize, queryKey])
+
+  // Kiểm tra nhanh đơn chờ đặt cọc khi đang đứng ở tab trạng thái khác để không bỏ lỡ hạn 15 phút
+  const shouldFetchExternalPendingDeposits =
+    statusFilter !== 'ALL' && statusFilter !== BOOKING_STATUS.PENDING_DEPOSIT
+
+  useEffect(() => {
+    if (!shouldFetchExternalPendingDeposits) return undefined
+    let isMounted = true
+    getMyCustomerBookings({
+      status: BOOKING_STATUS.PENDING_DEPOSIT,
+      page: 0,
+      size: 5,
+    })
+      .then((res) => {
+        if (isMounted) {
+          setExternalPendingDeposits(res.items || [])
+        }
+      })
+      .catch(() => {
+        // Không làm gián đoạn màn hình chính nếu lỗi thoáng qua
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [shouldFetchExternalPendingDeposits, reloadTick])
 
   // Tự động đồng bộ danh sách ngầm mỗi 8 giây (và khi quay lại tab) nếu còn đơn đang chờ xử lý
   useEffect(() => {
@@ -233,8 +351,8 @@ export const CustomerBookingsPage = () => {
       try {
         const res = await getMyCustomerBookings({
           status: statusFilter,
-          page: currentPage,
-          size: PAGE_SIZE,
+          page: effectivePage,
+          size: effectivePageSize,
         })
         if (isMounted) {
           setPageData(res.pageData)
@@ -271,7 +389,7 @@ export const CustomerBookingsPage = () => {
         window.removeEventListener('focus', handleTabReturn)
       }
     }
-  }, [pageData.items, statusFilter, currentPage])
+  }, [pageData.items, statusFilter, effectivePage, effectivePageSize])
 
   // Bổ sung trạng thái thanh toán 70% cho các đơn Hoàn thành nếu DTO danh sách chưa đính kèm sẵn
   useEffect(() => {
@@ -307,7 +425,7 @@ export const CustomerBookingsPage = () => {
       const result = await cancelCustomerBooking(bookingId, { version, reason })
       setCancellingBooking(null)
       toast.success(result.message || 'Đã hủy đơn đặt lịch.')
-      await loadBookings()
+      loadBookings()
     } catch (error) {
       const apiErr = error?.response?.data
       const code = apiErr?.code || error?.code
@@ -316,7 +434,7 @@ export const CustomerBookingsPage = () => {
           'Thông tin đơn đã được cập nhật. Đang tải lại dữ liệu...'
         )
         setCancellingBooking(null)
-        await loadBookings()
+        loadBookings()
         return
       }
       toast.error(
@@ -325,19 +443,117 @@ export const CustomerBookingsPage = () => {
     }
   }
 
-  const bookings = pageData.items || []
+  const handleOpenChat = async (booking) => {
+    if (!booking?.providerId) {
+      navigate(`/customer/bookings/${booking.id}`)
+      return
+    }
+    setOpeningChatBookingId(booking.id)
+    try {
+      const conversation = await openCustomerConversation({
+        providerId: booking.providerId,
+        bookingId: booking.id,
+      })
+      navigate(`/customer/messages/${conversation.id}`, {
+        state: {
+          bookingContext: {
+            bookingId: booking.id,
+            bookingCode: booking.bookingCode || '',
+          },
+        },
+      })
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message ||
+          'Không thể mở cuộc trò chuyện với nhà cung cấp lúc này.'
+      )
+    } finally {
+      setOpeningChatBookingId(null)
+    }
+  }
+
+  const { todayIso, tomorrowIso } = useMemo(() => {
+    const today = new Date()
+    const tomorrow = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + 1
+    )
+    return {
+      todayIso: toLocalDateInputValue(today),
+      tomorrowIso: toLocalDateInputValue(tomorrow),
+    }
+  }, [])
+
+  const rawBookings = useMemo(() => pageData.items || [], [pageData.items])
+
+  const filteredBookings = useMemo(() => {
+    if (!trimmedKeyword) return rawBookings
+    const kw = trimmedKeyword.toLowerCase()
+    return rawBookings.filter((item) => {
+      return (
+        (item.bookingCode || '').toLowerCase().includes(kw) ||
+        (item.serviceTitle || '').toLowerCase().includes(kw) ||
+        (item.providerName || '').toLowerCase().includes(kw) ||
+        (item.addressLine || '').toLowerCase().includes(kw) ||
+        (item.ward || '').toLowerCase().includes(kw) ||
+        (item.city || '').toLowerCase().includes(kw)
+      )
+    })
+  }, [rawBookings, trimmedKeyword])
+
+  const pendingDepositList = useMemo(() => {
+    const source = shouldFetchExternalPendingDeposits
+      ? externalPendingDeposits
+      : rawBookings.filter((b) => b.status === BOOKING_STATUS.PENDING_DEPOSIT)
+    return [...source].sort((a, b) => {
+      const aDue = a.depositDueAt ? new Date(a.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
+      const bDue = b.depositDueAt ? new Date(b.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
+      return aDue - bDue
+    })
+  }, [shouldFetchExternalPendingDeposits, externalPendingDeposits, rawBookings])
+
+  const unpaidCompletedEntries = useMemo(() => {
+    return rawBookings
+      .map((booking) => ({
+        booking,
+        balanceState: resolveCompletedBalanceState(
+          booking,
+          completedDetailsById[booking.id]
+        ),
+      }))
+      .filter((entry) => entry.balanceState.hasUnpaidBalance)
+  }, [rawBookings, completedDetailsById])
+
+  const firstPendingDeposit = pendingDepositList[0] || null
+  const firstPendingDepositCountdown = firstPendingDeposit?.depositDueAt
+    ? getCountdownMeta(
+        firstPendingDeposit.depositDueAt,
+        nowMs,
+        'Còn',
+        'Sắp hết hạn cọc'
+      )
+    : null
+
+  const firstUnpaidEntry = unpaidCompletedEntries[0] || null
+  const totalUnpaidBalanceVnd = unpaidCompletedEntries.reduce(
+    (sum, entry) => sum + Number(entry.balanceState.remainingAmount || 0),
+    0
+  )
+
   const isSecondarySelected = SECONDARY_STATUS_KEYS.has(statusFilter)
 
   return (
     <div className="flex-1 py-10 font-sans">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Header */}
         <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
               Đơn đặt của tôi
             </h1>
             <p className="mt-1 text-sm text-neutral-600">
-              Theo dõi trạng thái lịch hẹn, đặt cọc và đánh giá dịch vụ đã hoàn thành.
+              Theo dõi tiến độ lịch hẹn, đặt cọc giữ chỗ, trao đổi trực tiếp và đánh giá dịch vụ.
             </p>
           </div>
 
@@ -352,43 +568,205 @@ export const CustomerBookingsPage = () => {
           </Button>
         </div>
 
-        <div className="nestify-card nestify-section-enter px-4 pt-2 pb-3 sm:px-5 sm:pt-2 sm:pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SlidingTabs
-            items={PRIMARY_STATUS_TABS}
-            value={isSecondarySelected ? '' : statusFilter}
-            onChange={(key) => {
-              setStatusFilter(key)
-              setCurrentPage(0)
-            }}
-            variant="underline"
-            ariaLabel="Lọc theo trạng thái đơn đặt"
-            className="border-b-0 flex-1 min-w-0"
-          />
+        {/* Urgent Action Banners (Grab / Shopee / Airbnb pattern) */}
+        {(firstPendingDeposit || firstUnpaidEntry) && (
+          <div className="nestify-section-enter space-y-3">
+            {firstPendingDeposit && (
+              <div
+                role="status"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 sm:px-5 shadow-xs"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-amber-950">
+                        {pendingDepositList.length > 1
+                          ? `Bạn có ${pendingDepositList.length} đơn đang chờ đặt cọc 30%`
+                          : 'Đơn đã được đối tác tiếp nhận — cần đặt cọc 30% để giữ lịch'}
+                      </p>
+                      {firstPendingDepositCountdown && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                            firstPendingDepositCountdown.urgent ||
+                            firstPendingDepositCountdown.expired
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-amber-200/80 text-amber-950'
+                          }`}
+                        >
+                          <Timer className="h-3 w-3" aria-hidden="true" />
+                          {firstPendingDepositCountdown.text}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-amber-900/90 truncate">
+                      <span className="font-mono font-semibold">
+                        {firstPendingDeposit.bookingCode}
+                      </span>{' '}
+                      · {firstPendingDeposit.serviceTitle}
+                      {firstPendingDeposit.depositAmountVnd != null && (
+                        <>
+                          {' '}
+                          · Cọc:{' '}
+                          <strong className="tabular-nums">
+                            {formatVnd(firstPendingDeposit.depositAmountVnd)}
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
 
-          <div className="w-full sm:w-48 shrink-0 sm:pb-1">
-            <Select
-              aria-label="Lọc trạng thái khác"
-              value={isSecondarySelected ? statusFilter : ''}
-              onChange={(e) => {
-                setStatusFilter(e.target.value || 'ALL')
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() =>
+                    navigate(`/customer/bookings/${firstPendingDeposit.id}#deposit`)
+                  }
+                  className="shrink-0 bg-amber-600 hover:bg-amber-700 shadow-none"
+                >
+                  Thanh toán cọc ngay
+                </Button>
+              </div>
+            )}
+
+            {firstUnpaidEntry && (
+              <div
+                role="status"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 sm:px-5 shadow-xs"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold text-rose-950">
+                      {unpaidCompletedEntries.length > 1
+                        ? `Bạn có ${unpaidCompletedEntries.length} đơn hoàn thành chưa thanh toán 70% còn lại (${formatVnd(totalUnpaidBalanceVnd)})`
+                        : `Đơn ${firstUnpaidEntry.booking.bookingCode} đã hoàn thành — còn thanh toán ${formatVnd(firstUnpaidEntry.balanceState.remainingAmount)}`}
+                    </p>
+                    <p className="text-xs text-rose-900/85">
+                      Vui lòng hoàn tất phần còn lại trong vòng 24 giờ sau khi hoàn thành để không bị tạm khóa đặt đơn mới.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() =>
+                    navigate(
+                      `/customer/bookings/${firstUnpaidEntry.booking.id}#balance`
+                    )
+                  }
+                  className="shrink-0 bg-rose-600 hover:bg-rose-700 shadow-none"
+                >
+                  Thanh toán 70% ngay
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Thanh lọc trạng thái + Ô tìm kiếm gọn cân đối */}
+        <div className="nestify-card nestify-section-enter p-4 sm:px-5 sm:py-3.5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <SlidingTabs
+              items={PRIMARY_STATUS_TABS}
+              value={isSecondarySelected ? '' : statusFilter}
+              onChange={(key) => {
+                setStatusFilter(key)
                 setCurrentPage(0)
               }}
-              className={`h-9 text-xs ${
-                isSecondarySelected
-                  ? 'border-primary-500 text-ink font-semibold'
-                  : ''
-              }`}
-            >
-              <option value="">Trạng thái khác</option>
-              {SECONDARY_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
+              variant="underline"
+              ariaLabel="Lọc theo trạng thái đơn đặt"
+              className="border-b-0 flex-1 min-w-0"
+            />
+
+            <div className="w-full sm:w-44 shrink-0">
+              <Select
+                aria-label="Lọc trạng thái khác"
+                value={isSecondarySelected ? statusFilter : ''}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value || 'ALL')
+                  setCurrentPage(0)
+                }}
+                className={`h-9 text-xs ${
+                  isSecondarySelected
+                    ? 'border-primary-500 text-ink font-semibold'
+                    : ''
+                }`}
+              >
+                <option value="">Trạng thái khác</option>
+                {SECONDARY_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2.5 border-t border-[#edf3fc]">
+            <div className="flex-1 max-w-md">
+              <Input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm mã đơn (BK-...), dịch vụ, tên nhà cung cấp..."
+                aria-label="Tìm kiếm đơn đặt lịch"
+                leftIcon={
+                  <Search
+                    className="w-4 h-4 text-primary-500/75"
+                    aria-hidden="true"
+                  />
+                }
+                rightIcon={
+                  searchInput ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchInput('')}
+                      aria-label="Xóa từ khóa tìm kiếm"
+                      className="text-neutral-400 hover:text-ink cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  ) : null
+                }
+              />
+            </div>
+
+            {!isLoading && !errorMessage && (
+              <p className="text-xs text-neutral-500 tabular-nums shrink-0">
+                {trimmedKeyword ? (
+                  <>
+                    Tìm thấy{' '}
+                    <strong className="text-ink">
+                      {filteredBookings.length}
+                    </strong>{' '}
+                    đơn phù hợp
+                  </>
+                ) : (
+                  <>
+                    Tổng{' '}
+                    <strong className="text-ink">
+                      {pageData.totalElements}
+                    </strong>{' '}
+                    đơn đặt lịch
+                  </>
+                )}
+              </p>
+            )}
           </div>
         </div>
 
+        {/* Nội dung danh sách */}
         {errorMessage ? (
           <div className="nestify-card nestify-section-enter p-8 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
@@ -411,31 +789,66 @@ export const CustomerBookingsPage = () => {
               />
             ))}
           </div>
-        ) : bookings.length === 0 ? (
+        ) : filteredBookings.length === 0 ? (
           <div className="nestify-card nestify-section-enter">
             <EmptyState
-              title="Chưa có đơn đặt lịch nào"
-              description="Các đơn dịch vụ bạn đã đặt sẽ được hiển thị tại đây."
+              title={
+                trimmedKeyword
+                  ? `Không tìm thấy đơn nào khớp "${trimmedKeyword}"`
+                  : 'Chưa có đơn đặt lịch nào'
+              }
+              description={
+                trimmedKeyword
+                  ? 'Hãy thử kiểm tra lại mã đơn hoặc xóa từ khóa để xem toàn bộ danh sách.'
+                  : 'Các đơn dịch vụ bạn đã đặt sẽ được hiển thị tại đây.'
+              }
               action={
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => navigate('/services')}
-                >
-                  Khám phá dịch vụ
-                </Button>
+                trimmedKeyword ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setSearchInput('')}
+                  >
+                    Xóa tìm kiếm
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => navigate('/services')}
+                  >
+                    Khám phá dịch vụ
+                  </Button>
+                )
               }
             />
           </div>
         ) : (
-          <div key={`${statusFilter}-${currentPage}`} className="space-y-4">
-            {bookings.map((booking, index) => {
+          <div key={`${statusFilter}-${effectivePage}-${trimmedKeyword}`} className="space-y-4">
+            {filteredBookings.map((booking, index) => {
               const policy = evaluateCancellationPolicy(booking, new Date(nowMs))
-              const countdown =
+              const providerCountdown =
                 booking.status === BOOKING_STATUS.PENDING_PROVIDER
-                  ? formatCountdown(booking.requestExpiresAt, nowMs)
+                  ? getCountdownMeta(
+                      booking.requestExpiresAt,
+                      nowMs,
+                      'Đối tác phản hồi trong',
+                      'Đã hết hạn phản hồi'
+                    )
                   : null
+              const depositCountdown =
+                booking.status === BOOKING_STATUS.PENDING_DEPOSIT
+                  ? getCountdownMeta(
+                      booking.depositDueAt,
+                      nowMs,
+                      'Đặt cọc trong',
+                      'Đã hết hạn đặt cọc'
+                    )
+                  : null
+              const activeCountdown = depositCountdown || providerCountdown
+
               const isHighlighted =
                 highlightBookingId &&
                 String(highlightBookingId) === String(booking.id)
@@ -443,149 +856,251 @@ export const CustomerBookingsPage = () => {
                 booking,
                 completedDetailsById[booking.id]
               )
+              const schedule = getScheduleTileMeta(booking, todayIso, tomorrowIso)
+              const leftBorderClass =
+                STATUS_LEFT_BORDER[booking.status] || 'border-l-primary-500'
+              const compactAddress = getCompactAddress(booking)
+              const isChatLoading = openingChatBookingId === booking.id
 
               return (
                 <StaggerItem key={booking.id} index={index}>
                   <SpotlightCard
                     as="article"
-                    topAccent
-                    className={`p-6 space-y-4 ${
+                    className={`border-l-4 ${leftBorderClass} p-5 sm:p-6 transition-shadow ${
                       isHighlighted
                         ? 'is-active !border-primary-400 ring-2 ring-primary-500/20'
                         : ''
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-[#edf3fc] pb-4">
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-mono text-xs font-semibold text-neutral-600 tabular-nums">
-                            {booking.bookingCode}
+                    <div className="flex flex-col md:flex-row gap-4 sm:gap-5">
+                      {/* Cột trái: Ô lịch hẹn nổi bật (Date/Time Tile) đồng bộ ngôn ngữ ProviderBookingsPage */}
+                      <div className="flex md:flex-col items-center md:items-center justify-between md:justify-center gap-3 md:gap-1.5 rounded-xl border border-[#e1ebf7] bg-[#f7faff] px-4 py-3 md:w-[116px] md:px-3 md:py-3.5 shrink-0 text-center">
+                        <div className="flex md:flex-col items-baseline md:items-center gap-1.5 md:gap-0">
+                          <span className="font-display text-2xl font-bold leading-none text-ink tabular-nums">
+                            {schedule.dayNum}
                           </span>
-                          <StatusBadge status={booking.status} />
+                          <span className="text-xs font-semibold uppercase tracking-wide text-primary-700">
+                            {schedule.monthLabel}
+                          </span>
                         </div>
-                        <h2 className="text-base font-bold text-ink">
-                          <Link
-                            to={`/customer/bookings/${booking.id}`}
-                            className="hover:text-primary-600 transition-colors"
+
+                        {schedule.dayTag && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              schedule.dayTag === 'Hôm nay'
+                                ? 'bg-primary-600 text-white'
+                                : 'bg-sky-100 text-sky-800'
+                            }`}
                           >
-                            {booking.serviceTitle}
-                          </Link>
-                        </h2>
-                        <p className="text-xs text-neutral-500">
-                          Nhà cung cấp: <strong className="font-medium text-neutral-700">{booking.providerName || '—'}</strong>
-                        </p>
-                      </div>
-
-                      <div className="sm:text-right shrink-0 space-y-0.5">
-                        <p className="text-xs text-neutral-500">Tổng giá trị đơn</p>
-                        <p className="text-lg font-bold text-ink tabular-nums">
-                          {formatVnd(booking.totalAmountVnd)}
-                        </p>
-                        {booking.depositAmountVnd != null && (
-                          <p className="text-xs text-neutral-500 tabular-nums">
-                            Tiền cọc: {formatVnd(booking.depositAmountVnd)}
-                          </p>
-                        )}
-                        {balanceState.hasUnpaidBalance && (
-                          <p className="text-xs font-semibold text-red-600 tabular-nums">
-                            Còn thanh toán: {formatVnd(balanceState.remainingAmount)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-neutral-600">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-primary-500/80" aria-hidden="true" />
-                          <strong className="text-ink tabular-nums">
-                            {formatDateTimeVi(booking.startsAt)}
-                          </strong>
-                          <span>→</span>
-                          <span className="tabular-nums">
-                            {formatDateTimeVi(booking.endsAt)}
-                          </span>
-                        </span>
-
-                        {countdown && (
-                          <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium tabular-nums">
-                            <Timer className="w-3.5 h-3.5" />
-                            {countdown}
+                            {schedule.dayTag}
                           </span>
                         )}
+
+                        <div className="flex flex-col items-end md:items-center gap-0.5">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
+                            <Clock
+                              className="h-3 w-3 text-primary-500 shrink-0 hidden sm:inline"
+                              aria-hidden="true"
+                            />
+                            {schedule.timeRange}
+                          </span>
+                          {schedule.durationLabel && (
+                            <span className="text-[11px] font-medium text-neutral-500 tabular-nums">
+                              {schedule.durationLabel}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {booking.status === BOOKING_STATUS.PENDING_DEPOSIT && (
-                          <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            leftIcon={
-                              <CreditCard className="w-4 h-4" aria-hidden="true" />
-                            }
-                            onClick={() =>
-                              navigate(`/customer/bookings/${booking.id}#deposit`)
-                            }
-                          >
-                            Thanh toán cọc
-                          </Button>
-                        )}
+                      {/* Cột giữa + phải: Thông tin đơn, giá & hành động */}
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-4">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-semibold text-neutral-600 tabular-nums">
+                                {booking.bookingCode}
+                              </span>
+                              <StatusBadge status={booking.status} />
+                              {activeCountdown && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                    activeCountdown.urgent ||
+                                    activeCountdown.expired
+                                      ? 'bg-red-50 text-red-700 border border-red-200'
+                                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  }`}
+                                >
+                                  <Timer className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                  {activeCountdown.text}
+                                </span>
+                              )}
+                            </div>
 
-                        {balanceState.hasUnpaidBalance && (
-                          <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            leftIcon={
-                              <CreditCard className="w-4 h-4" aria-hidden="true" />
-                            }
-                            onClick={() =>
-                              navigate(`/customer/bookings/${booking.id}#balance`)
-                            }
-                          >
-                            Thanh toán 70%
-                          </Button>
-                        )}
+                            <h2 className="text-base font-bold text-ink leading-snug">
+                              <Link
+                                to={`/customer/bookings/${booking.id}`}
+                                className="hover:text-primary-600 transition-colors"
+                              >
+                                {booking.serviceTitle}
+                              </Link>
+                            </h2>
 
-                        {booking.status === BOOKING_STATUS.COMPLETED && (
-                          <Button
-                            type="button"
-                            variant={
-                              balanceState.hasUnpaidBalance ? 'secondary' : 'primary'
-                            }
-                            size="sm"
-                            leftIcon={<Star className="w-4 h-4" aria-hidden="true" />}
-                            onClick={() =>
-                              navigate(`/customer/bookings/${booking.id}#review`)
-                            }
-                          >
-                            Đánh giá
-                          </Button>
-                        )}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                <Store
+                                  className="h-3.5 w-3.5 shrink-0 text-primary-500/80"
+                                  aria-hidden="true"
+                                />
+                                {booking.providerId ? (
+                                  <Link
+                                    to={`/providers/${booking.providerId}`}
+                                    className="truncate font-medium text-neutral-700 hover:text-primary-600 transition-colors"
+                                  >
+                                    {booking.providerName || '—'}
+                                  </Link>
+                                ) : (
+                                  <strong className="font-medium text-neutral-700">
+                                    {booking.providerName || '—'}
+                                  </strong>
+                                )}
+                              </span>
 
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<Eye className="w-4 h-4" aria-hidden="true" />}
-                          onClick={() => navigate(`/customer/bookings/${booking.id}`)}
-                        >
-                          Chi tiết
-                        </Button>
+                              {compactAddress && (
+                                <span className="inline-flex items-center gap-1 min-w-0 text-neutral-500">
+                                  <MapPin
+                                    className="h-3.5 w-3.5 shrink-0 text-neutral-400"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate max-w-[320px]">
+                                    {compactAddress}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                        {policy.canCancel && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            leftIcon={<Ban className="w-4 h-4" aria-hidden="true" />}
-                            onClick={() => setCancellingBooking(booking)}
-                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                          >
-                            Hủy đơn
-                          </Button>
-                        )}
+                          <div className="sm:text-right shrink-0 space-y-0.5">
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
+                              Tổng giá trị
+                            </p>
+                            <p className="text-lg font-bold text-ink tabular-nums">
+                              {formatVnd(booking.totalAmountVnd)}
+                            </p>
+                            {booking.depositAmountVnd != null && (
+                              <p className="text-xs text-neutral-500 tabular-nums">
+                                Cọc 30%: {formatVnd(booking.depositAmountVnd)}
+                              </p>
+                            )}
+                            {balanceState.hasUnpaidBalance && (
+                              <p className="text-xs font-semibold text-red-600 tabular-nums">
+                                Còn lại: {formatVnd(balanceState.remainingAmount)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Hàng nút thao tác nhanh */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf3fc] pt-3.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {booking.status === BOOKING_STATUS.PENDING_DEPOSIT && (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                leftIcon={
+                                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                                }
+                                onClick={() =>
+                                  navigate(`/customer/bookings/${booking.id}#deposit`)
+                                }
+                              >
+                                Thanh toán cọc
+                              </Button>
+                            )}
+
+                            {balanceState.hasUnpaidBalance && (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                leftIcon={
+                                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                                }
+                                onClick={() =>
+                                  navigate(`/customer/bookings/${booking.id}#balance`)
+                                }
+                              >
+                                Thanh toán 70%
+                              </Button>
+                            )}
+
+                            {booking.status === BOOKING_STATUS.COMPLETED && (
+                              <Button
+                                type="button"
+                                variant={
+                                  balanceState.hasUnpaidBalance
+                                    ? 'secondary'
+                                    : 'primary'
+                                }
+                                size="sm"
+                                leftIcon={<Star className="w-4 h-4" aria-hidden="true" />}
+                                onClick={() =>
+                                  navigate(`/customer/bookings/${booking.id}#review`)
+                                }
+                              >
+                                Đánh giá
+                              </Button>
+                            )}
+
+                            {booking.providerId && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={isChatLoading}
+                                leftIcon={
+                                  isChatLoading ? (
+                                    <Loader2
+                                      className="w-4 h-4 animate-spin"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <MessageCircle
+                                      className="w-4 h-4"
+                                      aria-hidden="true"
+                                    />
+                                  )
+                                }
+                                onClick={() => handleOpenChat(booking)}
+                              >
+                                Nhắn tin
+                              </Button>
+                            )}
+
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              leftIcon={<Eye className="w-4 h-4" aria-hidden="true" />}
+                              onClick={() => navigate(`/customer/bookings/${booking.id}`)}
+                            >
+                              Chi tiết
+                            </Button>
+                          </div>
+
+                          {policy.canCancel && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={<Ban className="w-4 h-4" aria-hidden="true" />}
+                              onClick={() => setCancellingBooking(booking)}
+                              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                            >
+                              Hủy đơn
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </SpotlightCard>
@@ -593,7 +1108,7 @@ export const CustomerBookingsPage = () => {
               )
             })}
 
-            {pageData.totalPages > 1 && (
+            {!trimmedKeyword && pageData.totalPages > 1 && (
               <div className="nestify-card overflow-hidden">
                 <Pagination
                   page={pageData.page}

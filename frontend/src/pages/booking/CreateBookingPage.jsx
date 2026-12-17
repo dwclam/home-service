@@ -11,16 +11,22 @@ import {
   ArrowLeft,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   Plus,
   Star,
   Search,
   X,
+  ShieldCheck,
+  CreditCard,
+  RotateCcw,
+  CheckCircle2,
 } from 'lucide-react'
 
 import {
   searchCustomerServices,
   getCustomerServiceDetail,
   getCustomerServiceAvailableSlots,
+  formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
 import { getCustomerAddresses } from '../../features/customer/addressApi'
 import { createBookingSchema } from '../../features/booking/schemas'
@@ -90,6 +96,28 @@ const formatTime24h = (dateOrIso) => {
   const date = dateOrIso instanceof Date ? dateOrIso : new Date(dateOrIso)
   if (Number.isNaN(date.getTime())) return ''
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+const normalizeCityKey = (value) => {
+  if (!value) return ''
+  const stripped = String(value)
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\b(tp\.?|thanh pho|tinh)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+  if (stripped === 'hcm' || stripped === 'tphcm' || stripped === 'sai gon') {
+    return 'ho chi minh'
+  }
+  if (stripped === 'hn') {
+    return 'ha noi'
+  }
+  if (stripped === 'dn') {
+    return 'da nang'
+  }
+  return stripped
 }
 
 const groupAvailableSlotsByDate = (availableSlots = []) => {
@@ -548,14 +576,44 @@ export const CreateBookingPage = () => {
       const start = new Date(`${watchDate}T${watchTime}:00`)
       if (Number.isNaN(start.getTime())) return null
       const end = new Date(start.getTime() + effectiveDuration * 60 * 1000)
+      const startTimeStr = formatTime24h(start)
+      const endTimeStr = formatTime24h(end)
+      const dateStr = formatDateVi(toLocalDateKey(start))
       return {
-        startStr: `${formatTime24h(start)} ngày ${formatDateVi(toLocalDateKey(start))}`,
-        endStr: formatTime24h(end),
+        startTimeStr,
+        endTimeStr,
+        dateStr,
+        timeRangeStr: `${startTimeStr} – ${endTimeStr}`,
+        durationLabel: formatDurationVi(effectiveDuration) || `${effectiveDuration} phút`,
+        startStr: `${startTimeStr} – ${endTimeStr} ngày ${dateStr}`,
+        endStr: endTimeStr,
       }
     } catch {
       return null
     }
   }, [watchDate, watchTime, selectedService, effectiveDuration])
+
+  const providerCity = useMemo(
+    () =>
+      (slotsData?.provider?.city || selectedService?.providerCity || '').trim(),
+    [slotsData, selectedService]
+  )
+
+  const isCityMismatch = useMemo(() => {
+    const enteredCity = (watchCity || '').trim()
+    if (!providerCity || !enteredCity) return false
+    return normalizeCityKey(providerCity) !== normalizeCityKey(enteredCity)
+  }, [providerCity, watchCity])
+
+  const matchingSavedAddress = useMemo(() => {
+    if (!providerCity || savedAddresses.length === 0) return null
+    const targetKey = normalizeCityKey(providerCity)
+    return (
+      savedAddresses.find(
+        (addr) => normalizeCityKey(addr.city) === targetKey
+      ) || null
+    )
+  }, [providerCity, savedAddresses])
 
   const pricing = useMemo(() => {
     const total = Number(
@@ -1084,6 +1142,25 @@ export const CreateBookingPage = () => {
                     />
                   </FormField>
                 </div>
+
+                {appointmentRange && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-primary-200 bg-[#f4f8ff] px-3.5 py-2.5 text-xs">
+                    <span className="inline-flex items-center gap-2 font-semibold text-primary-900 tabular-nums">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 text-primary-600"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Khung giờ dự kiến: {appointmentRange.timeRangeStr} ·{' '}
+                        {appointmentRange.dateStr}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/90 border border-primary-100 px-2 py-0.5 font-semibold text-primary-700 tabular-nums">
+                      <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {appointmentRange.durationLabel}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Bước 3: Địa chỉ & Người nhận */}
@@ -1107,6 +1184,72 @@ export const CreateBookingPage = () => {
                   )}
                 </div>
 
+                {isCityMismatch && (
+                  <div
+                    role="alert"
+                    className="rounded-[8px] border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-950 space-y-2.5"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1 leading-relaxed">
+                        <p className="font-semibold text-amber-950">
+                          Địa chỉ đang nằm ngoài khu vực phục vụ của nhà cung cấp
+                        </p>
+                        <p className="text-amber-900/90">
+                          Nhà cung cấp này phục vụ tại{' '}
+                          <strong className="font-semibold text-amber-950">
+                            {providerCity}
+                          </strong>
+                          , trong khi địa chỉ bạn chọn thuộc{' '}
+                          <strong className="font-semibold text-amber-950">
+                            {watchCity.trim()}
+                          </strong>
+                          . Vui lòng chọn địa chỉ tại {providerCity} để tránh đơn bị từ chối.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pl-6">
+                      {matchingSavedAddress ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSavedAddress(matchingSavedAddress)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-700 cursor-pointer"
+                        >
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            Chọn địa chỉ tại {providerCity} ({matchingSavedAddress.label})
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedAddressId(null)
+                            setValue('city', providerCity, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
+                          }}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-amber-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-amber-700 cursor-pointer"
+                        >
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Đổi khu vực sang {providerCity}</span>
+                        </button>
+                      )}
+                      <Link
+                        to={`/services?city=${encodeURIComponent(watchCity.trim())}`}
+                        className="inline-flex h-8 items-center rounded-[6px] border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100/60"
+                      >
+                        Tìm dịch vụ tại {watchCity.trim()}
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
                 {savedAddresses.length > 0 && (
                   <div className="space-y-2.5 pb-4 border-b border-[#edf3fc]">
                     <div className="flex items-center justify-between gap-2">
@@ -1125,6 +1268,12 @@ export const CreateBookingPage = () => {
                       {savedAddresses.map((addr) => {
                         const isSelected =
                           Number(selectedAddressId) === Number(addr.id)
+                        const isOutsideProviderCity = Boolean(
+                          providerCity &&
+                            addr.city &&
+                            normalizeCityKey(addr.city) !==
+                              normalizeCityKey(providerCity)
+                        )
                         const fullAddress = [
                           addr.addressLine,
                           addr.ward,
@@ -1141,7 +1290,9 @@ export const CreateBookingPage = () => {
                             aria-pressed={isSelected}
                             className={`p-3.5 text-left rounded-[6px] border transition-[border-color,background-color,transform] duration-150 active:scale-[0.99] cursor-pointer space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
                               isSelected
-                                ? 'nestify-slot-selected border-primary-600 bg-[#f4f8ff] ring-1 ring-primary-500/35'
+                                ? isOutsideProviderCity
+                                  ? 'nestify-slot-selected border-amber-500 bg-amber-50/70 ring-1 ring-amber-400/40'
+                                  : 'nestify-slot-selected border-primary-600 bg-[#f4f8ff] ring-1 ring-primary-500/35'
                                 : 'border-[#dce7f5] bg-white hover:border-primary-300 hover:bg-[#f8fbff]'
                             }`}
                           >
@@ -1149,13 +1300,20 @@ export const CreateBookingPage = () => {
                               <span className="text-xs font-bold text-ink truncate">
                                 {addr.label}
                               </span>
-                              {addr.isDefault && (
-                                <StatusText
-                                  icon={Star}
-                                  label="Mặc định"
-                                  tone="primary"
-                                />
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isOutsideProviderCity && (
+                                  <span className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    Khác khu vực
+                                  </span>
+                                )}
+                                {addr.isDefault && (
+                                  <StatusText
+                                    icon={Star}
+                                    label="Mặc định"
+                                    tone="primary"
+                                  />
+                                )}
+                              </div>
                             </div>
                             <p className="text-xs text-neutral-700 truncate">
                               {addr.recipientName} ·{' '}
@@ -1340,17 +1498,25 @@ export const CreateBookingPage = () => {
                 {appointmentRange && (
                   <div
                     key={appointmentRange.startStr}
-                    className="nestify-value-tick border-t border-[#edf3fc] pt-4 text-xs space-y-1.5"
+                    className="nestify-value-tick border-t border-[#edf3fc] pt-4 text-xs space-y-2"
                   >
-                    <div className="flex items-center gap-1.5 text-neutral-700">
-                      <Clock
-                        className="w-3.5 h-3.5 text-primary-500 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="text-neutral-500">Giờ hẹn bắt đầu:</span>
-                      <strong className="text-primary-700 tabular-nums">
-                        {appointmentRange.startStr}
+                    <div className="flex items-center justify-between gap-2 text-neutral-700">
+                      <span className="inline-flex items-center gap-1.5 text-neutral-500">
+                        <Clock
+                          className="w-3.5 h-3.5 text-primary-500 shrink-0"
+                          aria-hidden="true"
+                        />
+                        Khung giờ hẹn
+                      </span>
+                      <strong className="text-primary-700 tabular-nums text-right">
+                        {appointmentRange.timeRangeStr} · {appointmentRange.dateStr}
                       </strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-neutral-600">
+                      <span className="text-neutral-500">Thời lượng dự kiến</span>
+                      <span className="font-semibold text-ink tabular-nums">
+                        {appointmentRange.durationLabel}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1381,17 +1547,49 @@ export const CreateBookingPage = () => {
                   </div>
                 </div>
 
-                {/* Soft blue policy callout */}
-                <div className="nestify-note p-4 text-xs text-neutral-700 leading-relaxed space-y-1.5">
-                  <p className="font-semibold text-primary-900">
-                    Lưu ý chính sách đặt cọc
-                  </p>
-                  <p>
-                    • Sau khi nhà cung cấp chấp nhận đơn, đặt cọc 30% (
-                    <strong className="tabular-nums text-ink">{formatVnd(pricing.deposit)}</strong>).
-                  </p>
-                  <p>• Nhà cung cấp từ chối hoặc hủy đơn: hoàn 100% tiền cọc.</p>
-                  <p>• Khách hủy trước giờ hẹn từ 30 phút: hoàn 50% tiền cọc.</p>
+                {/* Khối Cam kết bảo vệ Nestify (Trust Box) ngay trên CTA chính */}
+                <div className="rounded-[8px] border border-[#dce7f5] bg-[#f7faff] p-4 space-y-2.5 text-xs text-neutral-700">
+                  <div className="flex items-center gap-2 font-bold text-primary-900">
+                    <ShieldCheck
+                      className="h-4 w-4 shrink-0 text-primary-600"
+                      aria-hidden="true"
+                    />
+                    <span>Cam kết bảo vệ Nestify</span>
+                  </div>
+                  <ul className="space-y-2 leading-relaxed">
+                    <li className="flex items-start gap-2">
+                      <CreditCard
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-600"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Chỉ đặt cọc 30% (
+                        <strong className="tabular-nums text-ink">
+                          {formatVnd(pricing.deposit)}
+                        </strong>
+                        ) qua VNPay <strong>sau khi đối tác nhận đơn</strong>.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <RotateCcw
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Hoàn <strong>100%</strong> nếu đối tác hủy đơn; hoàn{' '}
+                        <strong>50% tiền cọc</strong> nếu bạn hủy trước giờ hẹn từ 30 phút.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Đối tác đã kiểm duyệt hồ sơ, lưu biên lai điện tử & hỗ trợ khiếu nại trực tiếp.
+                      </span>
+                    </li>
+                  </ul>
                 </div>
 
                 <div className="pt-1">

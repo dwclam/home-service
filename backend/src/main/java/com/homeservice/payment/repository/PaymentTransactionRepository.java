@@ -219,4 +219,21 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
            "  )" +
            ")")
     boolean hasUnresolvedRefundObligationByBookingId(@Param("bookingId") Long bookingId);
+
+    @Query("SELECT COALESCE(SUM(p.receivedAmountVnd), 0) FROM PaymentTransaction p " +
+           "WHERE p.booking.customer.id = :customerId " +
+           "AND p.status = com.homeservice.payment.enums.PaymentStatus.SUCCEEDED")
+    long sumSucceededReceivedAmountByCustomerId(@Param("customerId") Long customerId);
+
+    @Query("SELECT COUNT(p) FROM PaymentTransaction p " +
+           "WHERE p.booking.customer.id = :customerId " +
+           "AND p.status IN :statuses")
+    long countByCustomerIdAndStatusIn(
+            @Param("customerId") Long customerId,
+            @Param("statuses") Collection<PaymentStatus> statuses
+    );
+
+    @Query("SELECT COUNT(p) FROM PaymentTransaction p " +
+           "WHERE p.booking.customer.id = :customerId")
+    long countByCustomerId(@Param("customerId") Long customerId);
 }

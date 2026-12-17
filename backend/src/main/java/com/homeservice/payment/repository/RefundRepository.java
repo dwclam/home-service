@@ -42,4 +42,21 @@ public interface RefundRepository extends JpaRepository<Refund, Long>, JpaSpecif
               AND r.status = com.homeservice.payment.enums.RefundStatus.SUCCEEDED
             """)
     long sumSucceededSettledAmountByBookingId(@Param("bookingId") Long bookingId);
+
+    @Query("""
+            SELECT COALESCE(SUM(r.settledAmountVnd), 0) FROM Refund r
+            WHERE r.paymentTransaction.booking.customer.id = :customerId
+              AND r.status = com.homeservice.payment.enums.RefundStatus.SUCCEEDED
+            """)
+    long sumSucceededSettledAmountByCustomerId(@Param("customerId") Long customerId);
+
+    @Query("""
+            SELECT COUNT(r) FROM Refund r
+            WHERE r.paymentTransaction.booking.customer.id = :customerId
+              AND r.status IN (
+                com.homeservice.payment.enums.RefundStatus.PENDING,
+                com.homeservice.payment.enums.RefundStatus.UNKNOWN
+              )
+            """)
+    long countOpenRefundsByCustomerId(@Param("customerId") Long customerId);
 }

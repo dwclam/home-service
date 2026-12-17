@@ -572,6 +572,61 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
     }
 
     @Test
+    void customerPaymentListSupportsKeywordSearchAndSummaryTotals() throws Exception {
+        BookingDetailResponse firstBooking = pendingBooking(customer, 4);
+        BookingDetailResponse secondBooking = pendingBooking(customer, 8);
+        BookingDetailResponse foreignBooking = pendingBooking(otherCustomer, 12);
+
+        PaymentTransaction paid = seedPayment(firstBooking.getId(), PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 300_000L, 150_000L, RefundReason.CANCEL_POLICY);
+        PaymentTransaction pending = seedPayment(secondBooking.getId(), PaymentKind.BALANCE, PaymentStatus.PENDING,
+                null, null, null, null);
+        seedPayment(foreignBooking.getId(), PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 900_000L, 0L, null);
+        seedRefund(paid, RefundStatus.SUCCEEDED, 150_000L);
+        seedRefund(paid, RefundStatus.PENDING, null);
+
+        // Search by bookingCode (case-insensitive)
+        MvcResult byCode = mvc.perform(customerPaymentList(customer)
+                        .param("keyword", firstBooking.getBookingCode().toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].serviceTitle").value(firstBooking.getServiceTitle()))
+                .andReturn();
+        assertThat(responseIds(byCode)).containsExactly(paid.getId());
+
+        // Search by merchantReference
+        MvcResult byRef = mvc.perform(customerPaymentList(customer)
+                        .param("keyword", pending.getMerchantReference()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andReturn();
+        assertThat(responseIds(byRef)).containsExactly(pending.getId());
+
+        // Foreign customer bookingCode must NEVER leak
+        mvc.perform(customerPaymentList(customer)
+                        .param("keyword", foreignBooking.getBookingCode()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+
+        // Summary endpoint returns strictly customer-scoped totals without gateway calls
+        mvc.perform(get("/api/v1/customer/payments/summary")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalPaidVnd").value(300_000))
+                .andExpect(jsonPath("$.data.totalRefundedVnd").value(150_000))
+                .andExpect(jsonPath("$.data.pendingPaymentCount").value(1))
+                .andExpect(jsonPath("$.data.pendingRefundCount").value(1))
+                .andExpect(jsonPath("$.data.totalTransactionCount").value(2));
+
+        mvc.perform(get("/api/v1/customer/payments/summary")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(providerAccount)))
+                .andExpect(status().isForbidden());
+
+        assertThat(queryCalls.get()).isZero();
+    }
+
+    @Test
     void customerBookingCreateAndCancelHideInternalSettlementFieldsButPreserveAmountsAndRefundPolicy() throws Exception {
         // @Future uses the validation clock; keep the request in the real future as well as the service Clock.
         now = Instant.now();

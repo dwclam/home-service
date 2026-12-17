@@ -28,6 +28,8 @@ import {
   getPublicCategoryTree,
   searchCustomerServices,
 } from '../features/catalog/customerCatalogApi'
+import { ServiceCardMedia } from '../features/catalog/components/ServiceCardMedia'
+import { ServiceTrustBadge } from '../features/catalog/components/ServiceTrustBadge'
 import { ScrollReveal } from './ui/ScrollReveal'
 import { SpotlightCard } from './motion/MotionPrimitives'
 
@@ -113,7 +115,7 @@ const BOOKING_STEPS = [
     previewRows: [
       { label: 'Tiền cọc giữ chỗ (30%)', meta: '105.000 đ', active: true },
       { label: 'Phần còn lại sau hoàn thành', meta: '245.000 đ', active: false },
-      { label: 'Cổng thanh toán', meta: 'VNPay Sandbox', active: false },
+      { label: 'Cổng thanh toán', meta: 'VNPay / QR Ngân hàng', active: false },
     ],
     previewFoot: 'Nhà cung cấp hủy đột xuất được hoàn 100% tiền đã thanh toán',
   },
@@ -210,37 +212,6 @@ function SectionHeading({ title, subtitle, href, to, centered = false }) {
   )
 }
 
-function ServiceCardMedia({ service }) {
-  const imageSrc =
-    service.thumbnailUrl ||
-    service.image ||
-    service.images?.[0]?.imageUrl ||
-    ''
-  const [failedSrc, setFailedSrc] = useState('')
-  const showImage = Boolean(imageSrc) && failedSrc !== imageSrc
-
-  if (!showImage) {
-    return null
-  }
-
-  return (
-    <Link
-      to={`/services/${service.id}`}
-      tabIndex={-1}
-      aria-hidden="true"
-      className="nestify-media-frame block aspect-[16/10] w-full border-b border-[#edf3fc] bg-[#f4f8ff]"
-    >
-      <img
-        src={imageSrc}
-        alt=""
-        loading="lazy"
-        onError={() => setFailedSrc(imageSrc)}
-        className="nestify-media-img h-full w-full object-cover"
-      />
-    </Link>
-  )
-}
-
 export function WhyChooseNestify() {
   const { isAuthenticated, account } = useAuthStore()
   const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
@@ -291,11 +262,9 @@ export function WhyChooseNestify() {
 }
 
 export function Categories() {
-  const { isAuthenticated } = useAuthStore()
   const [categories, setCategories] = useState([])
 
   useEffect(() => {
-    if (!isAuthenticated) return
     let isMounted = true
 
     getPublicCategoryTree()
@@ -311,9 +280,9 @@ export function Categories() {
     return () => {
       isMounted = false
     }
-  }, [isAuthenticated])
+  }, [])
 
-  if (!isAuthenticated || categories.length === 0) {
+  if (categories.length === 0) {
     return null
   }
 
@@ -361,15 +330,12 @@ export function Categories() {
 }
 
 export function FeaturedServices() {
-  const { isAuthenticated, account } = useAuthStore()
-  const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
   const [services, setServices] = useState([])
 
   useEffect(() => {
-    if (!isCustomer) return
     let isMounted = true
 
-    searchCustomerServices({ sort: 'NEWEST', page: 0, size: 6 })
+    searchCustomerServices({ sort: 'POPULAR_DESC', page: 0, size: 6 })
       .then((res) => {
         if (isMounted) {
           setServices(res?.items || [])
@@ -382,9 +348,9 @@ export function FeaturedServices() {
     return () => {
       isMounted = false
     }
-  }, [isCustomer])
+  }, [])
 
-  if (!isCustomer || services.length === 0) {
+  if (services.length === 0) {
     return null
   }
 
@@ -396,8 +362,8 @@ export function FeaturedServices() {
       <div className={container}>
         <ScrollReveal>
           <SectionHeading
-            title="Dịch vụ mới nhất"
-            subtitle="Giá niêm yết rõ ràng — xem lịch rảnh và đặt ngay trên từng gói."
+            title="Dịch vụ phổ biến"
+            subtitle="Được nhiều khách hàng lựa chọn — giá niêm yết rõ ràng, xem lịch rảnh trực tiếp."
             to="/services"
           />
         </ScrollReveal>
@@ -409,7 +375,7 @@ export function FeaturedServices() {
                 topAccent
                 className="group flex h-full flex-col overflow-hidden"
               >
-                <ServiceCardMedia service={service} />
+                <ServiceCardMedia service={service} serviceId={service.id} />
 
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="space-y-2.5">
@@ -427,6 +393,8 @@ export function FeaturedServices() {
                         {service.title}
                       </Link>
                     </h3>
+
+                    <ServiceTrustBadge service={service} />
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-500">
                       <Link

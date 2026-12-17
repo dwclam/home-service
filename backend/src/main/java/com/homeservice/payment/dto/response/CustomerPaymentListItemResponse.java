@@ -11,6 +11,7 @@ public class CustomerPaymentListItemResponse extends CustomerPaymentHistoryItemR
 
     private Long bookingId;
     private String bookingCode;
+    private String serviceTitle;
     private BookingStatus bookingStatus;
     private boolean hasPendingRefund;
 }

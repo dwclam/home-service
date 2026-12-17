@@ -3,6 +3,7 @@ package com.homeservice.payment.dto.request;
 import com.homeservice.payment.enums.PaymentKind;
 import com.homeservice.payment.enums.PaymentStatus;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,6 +17,10 @@ public class CustomerPaymentSearchFilter {
 
     @Positive(message = "Booking ID phải là số nguyên dương.")
     private Long bookingId;
+
+    @Size(max = 100, message = "Từ khóa tìm kiếm tối đa 100 ký tự.")
+    private String keyword;
+
     private PaymentKind kind;
     private PaymentStatus status;
 

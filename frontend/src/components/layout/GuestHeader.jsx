@@ -95,8 +95,7 @@ export function GuestHeader() {
               {heroServices.map(({ title }) => (
                 <Link
                   key={title}
-                  to="/login"
-                  state={{ from: `/services?keyword=${encodeURIComponent(title.toLowerCase())}` }}
+                  to={`/services?keyword=${encodeURIComponent(title.toLowerCase())}`}
                   className="rounded-[6px] px-3 py-3 hover:bg-primary-50 hover:text-primary-600 focus-visible:bg-primary-50 transition-colors"
                 >
                   {title}

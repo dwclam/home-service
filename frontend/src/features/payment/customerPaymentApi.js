@@ -223,6 +223,10 @@ export const getCustomerPayments = async (filter = {}, signal) => {
     }
   }
 
+  if (typeof filter.keyword === 'string' && filter.keyword.trim() !== '') {
+    params.keyword = filter.keyword.trim()
+  }
+
   if (filter.kind === 'DEPOSIT' || filter.kind === 'BALANCE') {
     params.kind = filter.kind
   }
@@ -249,6 +253,22 @@ export const getCustomerPayments = async (filter = {}, signal) => {
     size: unwrapped?.size ?? params.size,
     totalElements: unwrapped?.totalElements ?? items.length,
     totalPages: unwrapped?.totalPages ?? 0,
+  }
+}
+
+/**
+ * Lấy thống kê tổng quan thanh toán & hoàn tiền của khách hàng (chỉ đọc, không gọi VNPay).
+ * Endpoint: GET /api/v1/customer/payments/summary
+ */
+export const getCustomerPaymentSummary = async (signal) => {
+  const response = await http.get('/v1/customer/payments/summary', { signal })
+  const unwrapped = unwrapResponse(response.data)
+  return {
+    totalPaidVnd: Number(unwrapped?.totalPaidVnd ?? 0),
+    totalRefundedVnd: Number(unwrapped?.totalRefundedVnd ?? 0),
+    pendingPaymentCount: Number(unwrapped?.pendingPaymentCount ?? 0),
+    pendingRefundCount: Number(unwrapped?.pendingRefundCount ?? 0),
+    totalTransactionCount: Number(unwrapped?.totalTransactionCount ?? 0),
   }
 }
 
