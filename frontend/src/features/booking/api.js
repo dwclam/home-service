@@ -224,6 +224,9 @@ export const getMyProviderBookings = async ({
         item.bookingCode?.toLowerCase().includes(kw) ||
         item.serviceTitle?.toLowerCase().includes(kw) ||
         item.recipientName?.toLowerCase().includes(kw) ||
+        item.recipientPhone?.toLowerCase().includes(kw) ||
+        item.addressLine?.toLowerCase().includes(kw) ||
+        item.ward?.toLowerCase().includes(kw) ||
         item.city?.toLowerCase().includes(kw)
     )
   }
