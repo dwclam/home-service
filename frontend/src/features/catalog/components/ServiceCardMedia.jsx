@@ -132,13 +132,13 @@ export function ServiceCardMedia({
         )}
 
         {showCategoryBadge && service.categoryName && (
-          <span className="pointer-events-none absolute top-2 left-2 max-w-[68%] truncate rounded-md bg-white/92 px-2 py-0.5 text-[11px] font-semibold text-ink shadow-2xs backdrop-blur-xs">
+          <span className="pointer-events-none absolute top-2 left-2 max-w-[68%] truncate rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-ink shadow-xs backdrop-blur-sm">
             {service.categoryName}
           </span>
         )}
 
         {durationLabel && (
-          <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/72 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs tabular-nums shadow-2xs">
+          <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/75 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm tabular-nums shadow-xs">
             <Clock className="h-3 w-3 shrink-0" />
             <span>{durationLabel}</span>
           </span>

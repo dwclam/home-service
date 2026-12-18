@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ImagePlus, Loader2, X } from 'lucide-react'
+import {
+  CreditCard,
+  HelpCircle,
+  ImagePlus,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { createComplaintSchema } from '../schemas'
@@ -21,8 +31,45 @@ import { FormField } from '../../../components/ui/FormField'
 
 const MAX_EVIDENCE_IMAGES = 3
 
+const CATEGORY_CARDS = [
+  {
+    value: COMPLAINT_CATEGORY.SERVICE,
+    label: COMPLAINT_CATEGORY_LABELS[COMPLAINT_CATEGORY.SERVICE],
+    hint: 'Thợ trễ, chất lượng dịch vụ',
+    icon: Wrench,
+    suggestions: [
+      'Thợ đến muộn / không đúng giờ hẹn',
+      'Chất lượng dịch vụ chưa đạt yêu cầu',
+      'Cần hỗ trợ can thiệp đơn đang thực hiện',
+    ],
+  },
+  {
+    value: COMPLAINT_CATEGORY.PAYMENT,
+    label: COMPLAINT_CATEGORY_LABELS[COMPLAINT_CATEGORY.PAYMENT],
+    hint: 'Hoàn cọc, lỗi giao dịch VNPay',
+    icon: CreditCard,
+    suggestions: [
+      'Chưa nhận được tiền hoàn cọc',
+      'VNPay đã trừ tiền nhưng đơn chưa cập nhật',
+      'Thắc mắc về khoản thanh toán 70%',
+    ],
+  },
+  {
+    value: COMPLAINT_CATEGORY.OTHER,
+    label: COMPLAINT_CATEGORY_LABELS[COMPLAINT_CATEGORY.OTHER],
+    hint: 'Tài khoản, góp ý hệ thống',
+    icon: HelpCircle,
+    suggestions: [
+      'Cần hỗ trợ về tài khoản cá nhân',
+      'Góp ý cải thiện dịch vụ Nestify',
+    ],
+  },
+]
+
 const CreateComplaintModalBody = ({
   defaultBookingId = '',
+  defaultCategory = COMPLAINT_CATEGORY.SERVICE,
+  defaultSubject = '',
   onClose,
   onSubmitComplaint,
 }) => {
@@ -30,6 +77,12 @@ const CreateComplaintModalBody = ({
   const [recentBookings, setRecentBookings] = useState([])
   const [attachmentUrls, setAttachmentUrls] = useState([])
   const [isUploadingImage, setIsUploadingImage] = useState(false)
+
+  const safeDefaultCategory = Object.values(COMPLAINT_CATEGORY).includes(
+    defaultCategory
+  )
+    ? defaultCategory
+    : COMPLAINT_CATEGORY.SERVICE
 
   const {
     register,
@@ -40,14 +93,20 @@ const CreateComplaintModalBody = ({
   } = useForm({
     resolver: zodResolver(createComplaintSchema),
     defaultValues: {
-      category: COMPLAINT_CATEGORY.SERVICE,
+      category: safeDefaultCategory,
       bookingId: defaultBookingId ? String(defaultBookingId) : '',
-      subject: '',
+      subject: defaultSubject || '',
       description: '',
     },
   })
 
+  const selectedCategory = useWatch({ control, name: 'category' }) || safeDefaultCategory
+  const selectedBookingId = useWatch({ control, name: 'bookingId' }) || ''
+  const subjectValue = useWatch({ control, name: 'subject' }) || ''
   const descriptionValue = useWatch({ control, name: 'description' }) || ''
+
+  const activeCategoryMeta =
+    CATEGORY_CARDS.find((c) => c.value === selectedCategory) || CATEGORY_CARDS[0]
 
   useEffect(() => {
     let isMounted = true
@@ -67,13 +126,18 @@ const CreateComplaintModalBody = ({
   }, [])
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && !isSubmitting && !isUploadingImage) {
         onClose?.()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isSubmitting, isUploadingImage, onClose])
 
   // Chọn lại đơn mặc định sau khi danh sách <option> đơn hàng đã mount xong vào DOM
@@ -136,9 +200,9 @@ const CreateComplaintModalBody = ({
     })
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs font-sans overscroll-contain"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-ink/50 backdrop-blur-sm font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-complaint-modal-title"
@@ -152,19 +216,25 @@ const CreateComplaintModalBody = ({
         }
       }}
     >
-      <div className="nestify-modal-pop bg-white border border-[#dce7f5] rounded-[8px] shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden overscroll-contain">
-        <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between shrink-0">
-          <h3
-            id="create-complaint-modal-title"
-            className="text-[17px] font-semibold text-ink"
-          >
-            Tạo yêu cầu hỗ trợ
-          </h3>
+      <div className="nestify-modal-pop bg-white border border-[#dce7f5] rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden overscroll-contain">
+        {/* Header */}
+        <div className="px-5 py-4 sm:px-6 border-b border-[#edf3fc] flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h3
+              id="create-complaint-modal-title"
+              className="font-display text-base sm:text-lg font-bold text-ink"
+            >
+              Gửi yêu cầu hỗ trợ &amp; khiếu nại
+            </h3>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              Đội ngũ Nestify phản hồi trong 2–4 giờ làm việc
+            </p>
+          </div>
           <button
             type="button"
             disabled={isSubmitting || isUploadingImage}
             onClick={onClose}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:bg-neutral-100 hover:text-ink cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
             aria-label="Đóng hộp thoại"
           >
             <X className="w-5 h-5" />
@@ -173,25 +243,63 @@ const CreateComplaintModalBody = ({
 
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="p-6 space-y-4 overflow-y-auto"
+          className="p-5 sm:p-6 space-y-4 overflow-y-auto"
         >
-          <FormField
-            label="Danh mục hỗ trợ"
-            htmlFor="complaint-category"
-            required
-            error={errors.category?.message}
-          >
-            <Select id="complaint-category" {...register('category')}>
-              {Object.entries(COMPLAINT_CATEGORY_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+          {/* Chọn danh mục bằng 3 thẻ trực quan */}
+          <input type="hidden" {...register('category')} />
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-neutral-700">
+              Chọn nhóm vấn đề <span className="text-red-500">*</span>
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {CATEGORY_CARDS.map((cat) => {
+                const Icon = cat.icon
+                const isSelected = selectedCategory === cat.value
+                return (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    onClick={() =>
+                      setValue('category', cat.value, { shouldValidate: true })
+                    }
+                    className={`flex sm:flex-col items-center sm:items-start gap-2.5 sm:gap-1.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-primary-500 bg-primary-50/75 ring-1 ring-primary-500/20'
+                        : 'border-[#dce7f5] bg-white hover:border-primary-300 hover:bg-[#f8fbff]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                        isSelected
+                          ? 'bg-primary-600 text-white'
+                          : 'bg-[#f1f6ff] text-primary-600'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-xs font-bold leading-snug ${
+                          isSelected ? 'text-primary-800' : 'text-ink'
+                        }`}
+                      >
+                        {cat.label}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 truncate sm:whitespace-normal leading-tight mt-0.5">
+                        {cat.hint}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            {errors.category?.message && (
+              <p className="text-xs text-red-600">{errors.category.message}</p>
+            )}
+          </div>
 
           <FormField
-            label="Đơn đặt lịch liên quan"
+            label="Đơn đặt lịch liên quan (khuyến nghị gắn đơn để xử lý nhanh)"
             htmlFor="complaint-booking-id"
             error={errors.bookingId?.message}
           >
@@ -205,18 +313,61 @@ const CreateComplaintModalBody = ({
             </Select>
           </FormField>
 
-          <FormField
-            label="Tiêu đề yêu cầu"
-            htmlFor="complaint-subject"
-            required
-            error={errors.subject?.message}
-          >
-            <Input
-              id="complaint-subject"
-              {...register('subject')}
-              placeholder="Ví dụ: Cần hỗ trợ hoàn tiền đơn đặt lịch..."
-            />
-          </FormField>
+          {selectedBookingId && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-xs text-emerald-900">
+              <ShieldCheck
+                className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                Khi gắn đơn đặt lịch, khoản đối soát của đơn này sẽ được{' '}
+                <strong>tự động tạm giữ</strong> để bảo vệ quyền lợi của bạn cho
+                tới khi yêu cầu được giải quyết.
+              </p>
+            </div>
+          )}
+
+          {/* Tiêu đề + Chip gợi ý 1 chạm */}
+          <div className="space-y-2">
+            <FormField
+              label="Tiêu đề yêu cầu"
+              htmlFor="complaint-subject"
+              required
+              error={errors.subject?.message}
+            >
+              <Input
+                id="complaint-subject"
+                {...register('subject')}
+                placeholder="Chọn nhanh gợi ý bên dưới hoặc nhập tiêu đề ngắn gọn..."
+              />
+            </FormField>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeCategoryMeta.suggestions.map((suggestion) => {
+                const isPicked = subjectValue.trim() === suggestion
+                return (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() =>
+                      setValue('subject', suggestion, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      isPicked
+                        ? 'border-primary-500 bg-primary-50 text-primary-700'
+                        : 'border-[#dce7f5] bg-[#f8fbff] text-neutral-600 hover:border-primary-300 hover:text-primary-700'
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3 shrink-0 text-primary-500" />
+                    <span>{suggestion}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
 
           <FormField
             label="Nội dung chi tiết"
@@ -228,8 +379,8 @@ const CreateComplaintModalBody = ({
               id="complaint-description"
               rows={4}
               {...register('description')}
-              placeholder="Mô tả rõ vấn đề bạn gặp phải để bộ phận hỗ trợ xử lý nhanh hơn..."
-              className="w-full rounded-md border border-neutral-200 px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
+              placeholder="Mô tả rõ sự việc, thời điểm phát sinh và mong muốn hỗ trợ của bạn..."
+              className="w-full rounded-lg border border-neutral-200 px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
             />
             <div className="mt-1 flex justify-end text-[11px] text-neutral-400 tabular-nums">
               {descriptionValue.length}/2000
@@ -263,7 +414,7 @@ const CreateComplaintModalBody = ({
                   <img
                     src={url}
                     alt={`Ảnh bằng chứng ${idx + 1}`}
-                    className="h-18 w-20 rounded-lg object-cover border border-[#dce7f5]"
+                    className="h-20 w-24 rounded-xl object-cover border border-[#dce7f5] shadow-xs"
                   />
                   <button
                     type="button"
@@ -282,7 +433,7 @@ const CreateComplaintModalBody = ({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isSubmitting || isUploadingImage}
-                  className="inline-flex h-18 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#c8dbf5] bg-[#f8fbff] text-xs font-medium text-primary-700 transition-colors hover:border-primary-400 hover:bg-[#eef5ff] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-20 w-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#c8dbf5] bg-[#f8fbff] text-xs font-medium text-primary-700 transition-colors hover:border-primary-400 hover:bg-[#eef5ff] disabled:opacity-50 cursor-pointer"
                 >
                   {isUploadingImage ? (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -297,7 +448,7 @@ const CreateComplaintModalBody = ({
             </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-[#edf3fc] flex items-center justify-end gap-2.5">
             <Button
               type="button"
               variant="secondary"
@@ -319,13 +470,16 @@ const CreateComplaintModalBody = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
 export const CreateComplaintModal = ({
   isOpen,
   defaultBookingId = '',
+  defaultCategory = COMPLAINT_CATEGORY.SERVICE,
+  defaultSubject = '',
   onClose,
   onSubmitComplaint,
 }) => {
@@ -333,6 +487,8 @@ export const CreateComplaintModal = ({
   return (
     <CreateComplaintModalBody
       defaultBookingId={defaultBookingId}
+      defaultCategory={defaultCategory}
+      defaultSubject={defaultSubject}
       onClose={onClose}
       onSubmitComplaint={onSubmitComplaint}
     />

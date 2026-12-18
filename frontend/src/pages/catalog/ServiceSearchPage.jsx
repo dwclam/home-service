@@ -417,7 +417,7 @@ export const ServiceSearchPage = () => {
         )}
 
         {/* Thanh tìm kiếm & lọc gọn đúng 1 hàng */}
-        <div className="nestify-section-enter rounded-xl border border-[#e1ebf7] bg-white p-2.5 shadow-[0_2px_10px_-6px_rgba(17,63,142,0.14)]">
+        <div className="nestify-section-enter relative z-30 rounded-xl border border-[#e1ebf7] bg-white p-2.5 shadow-[0_2px_10px_-6px_rgba(17,63,142,0.14)]">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             {/* Ô tìm kiếm */}
             <form
@@ -507,7 +507,7 @@ export const ServiceSearchPage = () => {
                 </button>
 
                 {pricePopoverOpen && (
-                  <div className="nestify-modal-pop absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-72 sm:w-80 rounded-xl border border-[#dce7f5] bg-white p-4 shadow-[0_18px_38px_-14px_rgba(17,63,142,0.24)] space-y-3.5">
+                  <div className="nestify-modal-pop absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-72 sm:w-80 rounded-xl border border-[#dce7f5] bg-white p-4 shadow-[0_18px_38px_-14px_rgba(17,63,142,0.24)] space-y-3.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-ink">
                         Khoảng giá mong muốn

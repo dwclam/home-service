@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   AlertCircle,
+  Check,
   CheckCircle2,
   Lock,
   Loader2,
   ClipboardList,
+  XCircle,
 } from 'lucide-react'
 
 import { useAuthStore } from '../../features/auth/authStore'
@@ -18,6 +20,7 @@ import {
 import { subscribeChatEvents } from '../../lib/chatSocket'
 import {
   BOOKING_STATUS_CONFIG,
+  COMPLAINT_STATUS,
   COMPLAINT_STATUS_CONFIG,
   COMPLAINT_CATEGORY_LABELS,
 } from '../../constants/status'
@@ -72,7 +75,7 @@ export const CustomerComplaintDetailPage = () => {
     },
   })
 
-  // Nhận tin nhắn hỗ trợ realtime qua WebSocket /ws dùng chung (UC39)
+  // Nhận tin nhắn hỗ trợ & cập nhật trạng thái khiếu nại realtime qua WebSocket /ws dùng chung (UC39)
   useEffect(() => {
     if (!complaintId) return undefined
     return subscribeChatEvents({
@@ -83,6 +86,20 @@ export const CustomerComplaintDetailPage = () => {
           event?.message
         ) {
           chatThread.appendExternalMessage(event.message)
+        }
+      },
+      onNotification: (event) => {
+        const notif = event?.notification
+        if (
+          notif?.entityType === 'COMPLAINT' &&
+          String(notif?.entityId) === String(complaintId)
+        ) {
+          getMyComplaintDetail(complaintId)
+            .then((fresh) => {
+              if (fresh) setComplaint(fresh)
+            })
+            .catch(() => {})
+          chatThread.pollNow()
         }
       },
       onReconnect: () => {
@@ -214,6 +231,90 @@ export const CustomerComplaintDetailPage = () => {
               )}
             </div>
           </div>
+
+          {/* Thanh tiến trình xử lý 3 bước (Grab / Shopee style) */}
+          {(() => {
+            const isRejected = complaint.status === COMPLAINT_STATUS.REJECTED
+            const isResolved = complaint.status === COMPLAINT_STATUS.RESOLVED
+            const activeIdx =
+              complaint.status === COMPLAINT_STATUS.OPEN
+                ? 0
+                : complaint.status === COMPLAINT_STATUS.IN_REVIEW
+                  ? 1
+                  : 2
+            const steps = [
+              { key: 'OPEN', label: 'Đã tiếp nhận' },
+              { key: 'IN_REVIEW', label: 'Đang xem xét' },
+              {
+                key: 'FINAL',
+                label: isRejected ? 'Đã từ chối' : 'Đã giải quyết',
+              },
+            ]
+            return (
+              <div
+                aria-label="Tiến độ xử lý yêu cầu hỗ trợ"
+                className="relative py-1"
+              >
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block absolute top-[17px] left-[16%] right-[16%] h-[2px] bg-[#e2ecf9]"
+                >
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      isRejected ? 'bg-red-500' : 'bg-primary-600'
+                    }`}
+                    style={{ width: `${(activeIdx / 2) * 100}%` }}
+                  />
+                </div>
+                <ol className="relative z-10 grid grid-cols-3 gap-2">
+                  {steps.map((step, idx) => {
+                    const isFinalRejected = idx === 2 && isRejected
+                    const isDone =
+                      idx < activeIdx || (idx === 2 && isResolved)
+                    const isCurrent =
+                      idx === activeIdx && !isResolved && !isRejected
+                    return (
+                      <li
+                        key={step.key}
+                        className="flex flex-col items-center text-center gap-1.5"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold tabular-nums ${
+                            isFinalRejected
+                              ? 'border-red-500 bg-red-500 text-white'
+                              : isDone
+                                ? 'border-primary-600 bg-primary-600 text-white'
+                                : isCurrent
+                                  ? 'border-primary-600 bg-white text-primary-700 ring-2 ring-primary-500/20'
+                                  : 'border-[#dce7f5] bg-white text-neutral-400'
+                          }`}
+                        >
+                          {isFinalRejected ? (
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : isDone ? (
+                            <Check className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
+                          ) : (
+                            idx + 1
+                          )}
+                        </span>
+                        <span
+                          className={`text-[11px] leading-tight ${
+                            isFinalRejected
+                              ? 'font-semibold text-red-600'
+                              : isDone || isCurrent
+                                ? 'font-semibold text-ink'
+                                : 'font-medium text-neutral-400'
+                          }`}
+                        >
+                          {step.label}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+            )
+          })()}
 
           {(() => {
             const firstMessageBody = chatThread.messages?.[0]?.body?.trim()
