@@ -636,7 +636,7 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
         }));
         CreateBookingRequest request = CreateBookingRequest.builder()
                 .clientRequestKey(UUID.randomUUID()).providerId(provider.getAccountId()).serviceId(service.getId())
-                .startsAt(now.plus(Duration.ofHours(4))).recipientName("Khach PAY08")
+                .startsAt(now.plus(Duration.ofHours(6))).recipientName("Khach PAY08")
                 .recipientPhone("0912345678").addressLine("So 10 Ta Quang Buu").city("Ha Noi").build();
         MvcResult created = mvc.perform(post("/api/v1/customer/bookings")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)).contentType(MediaType.APPLICATION_JSON)
