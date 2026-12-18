@@ -22,7 +22,11 @@ import {
   MessageCircle,
 } from 'lucide-react'
 
-import { getBookingDetail, cancelBooking } from '../../features/booking/api'
+import {
+  getBookingDetail,
+  cancelBooking,
+  evaluateCancellationPolicy,
+} from '../../features/booking/api'
 import {
   clearBalanceRequestKey,
   clearDepositRequestKey,
@@ -728,7 +732,8 @@ export const BookingDetailPage = () => {
 
   const isPending = booking.status === 'PENDING_PROVIDER'
   const isPendingDeposit = booking.status === 'PENDING_DEPOSIT'
-  const canCancel = ['PENDING_PROVIDER', 'PENDING_DEPOSIT', 'CONFIRMED'].includes(booking.status)
+  const cancelEvaluation = evaluateCancellationPolicy(booking, new Date(depositNowMs))
+  const canCancel = cancelEvaluation.canCancel
   const isCancelled = booking.status === 'CANCELLED'
   const statusBadge = getStatusBadge(booking.status)
   const activeStageIndex = BOOKING_PROGRESS_STAGES.findIndex(
@@ -1311,6 +1316,27 @@ export const BookingDetailPage = () => {
                 Bạn có chắc chắn muốn hủy đơn đặt lịch{' '}
                 <strong className="text-ink">{booking.bookingCode}</strong> không?
               </p>
+
+              {cancelEvaluation.canCancel && (
+                <div
+                  className={`rounded-xl border p-3.5 flex items-start gap-2.5 text-xs leading-relaxed ${
+                    cancelEvaluation.tier === 'LATE_CANCEL'
+                      ? 'bg-red-50 border-red-200 text-red-700'
+                      : cancelEvaluation.tier === 'FULL_REFUND_CANCEL' ||
+                          cancelEvaluation.tier === 'FREE_BEFORE_DEPOSIT'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-sm mb-0.5">
+                      {cancelEvaluation.headline}
+                    </p>
+                    <p>{cancelEvaluation.description}</p>
+                  </div>
+                </div>
+              )}
 
               <FormField
                 label="Lý do hủy đơn (tùy chọn)"

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 
 import { formatDurationVi } from '../customerCatalogApi'
+import { FavoriteButton } from '../../favorites/components/FavoriteButton'
 
 const getCategoryVisual = (categoryName = '', title = '') => {
   const text = `${categoryName} ${title}`.toLowerCase()
@@ -81,7 +82,9 @@ const getCategoryVisual = (categoryName = '', title = '') => {
 export function ServiceCardMedia({
   service,
   serviceId,
+  showFavorite = true,
   showCategoryBadge = true,
+  onFavoriteToggled,
 }) {
   const imageSrc =
     service.thumbnailUrl ||
@@ -144,6 +147,17 @@ export function ServiceCardMedia({
           </span>
         )}
       </Link>
+
+      {showFavorite && serviceId && (
+        <div className="absolute top-2 right-2 z-10">
+          <FavoriteButton
+            type="service"
+            itemId={serviceId}
+            variant="overlay"
+            onToggled={onFavoriteToggled}
+          />
+        </div>
+      )}
     </div>
   )
 }

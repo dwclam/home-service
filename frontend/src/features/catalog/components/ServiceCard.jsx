@@ -17,6 +17,7 @@ export function ServiceCard({
   service,
   hideProvider = false,
   available = true,
+  onFavoriteToggled,
   actionHref,
   actionLabel = 'Đặt ngay',
 }) {
@@ -29,6 +30,7 @@ export function ServiceCard({
       <ServiceCardMedia
         service={service}
         serviceId={serviceId}
+        onFavoriteToggled={onFavoriteToggled}
       />
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">

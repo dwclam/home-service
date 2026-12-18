@@ -4,6 +4,8 @@ import { Toaster } from 'react-hot-toast'
 
 import { router } from './app/router'
 import { useAuthStore } from './features/auth/authStore'
+import { useFavoriteStore } from './features/favorites/favoriteStore'
+import { ROLES } from './constants/roles'
 import { http, clearCsrfToken } from './lib/http'
 import { runWithRefreshLock, subscribeAuthSync } from './lib/authBroadcast'
 import { connectChatSocket, disconnectChatSocket } from './lib/chatSocket'
@@ -13,8 +15,10 @@ import './App.css'
 let bootstrapAuthPromise = null
 
 function App() {
-  const { isAuthenticated, accessToken, setAuth, setInitialized, clearAuth } =
+  const { isAuthenticated, accessToken, account, setAuth, setInitialized, clearAuth } =
     useAuthStore()
+  const loadFavorites = useFavoriteStore((s) => s.loadFavorites)
+  const resetFavorites = useFavoriteStore((s) => s.resetFavorites)
 
   useEffect(() => {
     let isMounted = true
@@ -168,6 +172,27 @@ function App() {
       disconnectChatSocket()
     }
   }, [isAuthenticated, accessToken])
+
+  // Tải danh sách ID dịch vụ & thợ yêu thích 1 lần khi đăng nhập vai trò Khách hàng
+  useEffect(() => {
+    if (
+      isAuthenticated &&
+      accessToken &&
+      account?.id &&
+      account?.accountType === ROLES.CUSTOMER
+    ) {
+      loadFavorites(account.id)
+    } else {
+      resetFavorites()
+    }
+  }, [
+    isAuthenticated,
+    accessToken,
+    account?.id,
+    account?.accountType,
+    loadFavorites,
+    resetFavorites,
+  ])
 
   return (
     <>

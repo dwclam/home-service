@@ -13,6 +13,7 @@ import {
   searchCustomerServices,
 } from '../../features/catalog/customerCatalogApi'
 import { ServiceCard } from '../../features/catalog/components/ServiceCard'
+import { FavoriteButton } from '../../features/favorites/components/FavoriteButton'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
@@ -198,17 +199,24 @@ export const ProviderPublicProfilePage = () => {
             </div>
 
             {(!isAuthenticated || account?.accountType === ROLES.CUSTOMER) && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                isLoading={isOpeningChat}
-                leftIcon={<MessageCircle className="w-4 h-4" aria-hidden="true" />}
-                onClick={handleOpenChat}
-                className="shrink-0"
-              >
-                Nhắn tin
-              </Button>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <FavoriteButton
+                  type="provider"
+                  itemId={provider.accountId || provider.providerId || providerId}
+                  variant="button"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  isLoading={isOpeningChat}
+                  leftIcon={<MessageCircle className="w-4 h-4" aria-hidden="true" />}
+                  onClick={handleOpenChat}
+                  className="shrink-0"
+                >
+                  Nhắn tin
+                </Button>
+              </div>
             )}
           </div>
 

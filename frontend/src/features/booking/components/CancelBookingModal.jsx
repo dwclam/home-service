@@ -117,7 +117,10 @@ export const CancelBookingModal = ({
               className={`p-4 rounded-md border flex items-start gap-3 ${
                 evaluation.tier === 'LATE_CANCEL'
                   ? 'bg-red-50 border-red-200 text-red-700'
-                  : 'bg-amber-50 border-amber-200 text-amber-800'
+                  : evaluation.tier === 'FULL_REFUND_CANCEL' ||
+                      evaluation.tier === 'FREE_BEFORE_DEPOSIT'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-amber-50 border-amber-200 text-amber-800'
               }`}
             >
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />

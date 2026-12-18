@@ -42,20 +42,33 @@ public class BookingPolicyProperties {
     private int platformFeePercent = 20;
 
     /**
-     * Mốc thời gian phân định hủy sớm / sát giờ snapshot (database: bookings.cancel_cutoff_minutes, mặc định: 30 phút).
+     * Mốc thời gian hủy sớm được hoàn 100% tiền cọc snapshot (database: bookings.full_refund_cutoff_minutes, mặc định: 1440 phút = 24 giờ).
      */
     @PositiveOrZero
-    private int cancelCutoffMinutes = 30;
+    private int fullRefundCutoffMinutes = 1440;
 
     /**
-     * Tỷ lệ hoàn cọc khi khách hủy sớm (database: bookings.early_refund_percent, mặc định: 50%).
+     * Tỷ lệ hoàn cọc khi khách hủy trước mốc fullRefundCutoffMinutes (>= 24 giờ, mặc định: 100%).
+     */
+    @Min(0)
+    @Max(100)
+    private int fullRefundPercent = 100;
+
+    /**
+     * Mốc thời gian phân định hủy sớm / sát giờ snapshot (database: bookings.cancel_cutoff_minutes, mặc định: 240 phút = 4 giờ).
+     */
+    @PositiveOrZero
+    private int cancelCutoffMinutes = 240;
+
+    /**
+     * Tỷ lệ hoàn cọc khi khách hủy từ 4 giờ đến dưới 24 giờ trước giờ hẹn (database: bookings.early_refund_percent, mặc định: 50%).
      */
     @Min(0)
     @Max(100)
     private int earlyRefundPercent = 50;
 
     /**
-     * Tỷ lệ hoàn cọc khi khách hủy sát giờ (database: bookings.late_refund_percent, mặc định: 0%).
+     * Tỷ lệ hoàn cọc khi khách hủy sát giờ dưới 4 giờ (database: bookings.late_refund_percent, mặc định: 0%).
      */
     @Min(0)
     @Max(100)

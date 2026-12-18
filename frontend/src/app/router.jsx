@@ -45,6 +45,7 @@ import { CustomerComplaintsPage } from '../pages/customer/CustomerComplaintsPage
 import { CustomerComplaintDetailPage } from '../pages/customer/CustomerComplaintDetailPage'
 import { CustomerProfilePage } from '../pages/customer/CustomerProfilePage'
 import { CustomerAddressesPage } from '../pages/customer/CustomerAddressesPage'
+import { CustomerFavoritesPage } from '../pages/customer/CustomerFavoritesPage'
 import { CustomerMessagesPage } from '../pages/customer/CustomerMessagesPage'
 import { ServiceSearchPage } from '../pages/catalog/ServiceSearchPage'
 import { ServiceDetailPage } from '../pages/catalog/ServiceDetailPage'
@@ -106,6 +107,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
             <CustomerAddressesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'customer/favorites',
+        element: (
+          <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+            <CustomerFavoritesPage />
           </ProtectedRoute>
         ),
       },

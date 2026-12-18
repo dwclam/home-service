@@ -49,6 +49,8 @@ public class BookingDetailResponse {
     private Long balanceAmountVnd;
     private Integer platformFeePercent;
 
+    private Integer fullRefundCutoffMinutes;
+    private Integer fullRefundPercent;
     private Integer cancelCutoffMinutes;
     private Integer earlyRefundPercent;
     private Integer lateRefundPercent;

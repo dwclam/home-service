@@ -76,6 +76,13 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             + "group by b.service.id")
     List<Object[]> aggregateVisibleStatsByServiceIds(@Param("serviceIds") Collection<Long> serviceIds);
 
+    // Thống kê batch điểm sao trung bình & tổng đánh giá VISIBLE theo danh sách providerId (tránh N+1)
+    @Query("select b.provider.accountId, avg(r.rating), count(r) from Review r join r.booking b "
+            + "where b.provider.accountId in :providerIds "
+            + "and r.status = com.homeservice.review.enums.ReviewStatus.VISIBLE "
+            + "group by b.provider.accountId")
+    List<Object[]> aggregateVisibleStatsByProviderIds(@Param("providerIds") Collection<Long> providerIds);
+
     // Đếm đánh giá VISIBLE theo từng mức sao (1..5) cho một gói dịch vụ công khai
     @Query("select r.rating, count(r) from Review r "
             + "where r.booking.service.id = :serviceId "

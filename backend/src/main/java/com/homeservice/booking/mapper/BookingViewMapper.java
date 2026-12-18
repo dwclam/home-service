@@ -107,6 +107,8 @@ public class BookingViewMapper {
         r.setDepositPercent(null);
         r.setDepositAmountVnd(null);
         r.setBalanceAmountVnd(null);
+        r.setFullRefundCutoffMinutes(null);
+        r.setFullRefundPercent(null);
         r.setCancelCutoffMinutes(null);
         r.setEarlyRefundPercent(null);
         r.setLateRefundPercent(null);

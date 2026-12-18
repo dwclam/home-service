@@ -24,8 +24,19 @@ export const generateClientRequestKey = () => {
   })
 }
 
+const formatCutoffLabelVi = (minutes) => {
+  const m = Number(minutes || 0)
+  if (m >= 60 && m % 60 === 0) {
+    return `${m / 60} giờ`
+  }
+  return `${m} phút`
+}
+
 /**
- * Đánh giá điều kiện hủy đơn và tỷ lệ hoàn cọc phía khách hàng (UC11).
+ * Đánh giá điều kiện hủy đơn và tỷ lệ hoàn cọc 3 mốc phía khách hàng (UC11):
+ * - Trước giờ hẹn >= 24 giờ: hoàn 100% tiền cọc
+ * - Trước giờ hẹn từ 4 giờ đến dưới 24 giờ: hoàn 50% tiền cọc
+ * - Dưới 4 giờ trước giờ hẹn: không hoàn tiền cọc (0%)
  */
 export const evaluateCancellationPolicy = (booking, nowDate = new Date()) => {
   if (!booking) {
@@ -38,8 +49,10 @@ export const evaluateCancellationPolicy = (booking, nowDate = new Date()) => {
   const status = booking.status
   const startsAtMs = new Date(booking.startsAt).getTime()
   const nowMs = nowDate.getTime()
-  const cutoffMinutes = booking.cancelCutoffMinutes ?? 30
-  const cutoffMs = startsAtMs - cutoffMinutes * 60 * 1000
+  const fullRefundCutoffMinutes = booking.fullRefundCutoffMinutes ?? 1440
+  const cutoffMinutes = booking.cancelCutoffMinutes ?? 240
+  const fullCutoffMs = startsAtMs - fullRefundCutoffMinutes * 60 * 1000
+  const earlyCutoffMs = startsAtMs - cutoffMinutes * 60 * 1000
   const depositAmount = Number(booking.depositAmountVnd || 0)
 
   if (
@@ -58,7 +71,31 @@ export const evaluateCancellationPolicy = (booking, nowDate = new Date()) => {
   }
 
   if (status === BOOKING_STATUS.CONFIRMED) {
-    if (nowMs <= cutoffMs) {
+    if (nowMs >= startsAtMs) {
+      return {
+        canCancel: false,
+        reasonBlocked:
+          'Đã đến hoặc quá giờ hẹn nên không thể tự hủy. Vui lòng liên hệ bộ phận hỗ trợ Nestify.',
+      }
+    }
+
+    const fullCutoffLabel = formatCutoffLabelVi(fullRefundCutoffMinutes)
+    const earlyCutoffLabel = formatCutoffLabelVi(cutoffMinutes)
+
+    if (nowMs <= fullCutoffMs) {
+      const fullPercent = booking.fullRefundPercent ?? 100
+      const refundAmount = Math.round((depositAmount * fullPercent) / 100)
+      return {
+        canCancel: true,
+        tier: 'FULL_REFUND_CANCEL',
+        refundPercent: fullPercent,
+        estimatedRefundAmountVnd: refundAmount,
+        headline: `Hủy trước ${fullCutoffLabel} — Hoàn ${fullPercent}% tiền cọc`,
+        description: `Bạn đang hủy trước giờ hẹn từ ${fullCutoffLabel} trở lên nên được hoàn toàn bộ ${fullPercent}% tiền cọc (${refundAmount.toLocaleString('vi-VN')} đ).`,
+      }
+    }
+
+    if (nowMs <= earlyCutoffMs) {
       const earlyPercent = booking.earlyRefundPercent ?? 50
       const refundAmount = Math.round((depositAmount * earlyPercent) / 100)
       return {
@@ -66,8 +103,8 @@ export const evaluateCancellationPolicy = (booking, nowDate = new Date()) => {
         tier: 'EARLY_CANCEL',
         refundPercent: earlyPercent,
         estimatedRefundAmountVnd: refundAmount,
-        headline: `Hủy sớm — Hoàn ${earlyPercent}% tiền cọc`,
-        description: `Bạn đang hủy trước giờ hẹn từ ${cutoffMinutes} phút trở lên. Khoản hoàn dự kiến là ${refundAmount.toLocaleString('vi-VN')} đ.`,
+        headline: `Hủy trước ${earlyCutoffLabel} — Hoàn ${earlyPercent}% tiền cọc`,
+        description: `Bạn đang hủy trước giờ hẹn từ ${earlyCutoffLabel} đến dưới ${fullCutoffLabel}. Khoản hoàn dự kiến là ${refundAmount.toLocaleString('vi-VN')} đ.`,
       }
     }
 
@@ -78,8 +115,8 @@ export const evaluateCancellationPolicy = (booking, nowDate = new Date()) => {
       tier: 'LATE_CANCEL',
       refundPercent: latePercent,
       estimatedRefundAmountVnd: refundAmount,
-      headline: `Hủy sát giờ — Hoàn ${latePercent}% tiền cọc`,
-      description: `Còn dưới ${cutoffMinutes} phút trước giờ hẹn. Theo chính sách, hủy sát giờ sẽ không được hoàn lại tiền cọc đã thanh toán.`,
+      headline: `Hủy sát giờ (dưới ${earlyCutoffLabel}) — Hoàn ${latePercent}% tiền cọc`,
+      description: `Còn dưới ${earlyCutoffLabel} trước giờ hẹn. Theo chính sách, hủy sát giờ sẽ không được hoàn lại tiền cọc đã thanh toán.`,
     }
   }
 

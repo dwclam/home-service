@@ -1576,8 +1576,10 @@ export const CreateBookingPage = () => {
                         aria-hidden="true"
                       />
                       <span>
-                        Hoàn <strong>100%</strong> nếu đối tác hủy đơn; hoàn{' '}
-                        <strong>50% tiền cọc</strong> nếu bạn hủy trước giờ hẹn từ 30 phút.
+                        Hủy trước <strong>24 giờ</strong> hoàn <strong>100%</strong> cọc; trước{' '}
+                        <strong>4 giờ</strong> hoàn <strong>50%</strong> cọc; dưới{' '}
+                        <strong>4 giờ</strong> không hoàn cọc. Hoàn{' '}
+                        <strong>100%</strong> nếu đối tác hủy đơn.
                       </span>
                     </li>
                     <li className="flex items-start gap-2">

@@ -294,6 +294,8 @@ public class BookingService {
         long depositAmountVnd = policyProperties.calculateDepositAmountVnd(totalAmountVnd);
         long balanceAmountVnd = policyProperties.calculateBalanceAmountVnd(totalAmountVnd, depositAmountVnd);
         int platformFeePercent = policyProperties.getPlatformFeePercent();
+        int fullRefundCutoffMinutes = policyProperties.getFullRefundCutoffMinutes();
+        int fullRefundPercent = policyProperties.getFullRefundPercent();
         int cancelCutoffMinutes = policyProperties.getCancelCutoffMinutes();
         int earlyRefundPercent = policyProperties.getEarlyRefundPercent();
         int lateRefundPercent = policyProperties.getLateRefundPercent();
@@ -330,6 +332,8 @@ public class BookingService {
         booking.setDepositAmountVnd(depositAmountVnd);
         booking.setBalanceAmountVnd(balanceAmountVnd);
         booking.setPlatformFeePercent(platformFeePercent);
+        booking.setFullRefundCutoffMinutes(fullRefundCutoffMinutes);
+        booking.setFullRefundPercent(fullRefundPercent);
         booking.setCancelCutoffMinutes(cancelCutoffMinutes);
         booking.setEarlyRefundPercent(earlyRefundPercent);
         booking.setLateRefundPercent(lateRefundPercent);
@@ -426,14 +430,23 @@ public class BookingService {
                     throw new BusinessException("Đã đến hoặc quá giờ hẹn. Vui lòng liên hệ bộ phận hỗ trợ khách hàng để được xử lý.");
                 }
 
-                int cutoffMinutes = booking.getCancelCutoffMinutes() != null ? booking.getCancelCutoffMinutes() : 30;
-                Instant cutoffTime = startsAt.minus(Duration.ofMinutes(cutoffMinutes));
+                int fullRefundCutoffMinutes = booking.getFullRefundCutoffMinutes() != null
+                        ? booking.getFullRefundCutoffMinutes()
+                        : 1440;
+                int cutoffMinutes = booking.getCancelCutoffMinutes() != null
+                        ? booking.getCancelCutoffMinutes()
+                        : 240;
+                Instant fullRefundCutoffTime = startsAt.minus(Duration.ofMinutes(fullRefundCutoffMinutes));
+                Instant earlyRefundCutoffTime = startsAt.minus(Duration.ofMinutes(cutoffMinutes));
 
-                if (!now.isAfter(cutoffTime)) {
-                    // Early cancel: at least cutoffMinutes before startsAt -> earlyRefundPercent (50%)
+                if (!now.isAfter(fullRefundCutoffTime)) {
+                    // Hủy trước giờ hẹn >= 24 giờ -> hoàn 100% tiền cọc
+                    refundPercent = booking.getFullRefundPercent() != null ? booking.getFullRefundPercent() : 100;
+                } else if (!now.isAfter(earlyRefundCutoffTime)) {
+                    // Hủy trước giờ hẹn từ 4 giờ đến dưới 24 giờ -> hoàn 50% tiền cọc
                     refundPercent = booking.getEarlyRefundPercent() != null ? booking.getEarlyRefundPercent() : 50;
                 } else {
-                    // Late cancel: less than cutoffMinutes before startsAt -> lateRefundPercent (0%)
+                    // Hủy sát giờ (còn < 4 giờ) -> không hoàn tiền cọc (0%)
                     refundPercent = booking.getLateRefundPercent() != null ? booking.getLateRefundPercent() : 0;
                 }
 

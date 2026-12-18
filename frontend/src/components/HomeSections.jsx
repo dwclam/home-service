@@ -107,7 +107,7 @@ const BOOKING_STEPS = [
     icon: CreditCard,
     title: 'Đặt cọc 30% qua VNPay để giữ chỗ',
     description:
-      'Hoàn tất khoản cọc 30% qua cổng VNPay để khóa lịch hẹn. Nếu hủy trước 30 phút so với giờ hẹn sẽ được hoàn lại 50% tiền cọc.',
+      'Hoàn tất khoản cọc 30% qua cổng VNPay để khóa lịch hẹn. Hủy trước giờ hẹn từ 24 giờ được hoàn 100% cọc, trước 4 giờ hoàn 50% cọc, dưới 4 giờ không hoàn cọc.',
     previewTitle: 'Thanh toán đặt cọc VNPay',
     previewSubtitle: 'Giữ chỗ an toàn với chính sách hoàn cọc rõ ràng',
     previewRows: [
@@ -144,7 +144,7 @@ const FAQ_ITEMS = [
   {
     question: 'Chính sách hủy đơn và hoàn tiền cọc được tính như thế nào?',
     answer:
-      'Nếu bạn hủy đơn trước giờ hẹn ít nhất 30 phút, hệ thống hoàn lại 50% tiền cọc. Nếu hủy sát giờ (dưới 30 phút) thì không hoàn cọc. Trường hợp nhà cung cấp hủy đơn, bạn được hoàn 100% số tiền đã thanh toán.',
+      'Chính sách hoàn cọc áp dụng theo 3 mốc thời gian trước giờ hẹn: hủy trước từ 24 giờ trở lên được hoàn 100% tiền cọc; hủy trước từ 4 giờ đến dưới 24 giờ được hoàn 50% tiền cọc; hủy khi còn dưới 4 giờ sẽ không được hoàn tiền cọc. Trường hợp đơn chưa thanh toán cọc hoặc nhà cung cấp hủy đơn, bạn không mất phí / được hoàn 100% số tiền đã thanh toán.',
   },
   {
     question: 'Khi nào tôi cần thanh toán 70% còn lại?',

@@ -13,6 +13,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -25,6 +27,9 @@ public interface ProviderProfileRepository extends JpaRepository<ProviderProfile
 
     @Query("SELECT p FROM ProviderProfile p JOIN FETCH p.account WHERE p.accountId = :accountId")
     Optional<ProviderProfile> findByAccountIdWithAccount(@Param("accountId") Long accountId);
+
+    @Query("SELECT p FROM ProviderProfile p JOIN FETCH p.account WHERE p.accountId IN :accountIds")
+    List<ProviderProfile> findAllByAccountIdInWithAccount(@Param("accountIds") Collection<Long> accountIds);
 
     // The composite email identity join otherwise triggers a secondary SELECT per account.
     @EntityGraph(attributePaths = {"account", "account.emailIdentity"})

@@ -91,7 +91,9 @@ app:
     policy:
       deposit-percent: 30
       platform-fee-percent: 20
-      cancel-cutoff-minutes: 30
+      full-refund-cutoff-minutes: 1440
+      full-refund-percent: 100
+      cancel-cutoff-minutes: 240
       early-refund-percent: 50
       late-refund-percent: 0
       provider-refund-percent: 100

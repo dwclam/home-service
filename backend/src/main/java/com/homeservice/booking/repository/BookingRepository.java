@@ -245,4 +245,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
            "AND b.status = com.homeservice.booking.enums.BookingStatus.COMPLETED " +
            "GROUP BY b.service.id")
     List<Object[]> countCompletedByServiceIds(@Param("serviceIds") java.util.Collection<Long> serviceIds);
+
+    @Query("SELECT b.provider.accountId, COUNT(b) FROM Booking b " +
+           "WHERE b.provider.accountId IN :providerIds " +
+           "AND b.status = com.homeservice.booking.enums.BookingStatus.COMPLETED " +
+           "GROUP BY b.provider.accountId")
+    List<Object[]> countCompletedByProviderIds(@Param("providerIds") java.util.Collection<Long> providerIds);
 }

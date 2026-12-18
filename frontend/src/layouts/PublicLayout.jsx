@@ -8,6 +8,7 @@ import {
   User,
   MapPin,
   ClipboardList,
+  Heart,
   Receipt,
   MessageCircle,
   LifeBuoy,
@@ -25,6 +26,7 @@ import { AccountMenu } from '../components/layout/AccountMenu'
 import { ScrollToTop } from '../components/ui/ScrollToTop'
 import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
 import { useCustomerNavBadges } from '../features/notifications/useNavBadges'
+import { useFavoriteStore } from '../features/favorites/favoriteStore'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { ScrollProgressBar } from '../components/motion/MotionPrimitives'
 
@@ -57,6 +59,9 @@ function CustomerHeader() {
   const { account, clearAuth } = useAuthStore()
   const unreadChatCount = useUnreadChatCount(ROLES.CUSTOMER)
   const customerBadges = useCustomerNavBadges()
+  const favoriteServiceCount = useFavoriteStore((s) => s.serviceIds.length)
+  const favoriteProviderCount = useFavoriteStore((s) => s.providerIds.length)
+  const totalFavoritesCount = favoriteServiceCount + favoriteProviderCount
 
   const handleLogout = async () => {
     setMenuOpen(false)
@@ -94,6 +99,11 @@ function CustomerHeader() {
       to: '/customer/bookings',
       icon: ClipboardList,
       badge: customerBadges.bookings,
+    },
+    {
+      label: 'Đã lưu & Thợ quen',
+      to: '/customer/favorites',
+      icon: Heart,
     },
     {
       label: 'Lịch sử thanh toán',
@@ -143,6 +153,28 @@ function CustomerHeader() {
           </div>
 
           <div className="hidden items-center gap-2 sm:flex font-sans">
+            <Link
+              to="/customer/favorites"
+              aria-label={
+                totalFavoritesCount > 0
+                  ? `Đã lưu & Thợ quen (${totalFavoritesCount} mục)`
+                  : 'Đã lưu & Thợ quen'
+              }
+              title="Đã lưu & Thợ quen"
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#dce7f5] bg-white/90 text-neutral-700 transition-[background-color,border-color,color,transform] duration-150 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-rose-500/20"
+            >
+              <Heart
+                className={`w-[18px] h-[18px] ${
+                  totalFavoritesCount > 0 ? 'text-rose-500 fill-rose-500/15' : ''
+                }`}
+                aria-hidden="true"
+              />
+              {totalFavoritesCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums leading-none shadow-sm">
+                  {totalFavoritesCount > 99 ? '99+' : totalFavoritesCount}
+                </span>
+              )}
+            </Link>
             <Link
               to="/customer/bookings"
               aria-label={

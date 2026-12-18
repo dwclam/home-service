@@ -117,8 +117,14 @@ public class Booking {
     @Column(name = "platform_fee_percent", nullable = false)
     private Integer platformFeePercent = 20;
 
+    @Column(name = "full_refund_cutoff_minutes")
+    private Integer fullRefundCutoffMinutes = 1440;
+
+    @Column(name = "full_refund_percent")
+    private Integer fullRefundPercent = 100;
+
     @Column(name = "cancel_cutoff_minutes", nullable = false)
-    private Integer cancelCutoffMinutes = 30;
+    private Integer cancelCutoffMinutes = 240;
 
     @Column(name = "early_refund_percent", nullable = false)
     private Integer earlyRefundPercent = 50;
@@ -220,8 +226,14 @@ public class Booking {
         if (this.platformFeePercent == null) {
             this.platformFeePercent = 20;
         }
+        if (this.fullRefundCutoffMinutes == null) {
+            this.fullRefundCutoffMinutes = 1440;
+        }
+        if (this.fullRefundPercent == null) {
+            this.fullRefundPercent = 100;
+        }
         if (this.cancelCutoffMinutes == null) {
-            this.cancelCutoffMinutes = 30;
+            this.cancelCutoffMinutes = 240;
         }
         if (this.earlyRefundPercent == null) {
             this.earlyRefundPercent = 50;

@@ -20,6 +20,7 @@ import {
   formatDurationVi,
 } from '../../features/catalog/customerCatalogApi'
 import { ServiceReviewsSection } from '../../features/catalog/components/ServiceReviewsSection'
+import { FavoriteButton } from '../../features/favorites/components/FavoriteButton'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { useAuthStore } from '../../features/auth/authStore'
 import { ROLES } from '../../constants/roles'
@@ -340,12 +341,22 @@ export const ServiceDetailPage = () => {
             {/* Thông tin tiêu đề & Mô tả */}
             <SpotlightCard interactive={false} topAccent className="p-6 sm:p-7 space-y-5">
               <div className="space-y-3">
-                <span className="inline-block text-xs font-semibold uppercase tracking-wide text-primary-600">
-                  {service.categoryName || 'Dịch vụ'}
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink leading-tight">
-                  {service.title}
-                </h1>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2 min-w-0">
+                    <span className="inline-block text-xs font-semibold uppercase tracking-wide text-primary-600">
+                      {service.categoryName || 'Dịch vụ'}
+                    </span>
+                    <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink leading-tight">
+                      {service.title}
+                    </h1>
+                  </div>
+                  <FavoriteButton
+                    type="service"
+                    itemId={service.id || service.serviceId}
+                    variant="button"
+                    className="shrink-0"
+                  />
+                </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-neutral-500">
                   {Number(service.reviewCount || 0) > 0 && service.averageRating != null && (
                     <a

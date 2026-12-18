@@ -253,6 +253,8 @@ public class AdminBookingMapper {
                 .depositAmountVnd(booking.getDepositAmountVnd())
                 .balanceAmountVnd(booking.getBalanceAmountVnd())
                 .platformFeePercent(booking.getPlatformFeePercent())
+                .fullRefundCutoffMinutes(booking.getFullRefundCutoffMinutes() != null ? booking.getFullRefundCutoffMinutes() : 1440)
+                .fullRefundPercent(booking.getFullRefundPercent() != null ? booking.getFullRefundPercent() : 100)
                 .cancelCutoffMinutes(booking.getCancelCutoffMinutes())
                 .earlyRefundPercent(booking.getEarlyRefundPercent())
                 .lateRefundPercent(booking.getLateRefundPercent())

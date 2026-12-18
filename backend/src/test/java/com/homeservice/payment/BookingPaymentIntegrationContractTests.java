@@ -356,6 +356,51 @@ class BookingPaymentIntegrationContractTests {
         assertThat(bookingRepository.findById(bCancel.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CANCELLED);
     }
 
+    @Test
+    void customerCancellationAppliesThreeTierRefundPolicy24h4hAndUnder4h() {
+        // 1. Hủy trước giờ hẹn đúng 24 giờ -> hoàn 100% cọc
+        Instant start24h = now.plus(Duration.ofHours(30));
+        BookingDetailResponse b24h = createPendingDepositBooking(customer.getId(), start24h);
+        confirmDepositInTx(b24h.getId(), now, "Deposit 24h tier");
+        now = start24h.minus(Duration.ofHours(24));
+        BookingDetailResponse cancelled24h = bookingService.cancelBookingByCustomer(
+                customer.getId(), b24h.getId(),
+                CancelBookingRequest.builder().reason("Hủy trước 24h").build());
+        assertThat(cancelled24h.getRefundPercent()).isEqualTo(100);
+        assertThat(cancelled24h.getFullRefundCutoffMinutes()).isEqualTo(1440);
+        assertThat(cancelled24h.getCancelCutoffMinutes()).isEqualTo(240);
+
+        // 2. Hủy trước giờ hẹn 23h59p (>= 4h và < 24h) -> hoàn 50% cọc
+        Instant startMid = now.plus(Duration.ofHours(36));
+        BookingDetailResponse bMid = createPendingDepositBooking(customer.getId(), startMid);
+        confirmDepositInTx(bMid.getId(), now, "Deposit mid tier");
+        now = startMid.minus(Duration.ofHours(24)).plus(Duration.ofMinutes(1));
+        BookingDetailResponse cancelledMid = bookingService.cancelBookingByCustomer(
+                customer.getId(), bMid.getId(),
+                CancelBookingRequest.builder().reason("Hủy trong khoảng 4h-24h").build());
+        assertThat(cancelledMid.getRefundPercent()).isEqualTo(50);
+
+        // 3. Hủy đúng mốc 4 giờ trước giờ hẹn -> hoàn 50% cọc
+        Instant start4h = now.plus(Duration.ofHours(42));
+        BookingDetailResponse b4h = createPendingDepositBooking(customer.getId(), start4h);
+        confirmDepositInTx(b4h.getId(), now, "Deposit 4h boundary");
+        now = start4h.minus(Duration.ofHours(4));
+        BookingDetailResponse cancelled4h = bookingService.cancelBookingByCustomer(
+                customer.getId(), b4h.getId(),
+                CancelBookingRequest.builder().reason("Hủy đúng mốc 4h").build());
+        assertThat(cancelled4h.getRefundPercent()).isEqualTo(50);
+
+        // 4. Hủy khi còn dưới 4 giờ (3h59p) -> không hoàn cọc (0%)
+        Instant startLate = now.plus(Duration.ofHours(48));
+        BookingDetailResponse bLate = createPendingDepositBooking(customer.getId(), startLate);
+        confirmDepositInTx(bLate.getId(), now, "Deposit late tier");
+        now = startLate.minus(Duration.ofHours(4)).plus(Duration.ofMinutes(1));
+        BookingDetailResponse cancelledLate = bookingService.cancelBookingByCustomer(
+                customer.getId(), bLate.getId(),
+                CancelBookingRequest.builder().reason("Hủy sát giờ <4h").build());
+        assertThat(cancelledLate.getRefundPercent()).isEqualTo(0);
+    }
+
     // =========================================================================
     // 3. Batch expiration exact boundary, real REQUIRES_NEW isolation & lazy expire
     // =========================================================================
@@ -485,8 +530,9 @@ class BookingPaymentIntegrationContractTests {
                 assertThat(finalBooking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
 
                 if (depositResult.outcome() == DepositConfirmationResult.Outcome.CONFIRMED) {
-                    // Deposit won first, then cancel cancelled CONFIRMED booking (early cancel -> 50%)
-                    assertThat(finalBooking.getRefundPercent()).isEqualTo(50);
+                    // Deposit won first, then cancel cancelled CONFIRMED booking (>= 24h -> 100%, 4h..24h -> 50%)
+                    int expectedRefund = !actionTime.isAfter(slotStart.minus(Duration.ofHours(24))) ? 100 : 50;
+                    assertThat(finalBooking.getRefundPercent()).isEqualTo(expectedRefund);
                     assertThat(histories).extracting(BookingStatusHistory::getToStatus)
                             .containsExactly(BookingStatus.PENDING_PROVIDER, BookingStatus.PENDING_DEPOSIT,
                                     BookingStatus.CONFIRMED, BookingStatus.CANCELLED);
