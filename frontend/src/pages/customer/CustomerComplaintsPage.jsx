@@ -52,10 +52,10 @@ const STATUS_TABS = [
 ]
 
 const STATUS_LEFT_BORDER = {
-  [COMPLAINT_STATUS.OPEN]: 'border-l-amber-500',
-  [COMPLAINT_STATUS.IN_REVIEW]: 'border-l-sky-500',
-  [COMPLAINT_STATUS.RESOLVED]: 'border-l-emerald-500',
-  [COMPLAINT_STATUS.REJECTED]: 'border-l-red-500',
+  [COMPLAINT_STATUS.OPEN]: '!border-l-4 !border-l-amber-500',
+  [COMPLAINT_STATUS.IN_REVIEW]: '!border-l-4 !border-l-sky-500',
+  [COMPLAINT_STATUS.RESOLVED]: '!border-l-4 !border-l-emerald-500',
+  [COMPLAINT_STATUS.REJECTED]: '!border-l-4 !border-l-red-500',
 }
 
 const QUICK_HELP_TOPICS = [
@@ -283,9 +283,9 @@ export const CustomerComplaintsPage = () => {
           })}
         </div>
 
-        {/* Bộ lọc trạng thái + tìm kiếm + danh mục */}
-        <div className="nestify-card nestify-section-enter px-4 pt-2 pb-3 sm:px-5 sm:pt-2 sm:pb-3 space-y-2.5">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        {/* Bộ lọc trạng thái + tìm kiếm + danh mục (2 hàng cân đối, không bị cuộn ngang) */}
+        <div className="nestify-card nestify-section-enter px-4 pt-2 pb-3.5 sm:px-5 space-y-3">
+          <div className="flex items-center justify-between gap-3 border-b border-[#edf3fc]">
             <SlidingTabs
               items={STATUS_TABS}
               value={statusFilter}
@@ -297,50 +297,58 @@ export const CustomerComplaintsPage = () => {
               ariaLabel="Lọc trạng thái khiếu nại"
               className="border-b-0 flex-1 min-w-0"
             />
+            {!isLoading && (
+              <span className="hidden sm:inline-block shrink-0 pb-2 text-xs text-neutral-500 tabular-nums">
+                <strong className="font-semibold text-ink">
+                  {keyword.trim() ? complaints.length : pageData.totalElements}
+                </strong>{' '}
+                yêu cầu
+              </span>
+            )}
+          </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 md:pb-1">
-              <div className="relative sm:w-52">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Tìm mã đơn, tiêu đề..."
-                  className="h-9 w-full rounded-lg border border-[#dce7f5] bg-[#f8fbff] pl-8 pr-7 text-xs text-ink outline-none transition-colors placeholder:text-neutral-400 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15"
-                />
-                {keyword && (
-                  <button
-                    type="button"
-                    onClick={() => setKeyword('')}
-                    aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="sm:w-44">
-                <Select
-                  value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value)
-                    setCurrentPage(0)
-                  }}
-                  aria-label="Lọc danh mục hỗ trợ"
-                  className="h-9 text-xs"
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Tìm theo mã đơn (BK-...), tiêu đề hoặc nội dung trao đổi..."
+                className="h-9 w-full rounded-lg border border-[#dce7f5] bg-[#f8fbff] pl-9 pr-8 text-xs sm:text-sm text-ink outline-none transition-colors placeholder:text-neutral-400 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15"
+              />
+              {keyword && (
+                <button
+                  type="button"
+                  onClick={() => setKeyword('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink cursor-pointer"
                 >
-                  <option value="ALL">Tất cả danh mục</option>
-                  {Object.values(COMPLAINT_CATEGORY).map((cat) => (
-                    <option key={cat} value={cat}>
-                      {COMPLAINT_CATEGORY_LABELS[cat]}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="sm:w-56 shrink-0">
+              <Select
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value)
+                  setCurrentPage(0)
+                }}
+                aria-label="Lọc danh mục hỗ trợ"
+                className="h-9 text-xs"
+              >
+                <option value="ALL">Tất cả danh mục</option>
+                {Object.values(COMPLAINT_CATEGORY).map((cat) => (
+                  <option key={cat} value={cat}>
+                    {COMPLAINT_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+              </Select>
             </div>
           </div>
         </div>
@@ -422,7 +430,7 @@ export const CustomerComplaintsPage = () => {
                   <SpotlightCard
                     as={Link}
                     to={`/customer/complaints/${item.id}`}
-                    className={`group block border-l-4 ${leftBorder} p-4 sm:p-5 transition-all hover:border-primary-300`}
+                    className={`group block ${leftBorder} p-4 sm:px-5 sm:py-4 transition-all hover:border-primary-300`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div className="space-y-2 min-w-0 flex-1">
