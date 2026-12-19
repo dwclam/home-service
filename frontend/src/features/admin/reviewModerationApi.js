@@ -47,6 +47,11 @@ export const getAdminReviews = async (filter = {}, config = {}) => {
   }
 }
 
+export const getAdminReviewDetail = async (reviewId) => {
+  const response = await http.get(`/v1/admin/reviews/${reviewId}`)
+  return unwrapResponse(response.data)
+}
+
 export const hideAdminReview = async (reviewId, { reason }) => {
   const response = await http.post(`/v1/admin/reviews/${reviewId}/hide`, {
     reason: String(reason || '').trim(),

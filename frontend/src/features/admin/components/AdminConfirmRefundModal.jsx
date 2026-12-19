@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { X, CheckCircle2 } from 'lucide-react'
 
 import { adminConfirmRefundSchema } from '../refundApi'
+import { maskedAccount, refundCustomer } from '../refunds/refundList'
 import { Button } from '../../../components/ui/Button'
 import { FormField } from '../../../components/ui/FormField'
 import { Input } from '../../../components/ui/Input'
@@ -46,6 +47,8 @@ export const AdminConfirmRefundModal = ({
 
   if (!isOpen || !refund) return null
 
+  const customer = refundCustomer(refund)
+
   const onSubmit = async (values) => {
     await onConfirm({
       externalRefundId: values.externalRefundId,
@@ -56,13 +59,16 @@ export const AdminConfirmRefundModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-4 bg-ink/40 font-sans"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-confirm-refund-title"
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg max-h-full flex flex-col overflow-hidden"
+      >
+        <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
           <h3
             id="admin-confirm-refund-title"
             className="text-[17px] font-semibold text-ink"
@@ -73,27 +79,34 @@ export const AdminConfirmRefundModal = ({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+            className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
             aria-label="Đóng hộp thoại"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-          <div className="p-3.5 rounded-md bg-neutral-50 border border-neutral-200 text-xs space-y-1">
-            <p className="font-mono font-semibold text-ink break-all">
-              {refund.merchantRefundReference}
-            </p>
-            <p className="text-neutral-600 tabular-nums">
-              Số tiền hoàn:{' '}
-              <strong className="text-emerald-700">
-                {formatVnd(refund.amountVnd)}
-              </strong>{' '}
-              · {refund.bankNameSnapshot || '—'}{' '}
-              {refund.maskedAccountNumberSnapshot || ''}
-            </p>
-          </div>
+        <div className="p-4 sm:px-6 space-y-4 min-h-0 overflow-y-auto">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs text-neutral-600
+            [&>dd]:text-right [&>dd]:text-ink [&>dd]:font-medium [&>dd]:[overflow-wrap:anywhere]">
+            <dt>Số tiền hoàn</dt>
+            <dd><strong className="text-base tabular-nums">{formatVnd(refund.amountVnd)}</strong></dd>
+            <dt>Đơn đặt lịch</dt>
+            <dd>{refund.bookingCode || '—'}</dd>
+            <dt>Khách hàng</dt>
+            <dd>
+              {customer.name}
+              {customer.email && (
+                <span className="block mt-0.5 font-normal text-neutral-600">{customer.email}</span>
+              )}
+            </dd>
+            <dt>Mã lệnh</dt>
+            <dd className="font-mono">{refund.merchantRefundReference}</dd>
+            <dt>Tài khoản nhận</dt>
+            <dd>{refund.bankNameSnapshot} {maskedAccount(refund.maskedAccountNumberSnapshot)}</dd>
+            <dt>Chủ tài khoản</dt>
+            <dd>{refund.accountHolderNameSnapshot || '—'}</dd>
+          </dl>
 
           <div className="p-3.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5 leading-relaxed">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
@@ -110,7 +123,7 @@ export const AdminConfirmRefundModal = ({
           >
             <Input
               id="confirm-refund-external-id"
-              placeholder="Nhập mã giao dịch từ biên lai ngân hàng"
+              placeholder="Mã giao dịch trên biên lai"
               error={Boolean(errors.externalRefundId)}
               {...register('externalRefundId')}
             />
@@ -126,7 +139,7 @@ export const AdminConfirmRefundModal = ({
               type="number"
               min="0"
               step="1"
-              placeholder="Nhập phí chuyển khoản bằng VND nếu có"
+              placeholder="Số tiền phí (đ), nếu có"
               error={Boolean(errors.processingFeeVnd)}
               {...register('processingFeeVnd')}
             />
@@ -148,28 +161,17 @@ export const AdminConfirmRefundModal = ({
               {noteValue.trim().length}/500
             </div>
           </FormField>
+        </div>
 
-          <div className="pt-2 flex items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              isLoading={isSubmitting}
-            >
-              Xác nhận thành công
-            </Button>
-          </div>
-        </form>
-      </div>
+        <div className="border-t border-neutral-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="secondary" size="md" onClick={onClose} disabled={isSubmitting}>
+            Hủy
+          </Button>
+          <Button type="submit" variant="primary" size="md" isLoading={isSubmitting}>
+            Xác nhận thành công
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }

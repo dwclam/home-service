@@ -127,6 +127,8 @@ class RefundWorkflowIntegrationTests {
         adminGet("/api/admin/refunds/" + id).andExpect(jsonPath("$.data.accountNumberSnapshot").value(NUMBER));
         history().andExpect(jsonPath("$.data.hasPendingRefund").value(true))
                 .andExpect(jsonPath("$.data.canSubmitRefundBankAccount").value(false));
+        pendingPayments().andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].hasPendingRefund").value(true));
         conflict(submit(10, "12345678"), "REFUND_IN_PROGRESS");
         conflict(mvc.perform(adminPost(createPath(10), bearer(4), Map.of())), "REFUND_IN_PROGRESS");
 
@@ -148,6 +150,8 @@ class RefundWorkflowIntegrationTests {
                 .andExpect(jsonPath("$.data.payments[0].refunds[0].externalRefundId").value("FT2634700001"))
                 .andExpect(jsonPath("$.data.payments[0].refunds[0].maskedAccountNumberSnapshot").value("******4321"));
         pendingPayments().andExpect(jsonPath("$.data.totalElements").value(0));
+        adminGet(ADMIN + "/payments?needsAttention=true").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
         conflict(write(createPath(10), Map.of()), "REFUND_NOT_REQUIRED");
         verifyAuditPrivacy();
     }
@@ -273,6 +277,39 @@ class RefundWorkflowIntegrationTests {
         adminGet(ADMIN + "/refunds?requestedFrom=2026-12-01T00:00:00Z&requestedTo=2026-11-01T00:00:00Z")
                 .andExpect(status().isBadRequest());
         adminGet(REFUNDS + 999999).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("REFUND_NOT_FOUND"));
+    }
+
+    @Test
+    void adminSearchDistinguishesCustomersWithTheSameNameByEmailBeforePaging() throws Exception {
+        jdbc.update("update accounts set display_name='Nguyễn Đức Lâm' where id in (1, 2)");
+        jdbc.update("update bookings set customer_id=2 where id=20");
+        setDue(10);
+        setDue(20);
+
+        mvc.perform(get(ADMIN + "/payments").header("Authorization", admin)
+                        .param("pendingRefundObligation", "true").param("size", "1")
+                        .param("keyword", "  StOmEr@PAY09  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].bookingId").value(10))
+                .andExpect(jsonPath("$.data.items[0].customerEmail").value("customer@pay09.test"));
+
+        submit(10, NUMBER).andExpect(status().isOk());
+        write(createPath(10), Map.of()).andExpect(status().isCreated());
+        mvc.perform(bankRequest(20, "8888999900").header("Authorization", bearer(2))).andExpect(status().isOk());
+        write(createPath(20), Map.of()).andExpect(status().isCreated());
+
+        mvc.perform(get(ADMIN + "/refunds").header("Authorization", admin)
+                        .param("status", "PENDING").param("size", "1")
+                        .param("keyword", "  CUSTOMER@pay09.test  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].bookingId").value(10))
+                .andExpect(jsonPath("$.data.items[0].customerEmail").value("customer@pay09.test"));
+        adminGet(ADMIN + "/refunds?keyword=other@pay09.test&status=SUCCEEDED")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+        adminGet(ADMIN + "/payments?keyword=oth_r@pay09.test&pendingRefundObligation=true")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
     }
 
     @Test

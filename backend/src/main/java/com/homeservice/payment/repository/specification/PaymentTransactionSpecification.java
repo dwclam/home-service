@@ -18,6 +18,15 @@ public final class PaymentTransactionSpecification {
     private PaymentTransactionSpecification() {
     }
 
+    public static Specification<PaymentTransaction> needsAttention() {
+        return (root, query, cb) -> cb.or(
+                cb.equal(root.get("status"), PaymentStatus.UNKNOWN),
+                cb.and(cb.equal(root.get("status"), PaymentStatus.SUCCEEDED),
+                        cb.or(cb.equal(root.get("allocationStatus"), PaymentAllocationStatus.UNRESOLVED),
+                                cb.isNull(root.get("refundDueVnd"))))
+        );
+    }
+
     public static Specification<PaymentTransaction> from(AdminPaymentSearchFilter filter) {
         if (filter != null && filter.getCreatedFrom() != null && filter.getCreatedTo() != null
                 && filter.getCreatedFrom().isAfter(filter.getCreatedTo())) {
@@ -58,21 +67,18 @@ public final class PaymentTransactionSpecification {
                 predicates.add(cb.gt(root.get("refundDueVnd"), settled));
             }
             if (Boolean.TRUE.equals(filter.getNeedsAttention())) {
-                predicates.add(cb.or(
-                        cb.equal(root.get("status"), PaymentStatus.UNKNOWN),
-                        cb.equal(root.get("allocationStatus"), PaymentAllocationStatus.UNRESOLVED),
-                        cb.equal(root.get("allocationStatus"), PaymentAllocationStatus.RETURN_REQUIRED),
-                        cb.and(cb.isNotNull(root.get("refundDueVnd")), cb.greaterThan(root.get("refundDueVnd"), 0L))
-                ));
+                predicates.add(needsAttention().toPredicate(root, query, cb));
             }
             if (filter.getKeyword() != null && !filter.getKeyword().trim().isEmpty()) {
                 String keyword = filter.getKeyword().trim().toLowerCase(Locale.ROOT)
                         .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
                 String pattern = "%" + keyword + "%";
+                var booking = root.get("booking");
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("merchantReference")), pattern, '\\'),
                         cb.like(cb.lower(root.get("externalTransactionId")), pattern, '\\'),
-                        cb.like(cb.lower(root.get("booking").get("bookingCode")), pattern, '\\')
+                        cb.like(cb.lower(booking.get("bookingCode")), pattern, '\\'),
+                        cb.like(cb.lower(booking.get("customer").get("email")), pattern, '\\')
                 ));
             }
             if (filter.getCreatedFrom() != null) {

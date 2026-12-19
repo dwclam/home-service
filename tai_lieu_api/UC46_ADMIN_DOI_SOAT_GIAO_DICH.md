@@ -99,12 +99,12 @@ Phân trang trong `data`: `items` luôn là mảng; `page`, `size`, `totalElemen
 | `allocationStatus` | PaymentAllocationStatus | So sánh đúng phân loại khoản thu |
 | `refundReason` | RefundReason | So sánh đúng lý do phát sinh nghĩa vụ hoàn |
 | `pendingRefundObligation` | Boolean | `true` lọc các giao dịch `SUCCEEDED` còn nợ sau khi trừ toàn bộ số tiền đã thực hoàn. |
-| `needsAttention` | Boolean | true: `status=UNKNOWN` OR `allocationStatus=UNRESOLVED` OR `allocationStatus=RETURN_REQUIRED` OR `refundDueVnd > 0` |
-| `keyword` | String | Trim, không phân biệt hoa thường; chứa chuỗi trong `merchantReference`, `externalTransactionId`, `booking.bookingCode`. `%`/`_` được tìm như ký tự thường |
+| `needsAttention` | Boolean | `true` lọc giao dịch `UNKNOWN` hoặc giao dịch `SUCCEEDED` có `allocationStatus=UNRESOLVED` hoặc `refundDueVnd=null`. |
+| `keyword` | String | Tìm chuỗi con trong `merchantReference`, `externalTransactionId`, `booking.bookingCode` hoặc email khách hàng. Bỏ khoảng trắng hai đầu, không phân biệt hoa thường. `%`/`_` được tìm như ký tự thường |
 | `createdFrom`, `createdTo` | Instant ISO-8601 | `createdAt >= createdFrom`, `createdAt < createdTo` |
 | `page`, `size` | Integer | 0 / 20, chuẩn hóa như mục 3 |
 
-Sort cố định `createdAt DESC, id DESC`. Backend lấy refunds theo một query batch cho cả trang. **`needsAttention` xét nghĩa vụ gốc `refundDueVnd`, không trừ tiền đã hoàn**: một khoản đã hoàn đủ vẫn có thể nằm trong kết quả. FE xem `refundedAmountVnd` hoặc đọc chi tiết để tính số còn phải hoàn.
+Sort cố định `createdAt DESC, id DESC`. Backend lấy refunds theo một query batch cho cả trang. Tổng quan dùng cùng điều kiện `needsAttention` để đếm khoản thu cần đối soát. Khoản thu đã xác định nghĩa vụ chỉ xuất hiện trong bộ lọc `pendingRefundObligation` khi còn tiền phải hoàn, kể cả khi đang có lệnh hoàn chờ xử lý.
 
 **Response:** `StandardResponse<PageResponse<AdminPaymentSummaryResponse>>`; schema đầy đủ ở mục 6.1. Ví dụ một khoản đang chờ xác minh:
 
@@ -525,7 +525,7 @@ curl -sS -X POST "$API_BASE/api/v1/admin/payments/$PAYMENT_ID/resolve-failed" \
 
 ## 5. Luồng tích hợp FE
 
-1. **Hàng chờ giao dịch:** GET payments với `needsAttention=true`; chọn payment rồi GET detail. Hiển thị riêng trạng thái giao dịch, phân loại khoản thu, nghĩa vụ hoàn và số thực hoàn. Bộ lọc này không phải danh sách “còn phải hoàn” sau khi đã khấu trừ.
+1. **Hàng chờ giao dịch.** FE chỉ bật một bộ lọc nhanh mỗi lần. Gửi `needsAttention=true` để xem giao dịch cần kiểm tra hoặc `pendingRefundObligation=true` để xem khoản còn phải hoàn. Bấm lại bộ lọc đang chọn để bỏ lọc. Chọn giao dịch rồi GET detail để xem nghĩa vụ hoàn và số thực hoàn.
 2. **Chưa rõ cổng đã thu:** admin bấm sync một lần, khóa nút trong lúc chờ; thay detail bằng response mới và reload list. Với 429, chờ `Retry-After`. GET làm mới không gọi cổng; không tự polling POST QueryDR.
 3. **Sự kiện cần xử lý:** GET gateway-events với `processingStatus=NEEDS_REVIEW`; có thể bật orphanOnly. Đọc payload/error; chỉ bật reprocess cho PAYMENT chưa APPLIED. Sau POST, thay event bằng response, reload list; giữ cảnh báo nếu còn NEEDS_REVIEW. Một sự kiện đã APPLIED có thể rời bộ lọc đang xem.
 4. **Đối soát xác nhận không thu:** chỉ khi payment UNKNOWN, yêu cầu reason, xác nhận rồi resolve-failed. Reload detail/list; giữ khả năng ghi nhận tiền thật đến muộn. Không cho admin chọn SUCCEEDED bằng tay.

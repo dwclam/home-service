@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 
 import { useAuthStore } from '../auth/authStore'
@@ -149,10 +150,10 @@ const useSeenAwareBadgePoller = ({
     [accountId, scope, routeMatchers, initialCounts]
   )
 
-  const runFetch = useCallback(async () => {
+  const runFetch = useCallback(async (force = false) => {
     if (!isEnabled || !accountId) return
     try {
-      const snapshot = await fetchSnapshot()
+      const snapshot = await fetchSnapshot(force)
       if (!snapshot) return
       latestSnapshotRef.current = snapshot
       syncVisibleCounts(snapshot, pathnameRef.current)
@@ -200,8 +201,8 @@ const useSeenAwareBadgePoller = ({
         })
       : null
 
-    const handleRefresh = () => {
-      runFetch()
+    const handleRefresh = event => {
+      runFetch(event.type === NAV_BADGES_REFRESH_EVENT)
     }
 
     const handleVisibility = () => {
@@ -255,36 +256,31 @@ const ADMIN_ROUTE_MATCHERS = {
   providerApplications: (p) => p.startsWith('/admin/provider-applications'),
 }
 
-export const useAdminNavBadges = () => {
+export const useAdminNavBadges = (onPendingChange) => {
+  const client = useQueryClient()
   const { isAuthenticated, account } = useAuthStore()
   const isEnabled =
     isAuthenticated &&
     Boolean(account?.id) &&
     account?.accountType === ROLES.ADMIN
 
-  const fetchAdminSnapshot = useCallback(async () => {
-    const [
-      pendingAppsRes,
-      openComplaintsRes,
-      pendingBookingsRes,
-      heldBookingsRes,
-      attentionPaymentsRes,
-      pendingRefundsRes,
-      refundObligationsRes,
-      pendingPayoutsRes,
-      pendingBanksRes,
-    ] = await Promise.allSettled([
+  const loadSnapshot = useCallback(async ({ signal }) => {
+    // Cho mục Cần xử lý hiển thị ngay khi đủ 3 nguồn, không chờ 6 mục còn lại.
+    const tasks = Promise.allSettled([
       getProviderApplications({ status: 'PENDING_REVIEW', page: 0, size: POLL_PAGE_SIZE }),
       getAdminComplaints({ status: 'OPEN', page: 0, size: POLL_PAGE_SIZE }),
+      getAdminRefunds({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
+    ])
+    const otherBadges = Promise.allSettled([
       getAdminBookings({ status: 'PENDING_PROVIDER', page: 0, size: POLL_PAGE_SIZE }),
       getAdminBookings({ settlementStatus: 'ON_HOLD', page: 0, size: POLL_PAGE_SIZE }),
       getAdminPayments({ needsAttention: true, page: 0, size: POLL_PAGE_SIZE }),
-      getAdminRefunds({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
       getAdminPayments({ pendingRefundObligation: true, page: 0, size: POLL_PAGE_SIZE }),
       getAdminPayouts({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
       getAdminProviderBankAccounts({ status: 'PENDING', page: 0, size: POLL_PAGE_SIZE }),
     ])
 
+    const [pendingAppsRes, openComplaintsRes, pendingRefundsRes] = await tasks
     const appItems =
       pendingAppsRes.status === 'fulfilled'
         ? pendingAppsRes.value?.items || []
@@ -306,6 +302,30 @@ export const useAdminNavBadges = () => {
           )
         : 0
 
+    const pendingRefundItems =
+      pendingRefundsRes.status === 'fulfilled' ? pendingRefundsRes.value?.items || [] : []
+    const refundTotal = pendingRefundsRes.status === 'fulfilled'
+      ? Number(pendingRefundsRes.value?.totalElements ?? pendingRefundItems.length)
+      : null
+    const refundOverflow = Math.max(0, (refundTotal ?? 0) - pendingRefundItems.length)
+
+    if (signal.aborted) return null
+    onPendingChange({
+      applications: pendingAppsRes.status === 'fulfilled' ? appTotal : null,
+      complaints: openComplaintsRes.status === 'fulfilled' ? complaintTotal : null,
+      refunds: refundTotal === null ? null : {
+        count: refundTotal,
+        // Chỉ cộng tiền khi đã lấy đủ tất cả phiếu.
+        amountVnd: refundTotal === pendingRefundItems.length
+          ? pendingRefundItems.reduce((total, item) => total + item.amountVnd, 0)
+          : null,
+      },
+    })
+
+    const [
+      pendingBookingsRes, heldBookingsRes, attentionPaymentsRes,
+      refundObligationsRes, pendingPayoutsRes, pendingBanksRes,
+    ] = await otherBadges
     const pendingBookingItems =
       pendingBookingsRes.status === 'fulfilled'
         ? pendingBookingsRes.value?.pageData?.items || []
@@ -339,24 +359,12 @@ export const useAdminNavBadges = () => {
         ? Number(attentionPaymentsRes.value?.totalElements ?? paymentItems.length)
         : 0
 
-    const pendingRefundItems =
-      pendingRefundsRes.status === 'fulfilled'
-        ? pendingRefundsRes.value?.items || []
-        : []
     const awaitingRefundItems =
       refundObligationsRes.status === 'fulfilled'
         ? (refundObligationsRes.value?.items || []).filter(
             (item) => !item.hasPendingRefund
           )
         : []
-    const refundOverflow =
-      pendingRefundsRes.status === 'fulfilled'
-        ? Math.max(
-            0,
-            Number(pendingRefundsRes.value?.totalElements ?? 0) -
-              pendingRefundItems.length
-          )
-        : 0
 
     const payoutItems =
       pendingPayoutsRes.status === 'fulfilled'
@@ -425,7 +433,13 @@ export const useAdminNavBadges = () => {
         overflow: payoutOverflow,
       },
     }
-  }, [])
+  }, [onPendingChange])
+
+  const fetchAdminSnapshot = useCallback(force => client.fetchQuery({
+    queryKey: ['admin', 'badges', account?.id],
+    queryFn: loadSnapshot,
+    ...(force && { staleTime: 0 }),
+  }), [client, account?.id, loadSnapshot])
 
   return useSeenAwareBadgePoller({
     isEnabled,

@@ -787,9 +787,13 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
         clearInvocations(refunds);
         MvcResult attention = mvc.perform(get("/api/v1/admin/payments").param("needsAttention", "true")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(3)).andReturn();
-        assertThat(responseIds(attention)).containsExactlyInAnyOrder(unknown.getId(), duplicate.getId(), mismatch.getId());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1)).andReturn();
+        assertThat(responseIds(attention)).containsExactly(unknown.getId());
         verify(refunds).findByPaymentTransactionIdInOrderByCreatedAtAsc(any());
+        MvcResult outstanding = mvc.perform(get("/api/v1/admin/payments").param("pendingRefundObligation", "true")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(responseIds(outstanding)).containsExactlyInAnyOrder(duplicate.getId(), mismatch.getId());
         mvc.perform(get("/api/v1/admin/payments").param("status", "UNKNOWN")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(unknown.getId()));
@@ -816,6 +820,27 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
         assertThat(findById(eventItems, associated.getId()).get("verifiedPayload").asText()).contains("vnp_TxnRef");
         assertThat(detail.getResponse().getContentAsString()).doesNotContain("vnp_SecureHash", "paymentUrl", "secret-value");
         assertThat(queryCalls.get()).isZero();
+    }
+
+    @Test
+    void dashboardAndAttentionFilterCountOnlyUnknownOrUnresolvedPayments() throws Exception {
+        Long bookingId = pendingBooking(customer, 4).getId();
+        var unknown = seedPayment(bookingId, PaymentKind.DEPOSIT, PaymentStatus.UNKNOWN, null, null, null, null);
+        seedPayment(bookingId, PaymentKind.BALANCE, PaymentStatus.PENDING, null, null, null, null);
+        var unresolved = seedPayment(bookingId, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.UNRESOLVED, 300_000L, null, null);
+        var missingDue = seedPayment(bookingId, PaymentKind.BALANCE, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 700_000L, null, null);
+        var returned = seedPayment(bookingId, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.RETURN_REQUIRED, 300_000L, 300_000L, RefundReason.DUPLICATE);
+        seedRefund(returned, RefundStatus.SUCCEEDED, 300_000L);
+
+        MvcResult attention = mvc.perform(get("/api/v1/admin/payments").param("needsAttention", "true")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(responseIds(attention)).containsExactlyInAnyOrder(unknown.getId(), unresolved.getId(), missingDue.getId());
+        mvc.perform(get("/api/v1/admin/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.needsReviewCount").value(3));
     }
 
     @Test

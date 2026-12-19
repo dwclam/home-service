@@ -1,1083 +1,173 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import {
-  Search,
-  Eye,
-  RotateCcw,
-  AlertTriangle,
-} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Inbox, RefreshCw, SearchX } from 'lucide-react'
 import toast from 'react-hot-toast'
-
 import {
-  getAdminPayments,
-  getAdminGatewayEvents,
-  reprocessAdminGatewayEvent,
+  getAdminGatewayEvents, getAdminPayments, reprocessAdminGatewayEvent,
 } from '../../features/admin/paymentReconciliationApi'
-import {
-  PAYMENT_DISPLAY_STATUS_CONFIG,
-  PAYMENT_KIND_LABELS,
-  REFUND_REASON_LABELS,
-  GATEWAY_EVENT_TYPE_LABELS,
-  GATEWAY_EVENT_STATUS_CONFIG,
-  getPaymentDisplayStatus,
-  parseAdminPaymentStatusFilter,
-} from '../../constants/status'
-import { DataTable } from '../../components/ui/DataTable'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { DateInputVi } from '../../components/ui/DateInputVi'
-import { Select } from '../../components/ui/Select'
-import { GatewayEventPayloadModal } from '../../features/admin/components/GatewayEventPayloadModal'
-import { formatDateTimeVi } from '../../lib/date'
+import { AdminPageHeading, DashboardLayout } from '../../features/admin/dashboard/DashboardNav'
+import { DashboardDrawer } from '../../features/admin/dashboard/DashboardDrawer'
+import { PaymentToolbar } from '../../features/admin/payments/PaymentToolbar'
+import { PaymentList } from '../../features/admin/payments/PaymentList'
+import { PaymentPreview } from '../../features/admin/payments/PaymentPreview'
+import { allTime, buildListParams, canReprocess, initialFilters } from '../../features/admin/payments/paymentList'
+import '../../features/admin/bookings/bookings.css'
+import '../../features/admin/payments/payments.css'
 
-const PAGE_SIZE = 20
-
-const MAIN_TABS = [
-  { key: 'payments', label: 'Giao dịch thanh toán' },
-  { key: 'events', label: 'Sự kiện từ cổng thanh toán' },
-]
-
-const KIND_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả loại khoản thu' },
-  { value: 'DEPOSIT', label: PAYMENT_KIND_LABELS.DEPOSIT },
-  { value: 'BALANCE', label: PAYMENT_KIND_LABELS.BALANCE },
-]
-
-const PAYMENT_STATUS_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả trạng thái' },
-  { value: 'CREATED', label: PAYMENT_DISPLAY_STATUS_CONFIG.CREATED.label },
-  { value: 'PENDING', label: PAYMENT_DISPLAY_STATUS_CONFIG.PENDING.label },
-  { value: 'UNKNOWN', label: PAYMENT_DISPLAY_STATUS_CONFIG.UNKNOWN.label },
-  {
-    value: 'SUCCEEDED_APPLIED',
-    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_APPLIED.label,
-  },
-  {
-    value: 'SUCCEEDED_RETURN_REQUIRED',
-    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_RETURN_REQUIRED.label,
-  },
-  {
-    value: 'SUCCEEDED_UNRESOLVED',
-    label: PAYMENT_DISPLAY_STATUS_CONFIG.SUCCEEDED_UNRESOLVED.label,
-  },
-  { value: 'FAILED', label: PAYMENT_DISPLAY_STATUS_CONFIG.FAILED.label },
-  { value: 'EXPIRED', label: PAYMENT_DISPLAY_STATUS_CONFIG.EXPIRED.label },
-]
-
-const EVENT_STATUS_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả trạng thái xử lý' },
-  { value: 'NEEDS_REVIEW', label: GATEWAY_EVENT_STATUS_CONFIG.NEEDS_REVIEW.label },
-  { value: 'RECEIVED', label: GATEWAY_EVENT_STATUS_CONFIG.RECEIVED.label },
-  { value: 'APPLIED', label: GATEWAY_EVENT_STATUS_CONFIG.APPLIED.label },
-]
-
-const EVENT_TYPE_OPTIONS = [
-  { value: 'ALL', label: 'Tất cả loại sự kiện' },
-  { value: 'PAYMENT', label: GATEWAY_EVENT_TYPE_LABELS.PAYMENT },
-  { value: 'REFUND', label: GATEWAY_EVENT_TYPE_LABELS.REFUND },
-]
-
-const formatVndOrUnknown = (amount) =>
-  amount === null || amount === undefined
-    ? '—'
-    : `${new Intl.NumberFormat('vi-VN').format(Number(amount))} đ`
-
-const DEFAULT_PAYMENT_FILTERS = {
-  keyword: '',
-  kind: 'ALL',
-  displayStatus: 'ALL',
-  refundReason: 'ALL',
-  needsAttention: false,
-  pendingRefundObligation: false,
-  createdFrom: '',
-  createdTo: '',
-}
-
-const DEFAULT_EVENT_FILTERS = {
-  keyword: '',
-  processingStatus: 'ALL',
-  eventType: 'ALL',
-  paymentTransactionId: '',
-  orphanOnly: false,
-  receivedFrom: '',
-  receivedTo: '',
-}
-
-export const AdminPaymentsPage = () => {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab = searchParams.get('tab') === 'events' ? 'events' : 'payments'
-  const initialNeedsAttention = searchParams.get('needsAttention') === 'true'
-  const initialPendingRefund =
-    searchParams.get('pendingRefundObligation') === 'true'
-
-  const [activeTab, setActiveTab] = useState(initialTab)
-
-  // Bộ lọc tab Giao dịch thanh toán
-  const [paymentDraft, setPaymentDraft] = useState(() => ({
-    ...DEFAULT_PAYMENT_FILTERS,
-    needsAttention: initialNeedsAttention,
-    pendingRefundObligation: initialPendingRefund,
-  }))
-  const [paymentApplied, setPaymentApplied] = useState(() => ({
-    ...DEFAULT_PAYMENT_FILTERS,
-    needsAttention: initialNeedsAttention,
-    pendingRefundObligation: initialPendingRefund,
-  }))
-  const [paymentPage, setPaymentPage] = useState(0)
-  const [paymentsData, setPaymentsData] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    totalElements: 0,
-    totalPages: 0,
-  })
-  const [paymentsLoading, setPaymentsLoading] = useState(true)
-  const [paymentsError, setPaymentsError] = useState('')
-
-  // Bộ lọc tab Sự kiện cổng thanh toán
-  const [eventDraft, setEventDraft] = useState(DEFAULT_EVENT_FILTERS)
-  const [eventApplied, setEventApplied] = useState(DEFAULT_EVENT_FILTERS)
-  const [eventPage, setEventPage] = useState(0)
-  const [eventsData, setEventsData] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    totalElements: 0,
-    totalPages: 0,
-  })
-  const [eventsLoading, setEventsLoading] = useState(false)
-  const [eventsError, setEventsError] = useState('')
-
+export function AdminPaymentsPage() {
+  const [params, setParams] = useSearchParams()
+  const events = params.get('tab') === 'events'
+  // Các link cũ có cả hai cờ từng lọc ra đúng nhóm còn phải hoàn.
+  const pendingRefund = params.get('pendingRefundObligation') === 'true'
+  const quickFilter = pendingRefund ? 'pendingRefundObligation'
+    : params.get('needsAttention') === 'true' ? 'needsAttention' : null
+  const [payments, setPayments] = useState(initialFilters)
+  const [gateway, setGateway] = useState(initialFilters)
+  const filters = events ? gateway : payments
+  const setFilters = events ? setGateway : setPayments
+  const [result, setResult] = useState(null)
   const [reloadTick, setReloadTick] = useState(0)
-  const [selectedPayloadEvent, setSelectedPayloadEvent] = useState(null)
-  const [reprocessingEventId, setReprocessingEventId] = useState(null)
-
+  const [view, setView] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [reprocessing, setReprocessing] = useState(false)
   const listAbortRef = useRef(null)
 
-  const triggerReload = () => {
-    if (activeTab === 'payments') {
-      setPaymentsLoading(true)
-      setPaymentsError('')
-    } else {
-      setEventsLoading(true)
-      setEventsError('')
-    }
-    setReloadTick((prev) => prev + 1)
-  }
+  useEffect(() => {
+    if (!pendingRefund || !params.has('needsAttention')) return
+    const next = new URLSearchParams(params)
+    next.delete('needsAttention')
+    setParams(next, { replace: true })
+  }, [pendingRefund, params, setParams])
+
+  const query = useMemo(() => buildListParams(filters, events, quickFilter), [filters, events, quickFilter])
+  const current = result?.query === query && result.reloadTick === reloadTick ? result : null
+  const filtered = Boolean(filters.keyword || filters.status !== 'ALL' || filters.kind !== 'ALL' ||
+    filters.range.preset !== 'ALL' || (events ? filters.orphanOnly : quickFilter))
 
   useEffect(() => {
-    if (activeTab !== 'payments') return undefined
-
-    listAbortRef.current?.abort()
     const controller = new AbortController()
     listAbortRef.current = controller
-
-    let isMounted = true
-    const fetchPayments = async () => {
-      setPaymentsLoading(true)
-      try {
-        const { status, allocationStatus } = parseAdminPaymentStatusFilter(
-          paymentApplied.displayStatus
-        )
-        const data = await getAdminPayments(
-          {
-            ...paymentApplied,
-            status,
-            allocationStatus,
-            page: paymentPage,
-            size: PAGE_SIZE,
-          },
-          { signal: controller.signal }
-        )
-        if (!isMounted || controller.signal.aborted) return
-        setPaymentsData(data)
-        setPaymentsError('')
-      } catch (error) {
-        if (!isMounted || controller.signal.aborted || error?.code === 'ERR_CANCELED') {
+    const { signal } = controller
+    const load = events ? getAdminGatewayEvents : getAdminPayments
+    load(query, { signal })
+      .then(data => {
+        if (signal.aborted) return
+        // Lần xử lý lại có thể đưa sự kiện cuối trang ra khỏi bộ lọc.
+        if (query.page > 0 && query.page >= data.totalPages) {
+          setFilters(prev => ({ ...prev, page: Math.max(0, data.totalPages - 1) }))
           return
         }
-        setPaymentsError(
-          error?.response?.data?.message ||
-            'Không thể tải danh sách giao dịch thanh toán.'
-        )
-      } finally {
-        if (isMounted && !controller.signal.aborted) {
-          setPaymentsLoading(false)
-        }
-      }
-    }
+        setResult({ query, reloadTick, data, loadedAt: new Date() })
+      })
+      .catch(error => {
+        if (signal.aborted || error?.code === 'ERR_CANCELED') return
+        const fallback = events ? 'Không thể tải sự kiện VNPay.' : 'Không thể tải giao dịch thanh toán.'
+        setResult({ query, reloadTick, error: error.response?.data?.message || fallback })
+      })
+    return () => controller.abort()
+  }, [events, query, reloadTick, setFilters])
 
-    fetchPayments()
-    return () => {
-      isMounted = false
-      controller.abort()
-    }
-  }, [activeTab, paymentApplied, paymentPage, reloadTick])
-
-  useEffect(() => {
-    if (activeTab !== 'events') return undefined
-
-    listAbortRef.current?.abort()
-    const controller = new AbortController()
-    listAbortRef.current = controller
-
-    let isMounted = true
-    const fetchEvents = async () => {
-      setEventsLoading(true)
-      try {
-        const data = await getAdminGatewayEvents(
-          {
-            ...eventApplied,
-            page: eventPage,
-            size: PAGE_SIZE,
-          },
-          { signal: controller.signal }
-        )
-        if (!isMounted || controller.signal.aborted) return
-        setEventsData(data)
-        setEventsError('')
-      } catch (error) {
-        if (!isMounted || controller.signal.aborted || error?.code === 'ERR_CANCELED') {
-          return
-        }
-        setEventsError(
-          error?.response?.data?.message ||
-            'Không thể tải danh sách sự kiện từ cổng thanh toán.'
-        )
-      } finally {
-        if (isMounted && !controller.signal.aborted) {
-          setEventsLoading(false)
-        }
-      }
-    }
-
-    fetchEvents()
-    return () => {
-      isMounted = false
-      controller.abort()
-    }
-  }, [activeTab, eventApplied, eventPage, reloadTick])
-
-  const handleSwitchTab = (tabKey) => {
-    if (tabKey === activeTab) return
-    listAbortRef.current?.abort()
-    setActiveTab(tabKey)
-    const nextParams = new URLSearchParams(searchParams)
-    if (tabKey === 'events') {
-      nextParams.set('tab', 'events')
-      nextParams.delete('needsAttention')
-      nextParams.delete('pendingRefundObligation')
-    } else {
-      nextParams.delete('tab')
-    }
-    setSearchParams(nextParams, { replace: true })
+  function refresh() {
+    setReloadTick(tick => tick + 1)
   }
 
-  const handleApplyPaymentFilters = (e) => {
-    e.preventDefault()
-    if (
-      paymentDraft.createdFrom &&
-      paymentDraft.createdTo &&
-      paymentDraft.createdFrom > paymentDraft.createdTo
-    ) {
-      toast.error('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
-      return
-    }
-    setPaymentPage(0)
-    setPaymentApplied({ ...paymentDraft })
+  function switchTab(showEvents) {
+    if (showEvents === events) return
+    const next = new URLSearchParams(params)
+    if (showEvents) next.set('tab', 'events')
+    else next.delete('tab')
+    setParams(next, { replace: true })
   }
 
-  const handleResetPaymentFilters = () => {
-    setPaymentDraft({ ...DEFAULT_PAYMENT_FILTERS })
-    setPaymentApplied({ ...DEFAULT_PAYMENT_FILTERS })
-    setPaymentPage(0)
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.delete('needsAttention')
-    nextParams.delete('pendingRefundObligation')
-    setSearchParams(nextParams, { replace: true })
+  function change(patch) {
+    setFilters(prev => ({ ...prev, page: 0, ...patch }))
   }
 
-  const handleToggleNeedsAttention = () => {
-    const nextValue = !paymentApplied.needsAttention
-    setPaymentDraft((prev) => ({ ...prev, needsAttention: nextValue }))
-    setPaymentApplied((prev) => ({ ...prev, needsAttention: nextValue }))
-    setPaymentPage(0)
-    const nextParams = new URLSearchParams(searchParams)
-    if (nextValue) {
-      nextParams.set('needsAttention', 'true')
-    } else {
-      nextParams.delete('needsAttention')
-    }
-    setSearchParams(nextParams, { replace: true })
+  function setQuickFilter(key) {
+    const next = new URLSearchParams(params)
+    next.delete('needsAttention')
+    next.delete('pendingRefundObligation')
+    if (key) next.set(key, 'true')
+    setPayments(prev => prev.page ? { ...prev, page: 0 } : prev)
+    setParams(next, { replace: true, flushSync: true })
   }
 
-  const handleTogglePendingRefund = () => {
-    const nextValue = !paymentApplied.pendingRefundObligation
-    setPaymentDraft((prev) => ({ ...prev, pendingRefundObligation: nextValue }))
-    setPaymentApplied((prev) => ({ ...prev, pendingRefundObligation: nextValue }))
-    setPaymentPage(0)
-    const nextParams = new URLSearchParams(searchParams)
-    if (nextValue) {
-      nextParams.set('pendingRefundObligation', 'true')
-    } else {
-      nextParams.delete('pendingRefundObligation')
-    }
-    setSearchParams(nextParams, { replace: true })
+  function reset() {
+    setFilters({ ...initialFilters, size: filters.size })
+    if (!events && quickFilter) setQuickFilter(null)
   }
 
-  const handleApplyEventFilters = (e) => {
-    e.preventDefault()
-    if (
-      eventDraft.receivedFrom &&
-      eventDraft.receivedTo &&
-      eventDraft.receivedFrom > eventDraft.receivedTo
-    ) {
-      toast.error('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
-      return
-    }
-    if (
-      eventDraft.paymentTransactionId &&
-      !/^\d+$/.test(eventDraft.paymentTransactionId.trim())
-    ) {
-      toast.error('Mã giao dịch phải là số nguyên dương.')
-      return
-    }
-    setEventPage(0)
-    setEventApplied({ ...eventDraft })
+  function viewEvents(payment) {
+    setPreview(null)
+    setGateway({ ...initialFilters, size: gateway.size, keyword: payment.merchantReference })
+    switchTab(true)
   }
 
-  const handleResetEventFilters = () => {
-    setEventDraft({ ...DEFAULT_EVENT_FILTERS })
-    setEventApplied({ ...DEFAULT_EVENT_FILTERS })
-    setEventPage(0)
-  }
-
-  const handleReprocessEvent = async (eventRow) => {
-    if (!eventRow?.id || reprocessingEventId !== null) return
-    setReprocessingEventId(eventRow.id)
+  async function reprocess(event) {
+    if (reprocessing || !canReprocess(event)) return
+    setReprocessing(true)
     try {
-      const res = await reprocessAdminGatewayEvent(eventRow.id)
-      // Hủy GET cũ trước khi cập nhật bằng kết quả POST mới nhất
+      const { data: updated, message } = await reprocessAdminGatewayEvent(event.id)
       listAbortRef.current?.abort()
-      const updated = res.data
-      if (updated) {
-        setEventsData((prev) => ({
-          ...prev,
-          items: prev.items.map((item) =>
-            item.id === updated.id ? updated : item
-          ),
-        }))
-      }
+      setPreview(updated || null)
       if (updated?.processingStatus === 'NEEDS_REVIEW') {
-        toast.error(
-          updated.processingError ||
-            'Sự kiện vẫn cần kiểm tra tiếp sau khi xử lý lại.'
-        )
+        toast.error(updated.processingError || 'Sự kiện vẫn cần kiểm tra tiếp sau khi xử lý lại.')
       } else {
-        toast.success(res.message)
+        toast.success(message)
       }
-      setReloadTick((prev) => prev + 1)
+      refresh()
     } catch (error) {
-      const apiErr = error?.response?.data
-      toast.error(
-        apiErr?.message || 'Không thể xử lý lại sự kiện cổng thanh toán.'
-      )
-      if (error?.response?.status === 409) {
-        setReloadTick((prev) => prev + 1)
+      const message = error.response?.data?.message || 'Không thể xử lý lại sự kiện cổng thanh toán.'
+      if (error.response?.status === 409) {
+        toast.error(message)
+        setPreview(null)
+        refresh()
+      } else {
+        return message
       }
     } finally {
-      setReprocessingEventId(null)
+      setReprocessing(false)
     }
   }
 
-  const hasActivePaymentFilters =
-    Boolean(paymentApplied.keyword.trim()) ||
-    paymentApplied.kind !== 'ALL' ||
-    paymentApplied.displayStatus !== 'ALL' ||
-    paymentApplied.refundReason !== 'ALL' ||
-    paymentApplied.needsAttention ||
-    paymentApplied.pendingRefundObligation ||
-    Boolean(paymentApplied.createdFrom) ||
-    Boolean(paymentApplied.createdTo)
-
-  const hasActiveEventFilters =
-    Boolean(eventApplied.keyword.trim()) ||
-    eventApplied.processingStatus !== 'ALL' ||
-    eventApplied.eventType !== 'ALL' ||
-    Boolean(eventApplied.paymentTransactionId.trim()) ||
-    eventApplied.orphanOnly ||
-    Boolean(eventApplied.receivedFrom) ||
-    Boolean(eventApplied.receivedTo)
-
-  const paymentColumns = [
-    {
-      key: 'reference',
-      title: 'Đơn hàng & Giao dịch',
-      render: (row) => (
-        <div className="space-y-1 min-w-[190px]">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-            <Link
-              to={`/admin/bookings/${row.bookingId}`}
-              className="font-semibold text-ink hover:text-primary-600 hover:underline tabular-nums"
-            >
-              {row.bookingCode}
-            </Link>
-            <span className="text-neutral-300">·</span>
-            <span className="text-neutral-600">
-              {PAYMENT_KIND_LABELS[row.kind] || 'Thanh toán'}
-            </span>
-          </div>
-          <Link
-            to={`/admin/payments/${row.id}`}
-            className="font-mono text-xs text-primary-600 hover:underline break-all block"
-          >
-            {row.merchantReference}
-          </Link>
-        </div>
-      ),
-    },
-    {
-      key: 'customer',
-      title: 'Khách hàng',
-      render: (row) => (
-        <div className="min-w-[150px]">
-          <p className="font-medium text-ink text-sm">
-            {row.customerDisplayName || '—'}
-          </p>
-          {row.customerEmail && (
-            <p className="text-xs text-neutral-500 break-all">
-              {row.customerEmail}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'amounts',
-      title: 'Số tiền',
-      align: 'right',
-      render: (row) => (
-        <div className="space-y-0.5 tabular-nums min-w-[140px]">
-          <p className="text-xs text-neutral-500">
-            Yêu cầu:{' '}
-            <span className="font-semibold text-ink">
-              {formatVndOrUnknown(row.expectedAmountVnd)}
-            </span>
-          </p>
-          <p className="text-xs text-neutral-500">
-            Thực thu:{' '}
-            <span
-              className={
-                row.receivedAmountVnd === null || row.receivedAmountVnd === undefined
-                  ? 'text-neutral-400'
-                  : 'font-semibold text-emerald-700'
-              }
-            >
-              {formatVndOrUnknown(row.receivedAmountVnd)}
-            </span>
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      title: 'Trạng thái',
-      render: (row) => (
-        <div className="min-w-[165px]">
-          <StatusBadge
-            status={getPaymentDisplayStatus(row.status, row.allocationStatus)}
-            configMap={PAYMENT_DISPLAY_STATUS_CONFIG}
-          />
-        </div>
-      ),
-    },
-    {
-      key: 'refund',
-      title: 'Nghĩa vụ hoàn',
-      align: 'right',
-      render: (row) => (
-        <div className="space-y-0.5 tabular-nums min-w-[155px]">
-          <p className="text-xs text-neutral-500">
-            Phải hoàn:{' '}
-            <span
-              className={
-                row.refundDueVnd > 0
-                  ? 'font-semibold text-red-600'
-                  : 'text-neutral-700'
-              }
-            >
-              {formatVndOrUnknown(row.refundDueVnd)}
-            </span>
-          </p>
-          <p className="text-xs text-neutral-500">
-            Đã hoàn:{' '}
-            <span className="font-medium text-ink">
-              {formatVndOrUnknown(row.refundedAmountVnd)}
-            </span>
-          </p>
-          {row.hasPendingRefund && (
-            <p className="text-[11px] font-medium text-amber-700">
-              Có lệnh hoàn đang chờ
-            </p>
-          )}
-          {!row.hasPendingRefund &&
-            row.refundDueVnd != null &&
-            row.refundDueVnd > (row.refundedAmountVnd ?? 0) && (
-              <p
-                className={`text-[11px] font-medium ${
-                  row.refundBankAccountSubmitted
-                    ? 'text-emerald-700'
-                    : 'text-neutral-500'
-                }`}
-              >
-                {row.refundBankAccountSubmitted
-                  ? 'Đã có tài khoản nhận hoàn'
-                  : 'Chờ khách gửi tài khoản'}
-              </p>
-            )}
-          {row.refundReason && (
-            <p className="text-[11px] text-neutral-500">
-              {REFUND_REASON_LABELS[row.refundReason] || row.refundReason}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'createdAt',
-      title: 'Tạo lúc',
-      render: (row) => (
-        <span className="text-xs text-neutral-600 tabular-nums whitespace-nowrap">
-          {formatDateTimeVi(row.createdAt)}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Thao tác',
-      align: 'right',
-      render: (row) => (
-        <Link to={`/admin/payments/${row.id}`}>
-          <Button variant="ghost" size="sm">
-            Chi tiết
-          </Button>
-        </Link>
-      ),
-    },
-  ]
-
-  const eventColumns = [
-    {
-      key: 'receivedAt',
-      title: 'Thời điểm',
-      render: (row) => (
-        <div className="space-y-0.5 tabular-nums whitespace-nowrap text-xs">
-          <p className="font-medium text-ink">{formatDateTimeVi(row.receivedAt)}</p>
-          {row.processedAt && (
-            <p className="text-neutral-500">
-              Xử lý: {formatDateTimeVi(row.processedAt)}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'typeAndStatus',
-      title: 'Loại & Trạng thái',
-      render: (row) => (
-        <div className="space-y-1.5 min-w-[130px]">
-          <p className="text-xs font-medium text-ink">
-            {GATEWAY_EVENT_TYPE_LABELS[row.eventType] || row.eventType}
-          </p>
-          <StatusBadge
-            status={row.processingStatus}
-            configMap={GATEWAY_EVENT_STATUS_CONFIG}
-          />
-        </div>
-      ),
-    },
-    {
-      key: 'reference',
-      title: 'Tham chiếu & Liên kết',
-      render: (row) => (
-        <div className="space-y-1 min-w-[200px]">
-          <p className="font-mono text-xs font-medium text-ink break-all">
-            {row.merchantReference || '—'}
-          </p>
-          {row.externalReference && (
-            <p className="font-mono text-[11px] text-neutral-500 break-all">
-              Mã cổng: {row.externalReference}
-            </p>
-          )}
-          <div className="text-xs">
-            {row.paymentTransactionId ? (
-              <Link
-                to={`/admin/payments/${row.paymentTransactionId}`}
-                className="font-medium text-primary-600 hover:underline"
-              >
-                Xem giao dịch liên kết
-              </Link>
-            ) : row.refundId ? (
-              <span className="text-neutral-600">Gắn với lần hoàn tiền</span>
-            ) : (
-              <span className="text-amber-700 font-medium">
-                Chưa khớp giao dịch
-              </span>
-            )}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'processingError',
-      title: 'Ghi chú xử lý',
-      render: (row) => (
-        <p className="text-xs text-neutral-700 max-w-xs break-words leading-relaxed">
-          {row.processingError || '—'}
-        </p>
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Thao tác',
-      align: 'right',
-      render: (row) => {
-        const canReprocess =
-          row.eventType === 'PAYMENT' && row.processingStatus !== 'APPLIED'
-        const isReprocessing = reprocessingEventId === row.id
-
-        return (
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              leftIcon={<Eye className="w-3.5 h-3.5" />}
-              onClick={() => setSelectedPayloadEvent(row)}
-            >
-              Bằng chứng
-            </Button>
-            {canReprocess && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                isLoading={isReprocessing}
-                disabled={reprocessingEventId !== null}
-                onClick={() => handleReprocessEvent(row)}
-              >
-                Xử lý lại
-              </Button>
-            )}
-          </div>
-        )
-      },
-    },
-  ]
-
+  const itemName = events ? 'sự kiện' : 'giao dịch'
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="nestify-section-enter">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-          Đối soát giao dịch
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Theo dõi giao dịch thanh toán VNPay, phát hiện bất thường và kiểm tra sự kiện cổng thanh toán.
-        </p>
-      </div>
-
-      {/* Tab chính */}
-      <div className="flex flex-wrap items-center gap-2 nestify-section-enter">
-        {MAIN_TABS.map((tab) => {
-          const isActive = activeTab === tab.key
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => handleSwitchTab(tab.key)}
-              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-              }`}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-
-        {activeTab === 'payments' && (
-          <>
-            <button
-              type="button"
-              onClick={handleToggleNeedsAttention}
-              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-                paymentApplied.needsAttention
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Cần đối soát & kiểm tra</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleTogglePendingRefund}
-              className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-                paymentApplied.pendingRefundObligation
-                  ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                  : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-              }`}
-            >
-              <span>Còn nợ hoàn tiền</span>
-            </button>
-          </>
+    <DashboardLayout show={key => setView({ key })}>
+      <div className="bk-page pay-page">
+        <AdminPageHeading title="Giao dịch" updatedAt={current?.loadedAt}>
+          <button className="ov-btn bk-scan" aria-label="Làm mới" onClick={refresh} disabled={!current}>
+            <RefreshCw className={!current ? 'animate-spin' : ''} size={16} />
+            <span>Làm mới</span>
+          </button>
+        </AdminPageHeading>
+        <div className="bk-list">
+          <PaymentToolbar key={events ? 'events' : 'payments'} events={events} filters={filters}
+            onChange={change} onSwitch={switchTab} quickFilter={quickFilter}
+            onQuickFilter={setQuickFilter} filtered={filtered} onReset={reset} />
+          {!current ? (
+            <div className="ov-empty" role="status">Đang tải {itemName}…</div>
+          ) : current.error ? (
+            <div className="ov-empty" role="alert">
+              {current.error}
+              <button className="ov-link" onClick={refresh}>Thử lại</button>
+            </div>
+          ) : current.data.items.length ? (
+            <PaymentList data={current.data} events={events} onPreview={setPreview} onChange={change} />
+          ) : (
+            <div className="ov-empty" role="status">
+              {filtered ? <SearchX size={30} /> : <Inbox size={30} />}
+              <strong>{filtered ? 'Không tìm thấy ' + itemName + ' phù hợp' : 'Chưa có ' + itemName + ' nào'}</strong>
+              {filtered && <button className="ov-link" onClick={reset}>Xóa bộ lọc và từ khóa</button>}
+            </div>
+          )}
+        </div>
+        {preview && (
+          <PaymentPreview row={preview} events={events} onClose={() => setPreview(null)}
+            onViewEvents={viewEvents} onReprocess={reprocess} busy={reprocessing} />
         )}
       </div>
-
-      {activeTab === 'payments' ? (
-        <>
-          <form
-            onSubmit={handleApplyPaymentFilters}
-            className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="payment-keyword"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Tìm kiếm
-                </label>
-                <Input
-                  id="payment-keyword"
-                  value={paymentDraft.keyword}
-                  onChange={(e) =>
-                    setPaymentDraft((prev) => ({ ...prev, keyword: e.target.value }))
-                  }
-                  placeholder="Mã tham chiếu, mã cổng hoặc mã đơn..."
-                  leftIcon={<Search className="w-4 h-4" />}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="payment-kind"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Loại khoản thu
-                </label>
-                <Select
-                  id="payment-kind"
-                  value={paymentDraft.kind}
-                  onChange={(e) =>
-                    setPaymentDraft((prev) => ({ ...prev, kind: e.target.value }))
-                  }
-                >
-                  {KIND_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="payment-status"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Trạng thái
-                </label>
-                <Select
-                  id="payment-status"
-                  value={paymentDraft.displayStatus}
-                  onChange={(e) =>
-                    setPaymentDraft((prev) => ({
-                      ...prev,
-                      displayStatus: e.target.value,
-                    }))
-                  }
-                >
-                  {PAYMENT_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="payment-created-from"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Từ ngày
-                </label>
-                <DateInputVi
-                  id="payment-created-from"
-                  max={paymentDraft.createdTo || undefined}
-                  value={paymentDraft.createdFrom}
-                  onChange={(nextIso) =>
-                    setPaymentDraft((prev) => ({
-                      ...prev,
-                      createdFrom: nextIso,
-                    }))
-                  }
-                  placeholder="dd/mm/yyyy"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="payment-created-to"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Đến ngày
-                </label>
-                <DateInputVi
-                  id="payment-created-to"
-                  min={paymentDraft.createdFrom || undefined}
-                  value={paymentDraft.createdTo}
-                  onChange={(nextIso) =>
-                    setPaymentDraft((prev) => ({
-                      ...prev,
-                      createdTo: nextIso,
-                    }))
-                  }
-                  placeholder="dd/mm/yyyy"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              {hasActivePaymentFilters && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={handleResetPaymentFilters}
-                >
-                  Đặt lại
-                </Button>
-              )}
-              <Button type="submit" variant="primary" size="md">
-                Áp dụng bộ lọc
-              </Button>
-            </div>
-          </form>
-
-          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
-            <DataTable
-              columns={paymentColumns}
-              data={paymentsData.items}
-              rowKey="id"
-              isLoading={paymentsLoading}
-              error={paymentsError}
-              onRetry={triggerReload}
-              emptyTitle="Không tìm thấy giao dịch phù hợp"
-              emptyDescription="Thử thay đổi điều kiện lọc hoặc khoảng thời gian."
-              pagination={
-                paymentsData.totalElements > 0
-                  ? {
-                      page: paymentsData.page,
-                      size: paymentsData.size,
-                      totalElements: paymentsData.totalElements,
-                      totalPages: Math.max(1, paymentsData.totalPages),
-                    }
-                  : null
-              }
-              onPageChange={(nextPage) => setPaymentPage(nextPage)}
-            />
-          </div>
-        </>
-      ) : (
-        <>
-          <form
-            onSubmit={handleApplyEventFilters}
-            className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="event-keyword"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Tìm kiếm
-                </label>
-                <Input
-                  id="event-keyword"
-                  value={eventDraft.keyword}
-                  onChange={(e) =>
-                    setEventDraft((prev) => ({ ...prev, keyword: e.target.value }))
-                  }
-                  placeholder="Mã tham chiếu, mã cổng hoặc khóa sự kiện..."
-                  leftIcon={<Search className="w-4 h-4" />}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-processing-status"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Trạng thái xử lý
-                </label>
-                <Select
-                  id="event-processing-status"
-                  value={eventDraft.processingStatus}
-                  onChange={(e) =>
-                    setEventDraft((prev) => ({
-                      ...prev,
-                      processingStatus: e.target.value,
-                    }))
-                  }
-                >
-                  {EVENT_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-type"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Loại sự kiện
-                </label>
-                <Select
-                  id="event-type"
-                  value={eventDraft.eventType}
-                  onChange={(e) =>
-                    setEventDraft((prev) => ({ ...prev, eventType: e.target.value }))
-                  }
-                >
-                  {EVENT_TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-received-from"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Nhận từ ngày
-                </label>
-                <DateInputVi
-                  id="event-received-from"
-                  max={eventDraft.receivedTo || undefined}
-                  value={eventDraft.receivedFrom}
-                  onChange={(nextIso) =>
-                    setEventDraft((prev) => ({
-                      ...prev,
-                      receivedFrom: nextIso,
-                    }))
-                  }
-                  placeholder="dd/mm/yyyy"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-received-to"
-                  className="block text-xs font-semibold text-neutral-600 mb-1.5"
-                >
-                  Nhận đến ngày
-                </label>
-                <DateInputVi
-                  id="event-received-to"
-                  min={eventDraft.receivedFrom || undefined}
-                  value={eventDraft.receivedTo}
-                  onChange={(nextIso) =>
-                    setEventDraft((prev) => ({
-                      ...prev,
-                      receivedTo: nextIso,
-                    }))
-                  }
-                  placeholder="dd/mm/yyyy"
-                />
-              </div>
-
-              <div className="flex items-end">
-                <label className="inline-flex items-center gap-2 h-10 text-sm text-neutral-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={eventDraft.orphanOnly}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setEventDraft((prev) => ({
-                        ...prev,
-                        orphanOnly: checked,
-                        paymentTransactionId: checked
-                          ? ''
-                          : prev.paymentTransactionId,
-                      }))
-                    }}
-                    className="w-4 h-4 rounded border-[#dce7f5] text-primary-600 focus:ring-primary-500"
-                  />
-                  <span>Chưa khớp giao dịch</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              {hasActiveEventFilters && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={handleResetEventFilters}
-                >
-                  Đặt lại
-                </Button>
-              )}
-              <Button type="submit" variant="primary" size="md">
-                Áp dụng bộ lọc
-              </Button>
-            </div>
-          </form>
-
-          <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
-            <DataTable
-              columns={eventColumns}
-              data={eventsData.items}
-              rowKey="id"
-              isLoading={eventsLoading}
-              error={eventsError}
-              onRetry={triggerReload}
-              emptyTitle="Chưa có sự kiện nào phù hợp"
-              emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc khoảng thời gian nhận."
-              pagination={
-                eventsData.totalElements > 0
-                  ? {
-                      page: eventsData.page,
-                      size: eventsData.size,
-                      totalElements: eventsData.totalElements,
-                      totalPages: Math.max(1, eventsData.totalPages),
-                    }
-                  : null
-              }
-              onPageChange={(nextPage) => setEventPage(nextPage)}
-            />
-          </div>
-        </>
-      )}
-
-      <GatewayEventPayloadModal
-        event={selectedPayloadEvent}
-        onClose={() => setSelectedPayloadEvent(null)}
-      />
-    </div>
+      {view && <DashboardDrawer view={view} range={allTime} onClose={() => setView(null)} />}
+    </DashboardLayout>
   )
 }
 

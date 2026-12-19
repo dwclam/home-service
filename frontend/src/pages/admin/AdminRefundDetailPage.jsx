@@ -21,7 +21,7 @@ import {
   markAdminRefundFailed,
 } from '../../features/admin/refundApi'
 import {
-  REFUND_STATUS_CONFIG,
+  ADMIN_REFUND_STATUS_CONFIG,
   REFUND_REASON_LABELS,
   REFUND_FAILURE_CODE_LABELS,
 } from '../../constants/status'
@@ -44,7 +44,7 @@ const formatVndOrUnknown = (amount, fallback = 'Chưa xác định') =>
   amount === null || amount === undefined ? fallback : formatVnd(amount)
 
 const getRefundStatusLabel = (status) =>
-  REFUND_STATUS_CONFIG[status]?.label || status || '—'
+  ADMIN_REFUND_STATUS_CONFIG[status]?.label || status || '—'
 
 export const AdminRefundDetailPage = () => {
   const { refundId } = useParams()
@@ -232,7 +232,7 @@ const AdminRefundDetailContent = ({ refundId }) => {
             </h1>
             <StatusBadge
               status={refund.status}
-              configMap={REFUND_STATUS_CONFIG}
+              configMap={ADMIN_REFUND_STATUS_CONFIG}
             />
           </div>
 

@@ -39,7 +39,8 @@ public final class RefundSpecification {
                 predicates.add(cb.or(cb.like(cb.lower(root.get("merchantRefundReference")), pattern, '\\'),
                         cb.like(cb.lower(root.get("externalRefundId")), pattern, '\\'),
                         cb.like(cb.lower(payment.get("merchantReference")), pattern, '\\'),
-                        cb.like(cb.lower(booking.get("bookingCode")), pattern, '\\')));
+                        cb.like(cb.lower(booking.get("bookingCode")), pattern, '\\'),
+                        cb.like(cb.lower(booking.get("customer").get("email")), pattern, '\\')));
             }
             if (filter.getRequestedFrom() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("requestedAt"), filter.getRequestedFrom()));

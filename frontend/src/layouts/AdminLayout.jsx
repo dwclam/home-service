@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { NavLink, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ClipboardList,
@@ -22,14 +23,44 @@ import { logout } from '../features/auth/api'
 import { clearCsrfToken } from '../lib/http'
 import { broadcastAuthLogout } from '../lib/authBroadcast'
 import { BrandLogo } from '../components/ui/BrandLogo'
-import { AccountMenu } from '../components/layout/AccountMenu'
+import { AdminHeader } from '../components/layout/AdminHeader'
 import { useAdminNavBadges } from '../features/notifications/useNavBadges'
+import { useAdminQueries } from '../features/admin/dashboard/useAdminDashboard'
+
+const NEW_SHELL_ROUTES = [
+  '/admin/dashboard',
+  '/admin/bookings',
+  '/admin/provider-applications',
+  '/admin/complaints/*',
+  '/admin/reviews',
+  '/admin/payments',
+  '/admin/refunds',
+]
 
 export const AdminLayout = () => {
+  const accountId = useAuthStore(state => state.account?.id)
+  return <AdminWorkspace key={accountId} />
+}
+
+function AdminWorkspace() {
+  const queries = useAdminQueries()
+  return (
+    <QueryClientProvider client={queries}>
+      <AdminContent />
+    </QueryClientProvider>
+  )
+}
+
+function AdminContent() {
   const navigate = useNavigate()
   const { account, clearAuth } = useAuthStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const badges = useAdminNavBadges()
+  const { pathname } = useLocation()
+  const usesDashboardShell = NEW_SHELL_ROUTES.some((pattern) =>
+    Boolean(matchPath(pattern, pathname))
+  )
+  const [pending, setPending] = useState(null)
+  const badges = useAdminNavBadges(setPending)
 
   const handleLogout = async () => {
     setMobileMenuOpen(false)
@@ -110,6 +141,12 @@ export const AdminLayout = () => {
     },
   ]
 
+  const outletContext = { account, navItems, pending, onLogout: handleLogout }
+
+  if (usesDashboardShell) {
+    return <Outlet context={outletContext} />
+  }
+
   const totalPendingCount = navItems.reduce(
     (sum, item) => sum + Number(item.badge || 0),
     0
@@ -161,33 +198,21 @@ export const AdminLayout = () => {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white/90 backdrop-blur-md border-b border-[#e1ebf7] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden relative p-2 rounded-xl border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
-              aria-label="Mở menu quản trị"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              {totalPendingCount > 0 && !mobileMenuOpen && (
-                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums">
-                  {totalPendingCount > 99 ? '99+' : totalPendingCount}
-                </span>
-              )}
-            </button>
-            <span className="font-display font-bold text-lg text-ink">
-              Hệ Thống Quản Trị
-            </span>
-          </div>
-
-          <AccountMenu
-            account={account}
-            fallbackName="Quản trị viên"
-            menuLinks={[]}
-            onLogout={handleLogout}
-          />
-        </header>
+        <AdminHeader account={account} onLogout={handleLogout}>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden relative p-2 rounded-xl border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+            aria-label="Mở menu quản trị"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {totalPendingCount > 0 && !mobileMenuOpen && (
+              <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums">
+                {totalPendingCount > 99 ? '99+' : totalPendingCount}
+              </span>
+            )}
+          </button>
+        </AdminHeader>
 
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-[#e1ebf7] px-4 py-3 space-y-1 font-sans">
@@ -227,7 +252,7 @@ export const AdminLayout = () => {
         )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-          <Outlet />
+          <Outlet context={outletContext} />
         </main>
       </div>
     </div>

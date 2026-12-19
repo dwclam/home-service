@@ -4,13 +4,16 @@ import { http, unwrapResponse } from '../../lib/http'
  * Lấy danh sách tài khoản người dùng cho Quản trị viên (phân trang, lọc, tìm kiếm).
  * Endpoint Backend: GET /api/v1/admin/users (StandardResponse<PageResponse<AdminUserSummaryResponse>>).
  */
-export const getAdminUsers = async ({
-  type,
-  status,
-  keyword,
-  page = 0,
-  size = 10,
-} = {}) => {
+export const getAdminUsers = async (
+  {
+    type,
+    status,
+    keyword,
+    page = 0,
+    size = 10,
+  } = {},
+  config = {}
+) => {
   const params = { page, size }
 
   if (type && type !== 'ALL') {
@@ -23,7 +26,10 @@ export const getAdminUsers = async ({
     params.keyword = keyword.trim()
   }
 
-  const response = await http.get('/v1/admin/users', { params })
+  const response = await http.get('/v1/admin/users', {
+    params,
+    signal: config.signal,
+  })
   return unwrapResponse(response.data)
 }
 
@@ -31,8 +37,10 @@ export const getAdminUsers = async ({
  * Lấy chi tiết tài khoản người dùng theo id.
  * Endpoint: GET /api/v1/admin/users/{id} (StandardResponse<AdminUserDetailResponse>).
  */
-export const getAdminUserDetail = async (id) => {
-  const response = await http.get(`/v1/admin/users/${id}`)
+export const getAdminUserDetail = async (id, config = {}) => {
+  const response = await http.get(`/v1/admin/users/${id}`, {
+    signal: config.signal,
+  })
   return unwrapResponse(response.data)
 }
 

@@ -33,7 +33,7 @@ import {
   PAYMENT_DISPLAY_STATUS_CONFIG,
   PAYMENT_KIND_LABELS,
   REFUND_REASON_LABELS,
-  REFUND_STATUS_CONFIG,
+  ADMIN_REFUND_STATUS_CONFIG,
   REFUND_FAILURE_CODE_LABELS,
   GATEWAY_EVENT_TYPE_LABELS,
   GATEWAY_EVENT_STATUS_CONFIG,
@@ -838,7 +838,7 @@ const AdminPaymentDetailContent = ({ paymentId }) => {
                     <td className="py-3 px-3 align-top whitespace-nowrap space-y-1">
                       <StatusBadge
                         status={refund.status}
-                        configMap={REFUND_STATUS_CONFIG}
+                        configMap={ADMIN_REFUND_STATUS_CONFIG}
                       />
                       {refund.failureCode && (
                         <p className="text-[11px] text-red-600">

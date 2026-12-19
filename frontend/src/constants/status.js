@@ -432,6 +432,12 @@ export const REFUND_STATUS_CONFIG = {
   },
 }
 
+export const ADMIN_REFUND_STATUS_CONFIG = {
+  ...REFUND_STATUS_CONFIG,
+  PENDING: { ...REFUND_STATUS_CONFIG.PENDING, label: 'Chờ chuyển khoản' },
+  UNKNOWN: { ...REFUND_STATUS_CONFIG.UNKNOWN, label: 'Đang đối soát' },
+}
+
 export const REFUND_FAILURE_CODE_LABELS = {
   INVALID_BANK_ACCOUNT: 'Sai số tài khoản hoặc ngân hàng',
   HOLDER_NAME_MISMATCH: 'Tên chủ tài khoản không khớp',

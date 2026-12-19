@@ -41,6 +41,6 @@ public class AdminDashboardResponse {
     private long providerInTransitVnd;
     // Phần chưa lập lệnh chuyển = còn phải trả − đang chuyển
     private long providerNotYetRequestedVnd;
-    // Số mục cần kiểm tra: đơn ON_HOLD + giao dịch thu, hoàn, chuyển đang UNKNOWN
+    // Đơn ON_HOLD + khoản thu cần đối soát theo UC46 + khoản hoàn và chi trả UNKNOWN
     private long needsReviewCount;
 }

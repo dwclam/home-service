@@ -98,7 +98,7 @@ Ví dụ các trường dùng để chuyển khoản trong `data` của response
 | --- | --- |
 | `status` | `PENDING`, `UNKNOWN`, `SUCCEEDED`, `FAILED` |
 | `bookingId`, `paymentTransactionId`, `customerId` | Khớp chính xác |
-| `keyword` | Chuỗi con trong mã lệnh, mã chuyển khoản, mã giao dịch thu hoặc mã đơn. Không phân biệt hoa thường, `%`, `_` và dấu gạch chéo ngược được tìm như ký tự thường |
+| `keyword` | Chuỗi con trong mã lệnh, mã chuyển khoản, mã giao dịch thu, mã đơn hoặc email khách hàng. Không phân biệt hoa thường, `%`, `_` và dấu gạch chéo ngược được tìm như ký tự thường |
 | `requestedFrom`, `requestedTo` | Lọc theo `requestedAt`, gồm mốc đầu và loại mốc cuối. Mốc đầu sau mốc cuối trả 400 |
 | `page`, `size` | Mặc định 0 và 20. Trang tối thiểu 0, kích thước giới hạn 1–100. Sắp xếp `createdAt DESC, id DESC` |
 

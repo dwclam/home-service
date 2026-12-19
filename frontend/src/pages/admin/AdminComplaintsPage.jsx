@@ -1,295 +1,150 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Search, Eye } from 'lucide-react'
-
-import { getAdminComplaints } from '../../features/admin/operationsApi'
-import { useAuthStore } from '../../features/auth/authStore'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { Columns2, RefreshCw, SearchX, TableProperties } from 'lucide-react'
+import { AdminPageHeading, DashboardLayout } from '../../features/admin/dashboard/DashboardNav'
+import { DashboardDrawer } from '../../features/admin/dashboard/DashboardDrawer'
+import { ToolbarSearch } from '../../features/admin/bookings/BookingToolbar'
 import {
-  COMPLAINT_STATUS,
-  COMPLAINT_STATUS_CONFIG,
-  COMPLAINT_CATEGORY,
-  COMPLAINT_CATEGORY_LABELS,
-} from '../../constants/status'
-import { DataTable } from '../../components/ui/DataTable'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { Select } from '../../components/ui/Select'
-import { formatDateTimeVi } from '../../lib/date'
+  ComplaintFilters, ComplaintPager, ComplaintQueue, ComplaintTable,
+} from '../../features/admin/complaints/ComplaintList'
+import { useComplaintList } from '../../features/admin/complaints/useComplaintList'
+import { AdminComplaintDetailPage } from './AdminComplaintDetailPage'
+import '../../features/admin/bookings/bookings.css'
+import '../../features/admin/complaints/complaints.css'
 
-const PAGE_SIZE = 10
+const allTime = { preset: 'ALL' }
+const initialQuery = { status: 'ALL', category: 'ALL', scope: 'ALL', keyword: '', page: 0 }
+const listPath = '/admin/complaints'
 
-const STATUS_TABS = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: COMPLAINT_STATUS.OPEN, label: 'Mới tiếp nhận' },
-  { key: COMPLAINT_STATUS.IN_REVIEW, label: 'Đang xử lý' },
-  { key: COMPLAINT_STATUS.RESOLVED, label: 'Đã giải quyết' },
-  { key: COMPLAINT_STATUS.REJECTED, label: 'Đã từ chối' },
-]
+function ListPlaceholder({ result, retry, reset }) {
+  if (!result) return <div className="cp-empty" role="status">Đang tải yêu cầu…</div>
+  if (result.error) return (
+    <div className="cp-empty" role="alert">
+      {result.error}
+      <button className="ov-link" onClick={retry}>Thử lại</button>
+    </div>
+  )
+  return (
+    <div className="cp-empty">
+      <SearchX size={32} /><b>Không có yêu cầu phù hợp</b>
+      <button className="ov-link" onClick={reset}>Xóa bộ lọc và từ khóa</button>
+    </div>
+  )
+}
 
-export const AdminComplaintsPage = () => {
-  const { account } = useAuthStore()
+export function AdminComplaintsPage() {
+  const { account } = useOutletContext()
+  const { complaintId } = useParams()
+  const navigate = useNavigate()
+  const root = useRef(null)
+  const [compact, setCompact] = useState(null)
+  const [tableMode, setTableMode] = useState(false)
+  const [view, setView] = useState(null)
+  const [query, setQuery] = useState(initialQuery)
+  const [term, setTerm] = useState('')
+  const [drafts, setDrafts] = useState({})
+  const [revision, setRevision] = useState(0)
+  const { result, updateLastMessage } = useComplaintList(query, account.id, setQuery)
+  const data = result?.pageData
+  const hasRows = !!data?.items.length
+  const table = !compact && tableMode && !complaintId
+  const focus = compact && !!complaintId
+  const activeId = complaintId || (!compact && !table && hasRows ? String(data.items[0].id) : null)
 
-  const [pageData, setPageData] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    totalElements: 0,
-    totalPages: 1,
-  })
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [categoryFilter, setCategoryFilter] = useState('ALL')
-  const [assignmentScope, setAssignmentScope] = useState('ALL')
-  const [keywordInput, setKeywordInput] = useState('')
-  const [appliedKeyword, setAppliedKeyword] = useState('')
-  const [currentPage, setCurrentPage] = useState(0)
-  const [reloadTick, setReloadTick] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState('')
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 740))
+    observer.observe(root.current)
+    return () => observer.disconnect()
+  }, [])
 
-  const triggerReload = () => {
-    setIsLoading(true)
-    setErrorMessage('')
-    setReloadTick((prev) => prev + 1)
+  function back() {
+    if (complaintId) navigate(listPath, { replace: true })
+  }
+
+  function change(patch) {
+    back()
+    setQuery(prev => ({ ...prev, page: 0, ...patch }))
+  }
+
+  function reset() {
+    setTerm('')
+    change(initialQuery)
   }
 
   useEffect(() => {
-    let isMounted = true
-    const fetchComplaints = async () => {
-      try {
-        const res = await getAdminComplaints({
-          status: statusFilter,
-          category: categoryFilter,
-          assignedAdminId:
-            assignmentScope === 'MINE' ? account?.id : undefined,
-          unassignedOnly: assignmentScope === 'UNASSIGNED',
-          keyword: appliedKeyword,
-          page: currentPage,
-          size: PAGE_SIZE,
-        })
-        if (!isMounted) return
-        setPageData(res.pageData)
-        setErrorMessage('')
-      } catch (error) {
-        if (!isMounted) return
-        setErrorMessage(
-          error?.response?.data?.message ||
-            'Không thể tải danh sách khiếu nại.'
-        )
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-    fetchComplaints()
-    return () => {
-      isMounted = false
-    }
-  }, [
-    statusFilter,
-    categoryFilter,
-    assignmentScope,
-    appliedKeyword,
-    currentPage,
-    reloadTick,
-    account?.id,
-  ])
+    const keyword = term.trim()
+    if (keyword === query.keyword) return
+    const timer = setTimeout(() => {
+      if (complaintId) navigate(listPath, { replace: true })
+      setQuery(prev => ({ ...prev, keyword, page: 0 }))
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [term, query.keyword, complaintId, navigate])
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setCurrentPage(0)
-    setAppliedKeyword(keywordInput.trim())
+  function refresh() {
+    setQuery(prev => ({ ...prev }))
+    setRevision(n => n + 1)
   }
 
-  const columns = [
-    {
-      key: 'subject',
-      title: 'Yêu cầu hỗ trợ',
-      render: (row) => (
-        <div className="max-w-[280px]">
-          <Link
-            to={`/admin/complaints/${row.id}`}
-            className="font-semibold text-ink hover:text-primary-600 line-clamp-1"
-          >
-            {row.subject}
-          </Link>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            {COMPLAINT_CATEGORY_LABELS[row.category] || row.category}
-            {row.booking?.bookingCode ? ` · ${row.booking.bookingCode}` : ''}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'customer',
-      title: 'Khách hàng',
-      render: (row) => (
-        <div>
-          <p className="font-medium text-ink">
-            {row.customer?.displayName || '—'}
-          </p>
-          <p className="text-xs text-neutral-500 tabular-nums">
-            {row.customer?.phone || row.customer?.email || '—'}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'assignedAdmin',
-      title: 'Phụ trách',
-      render: (row) => (
-        <span className="text-sm text-neutral-700">
-          {row.assignedAdmin?.displayName || 'Chưa phân công'}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      title: 'Trạng thái',
-      render: (row) => (
-        <StatusBadge
-          status={row.status}
-          configMap={COMPLAINT_STATUS_CONFIG}
-        />
-      ),
-    },
-    {
-      key: 'updatedAt',
-      title: 'Cập nhật cuối',
-      render: (row) => (
-        <span className="text-xs text-neutral-500 tabular-nums whitespace-nowrap">
-          {formatDateTimeVi(row.lastMessageAt || row.updatedAt || row.createdAt)}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Thao tác',
-      align: 'right',
-      render: (row) => (
-        <Link to={`/admin/complaints/${row.id}`}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<Eye className="w-4 h-4" />}
-          >
-            Xử lý
-          </Button>
-        </Link>
-      ),
-    },
-  ]
+  function onUpdated(item) {
+    // Giữ cuộc trao đổi vừa thao tác ngay cả khi nó rời khỏi tab hiện tại.
+    if (!complaintId) navigate(listPath + '/' + item.id, { replace: true })
+    setQuery(prev => ({
+      ...prev,
+      status: prev.status === 'ALL' ? 'ALL' : item.status,
+      scope: prev.scope === 'UNASSIGNED' ? 'MINE' : prev.scope,
+      page: prev.status === 'ALL' && prev.scope !== 'UNASSIGNED' ? prev.page : 0,
+    }))
+  }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="nestify-section-enter">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-          Quản lý khiếu nại & hỗ trợ
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Tiếp nhận yêu cầu từ khách hàng, trao đổi trực tiếp và chốt phương án xử lý.
-        </p>
-      </div>
-
-      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const active = statusFilter === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setIsLoading(true)
-                  setStatusFilter(tab.key)
-                  setCurrentPage(0)
-                }}
-                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
+    <DashboardLayout show={key => setView({ key })}>
+      <div className="bk-page cp-page" ref={root}>
+        <AdminPageHeading title="Khiếu nại &amp; hỗ trợ" updatedAt={result?.loadedAt}>
+          <div className="cp-layout" role="group" aria-label="Chế độ xem">
+            <button title="Dạng hộp thư" aria-label="Dạng hộp thư" aria-pressed={!table} onClick={() => setTableMode(false)}>
+              <Columns2 size={17} />
+            </button>
+            <button title="Dạng bảng" aria-label="Dạng bảng" aria-pressed={table} onClick={() => {
+              setTableMode(true)
+              back()
+            }}><TableProperties size={18} /></button>
+          </div>
+          <button className="ov-btn bk-scan" aria-label="Làm mới" title="Làm mới danh sách và trao đổi"
+            onClick={refresh} disabled={!result}>
+            <RefreshCw size={16} /><span>Làm mới</span>
+          </button>
+        </AdminPageHeading>
+        <div className="bk-list cp-frame">
+          {!focus && <ComplaintFilters query={query} change={change} compact={compact} />}
+          <div className="cp-split" data-detail={!!activeId}>
+            {!focus && (
+              <section className="cp-queue" aria-label="Danh sách khiếu nại">
+                <div className="bk-toolbar cp-find">
+                  <ToolbarSearch value={term} setValue={setTerm} placeholder="Tìm tiêu đề, mã đơn"
+                    onSearch={keyword => change({ keyword })} />
+                </div>
+                {!hasRows ? (
+                  <ListPlaceholder result={result} retry={refresh} reset={reset} />
+                ) : table ? (
+                  <ComplaintTable items={data.items} accountId={account.id} choose={id => navigate(listPath + '/' + id)} />
+                ) : (
+                  <ComplaintQueue items={data.items} activeId={activeId} />
+                )}
+                {hasRows && <ComplaintPager data={data} move={page => change({ page })} />}
+              </section>
+            )}
+            {activeId && (
+              <AdminComplaintDetailPage key={activeId + '-' + revision} id={activeId}
+                accountId={account.id} back={back} showBack={focus || tableMode || !data?.items.some(r => String(r.id) === activeId)}
+                draft={drafts[activeId] || ''} setDraft={body => setDrafts(prev => ({ ...prev, [activeId]: body }))}
+                onUpdated={onUpdated} onMessage={updateLastMessage} />
+            )}
+          </div>
         </div>
-
-        <form
-          onSubmit={handleSearchSubmit}
-          className="grid grid-cols-1 md:grid-cols-12 gap-3"
-        >
-          <div className="md:col-span-5">
-            <Input
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              placeholder="Tìm tiêu đề, tên khách, mã đơn..."
-              leftIcon={<Search className="w-4 h-4" />}
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <Select
-              value={categoryFilter}
-              onChange={(e) => {
-                setIsLoading(true)
-                setCategoryFilter(e.target.value)
-                setCurrentPage(0)
-              }}
-              aria-label="Lọc danh mục khiếu nại"
-            >
-              <option value="ALL">Tất cả danh mục</option>
-              {Object.values(COMPLAINT_CATEGORY).map((cat) => (
-                <option key={cat} value={cat}>
-                  {COMPLAINT_CATEGORY_LABELS[cat]}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="md:col-span-2">
-            <Select
-              value={assignmentScope}
-              onChange={(e) => {
-                setIsLoading(true)
-                setAssignmentScope(e.target.value)
-                setCurrentPage(0)
-              }}
-              aria-label="Lọc phân công"
-            >
-              <option value="ALL">Mọi phân công</option>
-              <option value="UNASSIGNED">Chưa tiếp nhận</option>
-              <option value="MINE">Tôi phụ trách</option>
-            </Select>
-          </div>
-
-          <div className="md:col-span-2">
-            <Button type="submit" variant="secondary" size="md" fullWidth>
-              Tìm kiếm
-            </Button>
-          </div>
-        </form>
+        {view && <DashboardDrawer view={view} range={allTime} onClose={() => setView(null)} />}
       </div>
-
-      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
-        <DataTable
-          columns={columns}
-          data={pageData.items}
-          isLoading={isLoading}
-          error={errorMessage}
-          onRetry={triggerReload}
-          emptyTitle="Chưa có khiếu nại phù hợp"
-          emptyDescription="Các yêu cầu hỗ trợ hoặc khiếu nại của khách hàng sẽ xuất hiện tại đây."
-          pagination={pageData}
-          onPageChange={(nextPage) => {
-            setIsLoading(true)
-            setCurrentPage(nextPage)
-          }}
-        />
-      </div>
-    </div>
+    </DashboardLayout>
   )
 }
 

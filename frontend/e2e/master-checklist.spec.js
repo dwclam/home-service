@@ -220,16 +220,17 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await submitLoginHandlingRateLimit(page, 'Đăng nhập Quản trị')
     await expect(page).toHaveURL(/\/admin\/dashboard/)
 
-    await page.getByRole('link', { name: 'Duyệt hồ sơ NCC' }).click()
+    await page.getByRole('link', { name: 'Duyệt đối tác' }).click()
     await expect(page).toHaveURL(/\/admin\/provider-applications/)
 
-    const row = page.locator('tr', { hasText: PROVIDER_EMAIL })
-    await expect(row).toBeVisible()
-    await row.getByRole('button', { name: 'Xem chi tiết' }).click()
-
-    await page.getByRole('button', { name: 'Phê duyệt hồ sơ' }).click()
-    await expect(page.getByText('Cấp lại mật khẩu tạm').or(page.getByText('Đã gửi'))).toBeVisible({ timeout: 15000 })
-    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: `Cơ sở E2E ${RUN_ID}` }).click()
+    const profile = page.getByRole('article', { name: 'Chi tiết hồ sơ' })
+    await expect(profile.getByText(PROVIDER_EMAIL, { exact: true })).toBeVisible()
+    await profile.getByRole('button', { name: 'Duyệt hồ sơ' }).click()
+    await page.getByRole('button', { name: 'Xác nhận duyệt' }).click()
+    await page.getByRole('button', { name: 'Xem hồ sơ' }).click({ timeout: 15000 })
+    await expect(profile.getByText(PROVIDER_EMAIL, { exact: true })).toBeVisible()
+    await expect(profile.getByText('Đã gửi mật khẩu tạm')).toBeVisible()
 
     const { tempPassword } = await fetchProviderTempPassword(PROVIDER_EMAIL)
 

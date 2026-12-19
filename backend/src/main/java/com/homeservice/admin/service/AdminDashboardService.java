@@ -4,6 +4,8 @@ import com.homeservice.admin.dto.response.AdminDashboardResponse;
 import com.homeservice.admin.repository.AdminDashboardRepository;
 import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.common.exception.BusinessException;
+import com.homeservice.payment.repository.PaymentTransactionRepository;
+import com.homeservice.payment.repository.specification.PaymentTransactionSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ public class AdminDashboardService {
     private static final Instant MAX = Instant.parse("2999-12-31T00:00:00Z");
 
     private final AdminDashboardRepository dashboard;
+    private final PaymentTransactionRepository payments;
     private final AdminAccountGuard adminGuard;
     private final Clock clock;
 
@@ -54,7 +57,7 @@ public class AdminDashboardService {
         long inTransit = nz(dashboard.sumProviderInTransit());
 
         long needsReview = nz(dashboard.countOnHoldBookings())
-                + nz(dashboard.countUnknownPayments())
+                + payments.count(PaymentTransactionSpecification.needsAttention())
                 + nz(dashboard.countUnknownRefunds())
                 + nz(dashboard.countUnknownPayouts());
 

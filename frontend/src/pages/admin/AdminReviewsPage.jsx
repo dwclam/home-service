@@ -1,522 +1,288 @@
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { useForm, useWatch } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  Star,
-  AlertCircle,
-  EyeOff,
-  Eye,
-  X,
-} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { Inbox, RefreshCw, SearchX } from 'lucide-react'
 import toast from 'react-hot-toast'
-
 import {
+  getAdminReviewDetail,
   getAdminReviews,
   hideAdminReview,
   unhideAdminReview,
-  hideReviewSchema,
 } from '../../features/admin/reviewModerationApi'
-import { REVIEW_STATUS_CONFIG } from '../../constants/status'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { FormField } from '../../components/ui/FormField'
-import { EmptyState } from '../../components/ui/EmptyState'
-import { Pagination } from '../../components/ui/Pagination'
-import { formatDateTimeVi } from '../../lib/date'
+import { getAdminUserDetail } from '../../features/admin/userApi'
+import { AdminPageHeading, DashboardLayout } from '../../features/admin/dashboard/DashboardNav'
+import { DashboardDrawer } from '../../features/admin/dashboard/DashboardDrawer'
+import { ReviewToolbar } from '../../features/admin/reviews/ReviewToolbar'
+import { ReviewList } from '../../features/admin/reviews/ReviewList'
+import { HideReviewDialog, ReviewPreviewDrawer } from '../../features/admin/reviews/ReviewDialogs'
+import {
+  DEFAULT_FILTERS,
+  parseProviderId,
+  readReviewFilters,
+  writeReviewFilters,
+} from '../../features/admin/reviews/reviewList'
+import '../../features/admin/bookings/bookings.css'
+import '../../features/admin/reviews/reviews.css'
 
-const PAGE_SIZE = 10
+const allTime = { preset: 'ALL' }
 
-const STATUS_TABS = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: 'VISIBLE', label: 'Đang hiển thị' },
-  { key: 'HIDDEN', label: 'Đã ẩn' },
-]
+async function isHideConflict(error, review) {
+  const { status, data } = error.response ?? {}
+  if (status === 404 || status === 409) return true
+  if (status !== 400 || data?.code !== 'BUSINESS_ERROR') return false
 
-const StarRow = ({ rating }) => (
-  <span
-    className="inline-flex items-center gap-0.5"
-    aria-label={`${rating} sao`}
-  >
-    {[1, 2, 3, 4, 5].map((star) => (
-      <Star
-        key={star}
-        className={`w-3.5 h-3.5 ${
-          star <= rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-300'
-        }`}
-      />
-    ))}
-  </span>
-)
-
-const HideReviewModal = ({ review, onClose, onConfirm }) => {
-  const {
-    register,
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(hideReviewSchema),
-    defaultValues: { reason: '' },
-  })
-
-  const reasonVal = useWatch({ control, name: 'reason' }) || ''
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hide-review-modal-title"
-    >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-md overflow-hidden">
-        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-          <h3
-            id="hide-review-modal-title"
-            className="text-base font-semibold text-ink"
-          >
-            Ẩn đánh giá khách hàng
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
-            aria-label="Đóng hộp thoại"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit(onConfirm)} className="p-5 space-y-4">
-          <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 text-xs space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-ink">
-                {review.customerName || 'Khách hàng'}
-              </span>
-              <StarRow rating={review.rating} />
-            </div>
-            {review.comment && (
-              <p className="text-neutral-600 line-clamp-2">{review.comment}</p>
-            )}
-          </div>
-
-          <FormField
-            label="Lý do ẩn đánh giá"
-            htmlFor="hide-review-reason"
-            required
-            error={errors.reason?.message}
-          >
-            <textarea
-              id="hide-review-reason"
-              rows={3}
-              {...register('reason')}
-              placeholder="Ví dụ: Ngôn từ không phù hợp hoặc nội dung spam..."
-              className="w-full rounded-md border border-neutral-200 px-3.5 py-2.5 text-sm text-ink placeholder:text-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
-            />
-            <div className="mt-1 flex justify-end text-[11px] text-neutral-400 tabular-nums">
-              {reasonVal.trim().length}/500
-            </div>
-          </FormField>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="danger"
-              size="sm"
-              isLoading={isSubmitting}
-            >
-              Xác nhận ẩn
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
+  // Chỉ đóng form khi xác nhận đánh giá đã đổi trạng thái hoặc bị xóa.
+  try {
+    const latest = await getAdminReviewDetail(review.id)
+    return latest?.status === 'HIDDEN'
+  } catch (detailError) {
+    return detailError.response?.status === 404
+  }
 }
 
-export const AdminReviewsPage = () => {
+export function AdminReviewsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const providerIdParam = searchParams.get('providerId') || ''
-
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [ratingFilter, setRatingFilter] = useState('ALL')
-  const [currentPage, setCurrentPage] = useState(0)
+  const filters = readReviewFilters(searchParams)
+  const { status, rating, providerId } = filters
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(8)
   const [reloadTick, setReloadTick] = useState(0)
-
-  const [pageData, setPageData] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    totalElements: 0,
-    totalPages: 0,
-  })
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState('')
-
+  const [providerNames, setProviderNames] = useState({})
+  const [result, setResult] = useState(null)
+  const [drawerTarget, setDrawerTarget] = useState(null)
   const [hidingReview, setHidingReview] = useState(null)
   const [unhidingId, setUnhidingId] = useState(null)
+  const [view, setView] = useState(null)
 
-  const triggerReload = () => {
-    setIsLoading(true)
-    setErrorMessage('')
-    setReloadTick((prev) => prev + 1)
-  }
+  const query = useMemo(
+    () => ({ status, rating, providerId, page, size, reloadTick }),
+    [status, rating, providerId, page, size, reloadTick]
+  )
+  const activeQuery = useRef(null)
+  const current = result?.query === query ? result : null
+  const data = current?.data
+  const hasFilter = status !== 'ALL' || rating !== 'ALL' || Boolean(providerId)
+
+  const drawerIndex = drawerTarget && data
+    ? data.items.findIndex((item) => item.id === drawerTarget.id)
+    : -1
+
+  const providerName = providerNames[providerId] || data?.items.find(
+    (item) => String(item.providerId) === providerId
+  )?.providerName
+  const { data: provider } = useQuery({
+    queryKey: ['admin', 'review-provider', providerId],
+    queryFn: ({ signal }) => getAdminUserDetail(providerId, { signal }),
+    enabled: Boolean(providerId && current && !providerName),
+  })
+  const providerLabel = providerName || provider?.displayName || provider?.email
 
   useEffect(() => {
     const controller = new AbortController()
-    let isMounted = true
-
-    const fetchReviews = async () => {
-      setIsLoading(true)
-      try {
-        const data = await getAdminReviews(
-          {
-            status: statusFilter,
-            rating: ratingFilter,
-            providerId: providerIdParam || undefined,
-            page: currentPage,
-            size: PAGE_SIZE,
-          },
-          { signal: controller.signal }
-        )
-        if (!isMounted || controller.signal.aborted) return
-        setPageData(data)
-        setErrorMessage('')
-      } catch (error) {
-        if (!isMounted || controller.signal.aborted || error?.code === 'ERR_CANCELED') {
+    const { signal } = controller
+    activeQuery.current = query
+    getAdminReviews(query, { signal })
+      .then((pageData) => {
+        if (signal.aborted) return
+        if (query.page > 0 && query.page >= pageData.totalPages) {
+          setPage(Math.max(0, pageData.totalPages - 1))
           return
         }
-        setErrorMessage(
-          error?.response?.data?.message ||
-            'Không thể tải danh sách đánh giá lúc này.'
-        )
-      } finally {
-        if (isMounted && !controller.signal.aborted) {
-          setIsLoading(false)
-        }
-      }
-    }
+        // Khi chuyển trang, chọn đầu/cuối trang mới. Khi tải lại, giữ đúng ID đang xem.
+        setDrawerTarget((target) => {
+          if (!target) return null
+          const row = target.offset != null
+            ? pageData.items.at(target.offset)
+            : pageData.items.find((item) => item.id === target.id)
+          return row ? { id: row.id } : null
+        })
+        setResult({ query, data: pageData, loadedAt: new Date() })
+      })
+      .catch((error) => {
+        if (signal.aborted) return
+        setResult({
+          query,
+          error: error.response?.data?.message || 'Không thể tải danh sách đánh giá lúc này.',
+        })
+      })
 
-    fetchReviews()
     return () => {
-      isMounted = false
+      activeQuery.current = null
       controller.abort()
     }
-  }, [statusFilter, ratingFilter, providerIdParam, currentPage, reloadTick])
+  }, [query])
 
-  const handleConfirmHide = async (values) => {
+  function changeFilters(patch) {
+    setDrawerTarget(null)
+    setPage(0)
+    setSearchParams(writeReviewFilters(searchParams, { ...filters, ...patch }), { replace: true })
+  }
+
+  function changePage({ page = 0, size: nextSize }) {
+    setDrawerTarget(null)
+    if (nextSize) setSize(nextSize)
+    setPage(page)
+  }
+
+  function selectProvider(id, name) {
+    const providerId = parseProviderId(id)
+    if (providerId && name) {
+      setProviderNames((prev) => ({ ...prev, [providerId]: name }))
+    }
+    changeFilters({ providerId })
+  }
+
+  function clearFilters() {
+    changeFilters(DEFAULT_FILTERS)
+  }
+
+  function refresh() {
+    setReloadTick((tick) => tick + 1)
+  }
+
+  function preview(index) {
+    if (!data) return
+    if (index < 0 || index >= data.items.length) {
+      const previous = index < 0
+      setPage((prev) => prev + (previous ? -1 : 1))
+      setDrawerTarget({ offset: previous ? -1 : 0 })
+      return
+    }
+    setDrawerTarget({ id: data.items[index].id })
+  }
+
+  function applyModeration({ data: updated, message }) {
+    toast.success(message)
+    // Sau khi đổi tab hoặc bộ lọc, chỉ danh sách hiện tại mới biết đúng tổng số.
+    if (activeQuery.current !== query || status !== 'ALL' || !updated) {
+      refresh()
+      return
+    }
+    setResult((prev) => {
+      if (prev?.query !== query || !prev.data) return prev
+      return {
+        ...prev,
+        data: {
+          ...prev.data,
+          items: prev.data.items.map((item) => item.id === updated.id ? updated : item),
+        },
+      }
+    })
+  }
+
+  async function handleConfirmHide(values) {
     if (!hidingReview?.id) return
     try {
-      const res = await hideAdminReview(hidingReview.id, {
-        reason: values.reason,
-      })
-      toast.success(res.message)
+      const response = await hideAdminReview(hidingReview.id, values)
       setHidingReview(null)
-      if (statusFilter === 'VISIBLE') {
-        triggerReload()
-      } else if (res.data) {
-        setPageData((prev) => ({
-          ...prev,
-          items: prev.items.map((item) =>
-            item.id === res.data.id ? res.data : item
-          ),
-        }))
-      }
+      applyModeration(response)
     } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể ẩn đánh giá lúc này.'
-      )
+      if (!(await isHideConflict(error, hidingReview))) throw error
+      toast.error('Đánh giá đã thay đổi. Đang tải lại danh sách.')
       setHidingReview(null)
-      triggerReload()
+      setDrawerTarget(null)
+      refresh()
     }
   }
 
-  const handleUnhide = async (review) => {
-    if (!review?.id) return
+  async function handleUnhide(review) {
     setUnhidingId(review.id)
     try {
-      const res = await unhideAdminReview(review.id)
-      toast.success(res.message)
-      if (statusFilter === 'HIDDEN') {
-        triggerReload()
-      } else if (res.data) {
-        setPageData((prev) => ({
-          ...prev,
-          items: prev.items.map((item) =>
-            item.id === res.data.id ? res.data : item
-          ),
-        }))
-      }
+      applyModeration(await unhideAdminReview(review.id))
     } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể hiện lại đánh giá lúc này.'
-      )
-      triggerReload()
+      toast.error(error.response?.data?.message || 'Không thể hiện lại đánh giá lúc này.')
+      refresh()
     } finally {
       setUnhidingId(null)
     }
   }
 
-  const clearProviderFilter = () => {
-    const next = new URLSearchParams(searchParams)
-    next.delete('providerId')
-    setCurrentPage(0)
-    setSearchParams(next)
-  }
-
-  const filterByProvider = (providerId) => {
-    if (!providerId) return
-    const next = new URLSearchParams(searchParams)
-    next.set('providerId', String(providerId))
-    setCurrentPage(0)
-    setSearchParams(next)
-  }
-
-  const reviews = pageData.items || []
-
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="nestify-section-enter">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-          Kiểm duyệt đánh giá
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Rà soát nhận xét của khách hàng, ẩn các đánh giá vi phạm quy định hoặc khôi phục hiển thị.
-        </p>
-      </div>
+    <DashboardLayout show={(key) => setView({ key })}>
+      <div className="bk-page rv-page">
+        <AdminPageHeading title="Kiểm duyệt đánh giá" updatedAt={current?.loadedAt}>
+          <button
+            type="button"
+            className="ov-btn bk-scan"
+            disabled={!current}
+            onClick={refresh}
+            aria-label="Làm mới"
+            title="Làm mới danh sách"
+          >
+            <RefreshCw size={16} className={!current ? 'rv-spin' : ''} aria-hidden="true" />
+            <span>Làm mới</span>
+          </button>
+        </AdminPageHeading>
 
-      {/* Bộ lọc tối giản */}
-      <div className="nestify-card nestify-section-enter p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.key)
-                  setCurrentPage(0)
-                }}
-                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  statusFilter === tab.key
-                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-                }`}
-              >
-                {tab.label}
+        <div className="bk-list">
+          <ReviewToolbar
+            filters={filters}
+            providerLabel={providerLabel}
+            onChange={changeFilters}
+            onSelectProvider={selectProvider}
+            onClearFilters={clearFilters}
+          />
+
+          {!current ? (
+            <div className="ov-empty" role="status">Đang tải danh sách đánh giá…</div>
+          ) : current.error ? (
+            <div className="ov-empty" role="alert">
+              {current.error}
+              <button type="button" className="ov-link" onClick={refresh}>
+                Thử lại
               </button>
-            ))}
-          </div>
-
-          <div className="w-full sm:w-48 shrink-0">
-            <Select
-              value={ratingFilter}
-              onChange={(e) => {
-                setRatingFilter(e.target.value)
-                setCurrentPage(0)
-              }}
-              aria-label="Lọc theo mức sao"
-            >
-              <option value="ALL">Tất cả mức sao</option>
-              <option value="5">5 sao</option>
-              <option value="4">4 sao</option>
-              <option value="3">3 sao</option>
-              <option value="2">2 sao</option>
-              <option value="1">1 sao</option>
-            </Select>
-          </div>
+            </div>
+          ) : !data.items.length ? (
+            <div className="ov-empty" role="status">
+              {hasFilter ? <SearchX size={32} aria-hidden="true" /> : <Inbox size={32} aria-hidden="true" />}
+              <b>{hasFilter ? 'Không tìm thấy đánh giá phù hợp.' : 'Chưa có đánh giá nào.'}</b>
+              {hasFilter && (
+                <button type="button" className="ov-link" onClick={clearFilters}>
+                  Xóa bộ lọc
+                </button>
+              )}
+            </div>
+          ) : (
+            <ReviewList
+              data={data}
+              onChange={changePage}
+              onPreview={preview}
+              onFilterProvider={selectProvider}
+            />
+          )}
         </div>
 
-        {providerIdParam && (
-          <div className="flex items-center justify-between gap-2 text-xs bg-[#f8fbff] border border-[#dce7f5] rounded-xl px-3.5 py-2.5 text-neutral-700">
-            <span>
-              Đang lọc đánh giá của một đối tác
-              {reviews[0]?.providerName ? `: ${reviews[0].providerName}` : ''}.
-            </span>
-            <button
-              type="button"
-              onClick={clearProviderFilter}
-              className="font-semibold text-primary-700 hover:underline cursor-pointer"
-            >
-              Xem tất cả đối tác
-            </button>
-          </div>
+        {drawerIndex >= 0 && (
+          <ReviewPreviewDrawer
+            data={data}
+            index={drawerIndex}
+            move={preview}
+            onClose={() => setDrawerTarget(null)}
+            onRequestHide={setHidingReview}
+            onUnhide={handleUnhide}
+            unhidingId={unhidingId}
+            onFilterProvider={selectProvider}
+          />
+        )}
+
+        {hidingReview && (
+          <HideReviewDialog
+            key={hidingReview.id}
+            review={hidingReview}
+            onClose={() => setHidingReview(null)}
+            onConfirm={handleConfirmHide}
+          />
         )}
       </div>
 
-      {errorMessage ? (
-        <div className="nestify-card p-10 text-center space-y-3">
-          <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
-          <p className="text-sm text-neutral-700">{errorMessage}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={triggerReload}
-          >
-            Thử lại
-          </Button>
-        </div>
-      ) : isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-32 nestify-card animate-pulse"
-            />
-          ))}
-        </div>
-      ) : reviews.length === 0 ? (
-        <div className="nestify-card nestify-section-enter">
-          <EmptyState
-            title="Chưa có đánh giá phù hợp"
-            description="Các đánh giá dịch vụ từ khách hàng sẽ hiển thị tại đây để kiểm duyệt khi cần."
-          />
-        </div>
-      ) : (
-        <div className="space-y-3.5 nestify-section-enter" style={{ animationDelay: '50ms' }}>
-          {reviews.map((review) => {
-            const isHidden = review.status === 'HIDDEN'
-            return (
-              <article
-                key={review.id}
-                className="nestify-card p-5 sm:p-6 space-y-3"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-sm font-bold text-ink">
-                        {review.customerName || 'Khách hàng'}
-                      </span>
-                      <StarRow rating={review.rating} />
-                      <StatusBadge
-                        status={review.status}
-                        configMap={REVIEW_STATUS_CONFIG}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500">
-                      <span className="font-medium text-neutral-700">
-                        {review.serviceTitle || 'Dịch vụ'}
-                      </span>
-                      <span>·</span>
-                      <button
-                        type="button"
-                        onClick={() => filterByProvider(review.providerId)}
-                        className="hover:text-primary-600 hover:underline cursor-pointer"
-                        title="Lọc đánh giá của đối tác này"
-                      >
-                        {review.providerName || 'Nhà cung cấp'}
-                      </button>
-                      {review.bookingId && (
-                        <>
-                          <span>·</span>
-                          <Link
-                            to={`/admin/bookings/${review.bookingId}`}
-                            className="font-semibold text-primary-600 hover:underline tabular-nums"
-                          >
-                            {review.bookingCode}
-                          </Link>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs text-neutral-400 tabular-nums">
-                      {formatDateTimeVi(review.createdAt)}
-                    </span>
-
-                    {isHidden ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<Eye className="w-3.5 h-3.5" />}
-                        isLoading={unhidingId === review.id}
-                        onClick={() => handleUnhide(review)}
-                      >
-                        Hiện lại
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        leftIcon={<EyeOff className="w-3.5 h-3.5" />}
-                        onClick={() => setHidingReview(review)}
-                      >
-                        Ẩn đánh giá
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {review.comment ? (
-                  <p
-                    className={`text-sm leading-relaxed whitespace-pre-line ${
-                      isHidden ? 'text-neutral-500' : 'text-ink'
-                    }`}
-                  >
-                    {review.comment}
-                  </p>
-                ) : (
-                  <p className="text-xs text-neutral-400 italic">
-                    Khách hàng chỉ chấm sao, không để lại nhận xét.
-                  </p>
-                )}
-
-                {isHidden && review.hiddenReason && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[#f8fbff] border border-[#dce7f5] text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      <strong className="text-ink">Lý do ẩn:</strong>{' '}
-                      {review.hiddenReason}
-                    </span>
-                    {review.hiddenAt && (
-                      <span className="text-neutral-400 tabular-nums">
-                        {formatDateTimeVi(review.hiddenAt)}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </article>
-            )
-          })}
-
-          {pageData.totalPages > 1 && (
-            <div className="nestify-card overflow-hidden">
-              <Pagination
-                page={pageData.page}
-                size={pageData.size}
-                totalElements={pageData.totalElements}
-                totalPages={pageData.totalPages}
-                onPageChange={(nextPage) => setCurrentPage(nextPage)}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {hidingReview && (
-        <HideReviewModal
-          key={hidingReview.id}
-          review={hidingReview}
-          onClose={() => setHidingReview(null)}
-          onConfirm={handleConfirmHide}
+      {view && (
+        <DashboardDrawer
+          view={view}
+          range={allTime}
+          onClose={() => setView(null)}
         />
       )}
-    </div>
+    </DashboardLayout>
   )
 }
 

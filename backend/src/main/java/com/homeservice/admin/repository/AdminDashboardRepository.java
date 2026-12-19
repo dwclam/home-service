@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 
-// UC32: truy vấn tổng hợp cho dashboard admin (chỉ đọc). Mọi công thức nằm ở file này.
+// UC32: truy vấn tổng hợp cho dashboard admin (chỉ đọc).
 public interface AdminDashboardRepository extends Repository<Booking, Long> {
 
     // Đơn tạo trong kỳ, nhóm theo trạng thái. Mỗi dòng: [status, số lượng]
@@ -76,9 +76,6 @@ public interface AdminDashboardRepository extends Repository<Booking, Long> {
     // Các mục cần kiểm tra
     @Query(value = "select count(*) from bookings b where b.settlement_status = 'ON_HOLD'", nativeQuery = true)
     Long countOnHoldBookings();
-
-    @Query(value = "select count(*) from payment_transactions p where p.status = 'UNKNOWN'", nativeQuery = true)
-    Long countUnknownPayments();
 
     @Query(value = "select count(*) from refunds r where r.status = 'UNKNOWN'", nativeQuery = true)
     Long countUnknownRefunds();

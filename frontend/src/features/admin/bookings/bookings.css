@@ -1,0 +1,218 @@
+.bk-page, .bk-list { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.bk-page { container-type: inline-size }
+.bk-list {
+  --bk-gap: clamp(16px, 1.7cqi, 23px);
+  --bk-column: clamp(300px, 33cqi, 419px);
+  --bk-toolbar-height: clamp(78px, 9.6vh, 92px);
+  --bk-footer-height: clamp(64px, 8vh, 76px);
+  background: white;
+  border: 1px solid var(--ov-edge);
+  border-radius: var(--ov-radius);
+  box-shadow: var(--ov-shadow);
+}
+.bk-list > :is(.bk-tabs, .bk-toolbar, .bk-filters, .bk-pages, .bk-result) { flex: none }
+.bk-list > .ov-empty { min-height: 0; overflow: auto }
+.bk-tabs, .bk-toolbar, .bk-filters, .bk-search, .bk-pick, .bk-toolbar label, .bk-line,
+.bk-pages, .bk-pages label, .bk-service, .bk-status, .bk-result, .bk-page footer {
+  display: flex;
+  align-items: center;
+}
+.bk-tabs {
+  gap: clamp(11px, 2cqi, 27px);
+  padding: 0 var(--bk-gap);
+  border-bottom: 1px solid var(--ov-line);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #4a6281;
+  white-space: nowrap;
+}
+.bk-tabs > * { display: flex; align-items: center; gap: 7px; min-height: clamp(49px, 6.4vh, 60px); position: relative }
+.bk-tabs > :is([aria-pressed=true], [data-selected=true], :hover) { color: var(--ov-blue) }
+.bk-tabs > :is([aria-pressed=true], [data-selected=true]) { font-weight: 600 }
+.bk-tabs > :is([aria-pressed=true], [data-selected=true])::after {
+  content: ''; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 3px; background: #1163ed;
+}
+.bk-tabs span { padding: 2px 6px; font-size: 11px; background: #f1f5fa; border-radius: 6px; font-weight: 600 }
+.bk-tabs [aria-pressed=true] span { background: #e7f0ff }
+.bk-more > button { display: inline-flex; align-self: stretch; align-items: center; gap: inherit }
+.bk-more > button[aria-expanded=true] { color: var(--ov-blue) }
+.bk-sort { position: relative; white-space: nowrap }
+.bk-choice > button[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.bk-choice [role=menu] {
+  position: absolute; z-index: 5; right: 0; top: calc(100% + 5px);
+  width: 200px; max-height: min(57svh, 400px); overflow-y: auto; padding: 5px;
+  border: 1px solid var(--ov-edge); border-radius: 12px; background: white;
+  box-shadow: 0 10px 28px #0c2d541a, 0 2px 4px #0c2d5406;
+}
+.bk-more [role=menu] { width: 183px; right: -12px }
+.bk-choice [role=menuitemradio] {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 39px; padding-inline: 11px; border-radius: 7px;
+  font-size: 13px; font-weight: 500; color: #233c5a;
+}
+.bk-choice [role=menuitemradio]:is(:hover, :focus-visible, [aria-checked=true]) {
+  color: var(--ov-blue); background: var(--ov-soft);
+}
+.bk-choice [role=menuitemradio]:focus-visible { outline-offset: -2px }
+.bk-pick { position: relative; cursor: pointer }
+.bk-pick select { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: pointer }
+.bk-pick:focus-within, .bk-search:focus-within { outline: 2px solid #77acff; outline-offset: 2px; border-radius: 8px }
+.bk-toolbar { min-height: var(--bk-toolbar-height); gap: 10px; padding: 12px var(--bk-gap); color: #264264; border-bottom: 1px solid var(--ov-line) }
+.bk-toolbar .ov-btn, .bk-search { min-height: 40px; padding: 0 13px; font-size: 13px; border-radius: 9px }
+.bk-toolbar .ov-btn svg, .bk-scan svg { color: #496485 }
+.bk-search {
+  flex: 1; max-width: calc(var(--bk-column) - 2 * var(--bk-gap) - 1px); min-width: 0; margin-right: auto;
+  border: 1px solid #d3dfed; gap: 9px; color: #6782a3;
+}
+.bk-search input { min-width: 0; width: 100%; color: #102d52; outline: none }
+.bk-search input::placeholder { color: #7184a0 }
+.bk-search kbd { border: 1px solid var(--ov-edge); background: #f8fafd; border-radius: 4px; padding: 0 6px }
+.bk-columns { position: relative }
+.bk-columns > .ov-btn { padding-inline: 11px }
+.bk-columns > div {
+  min-width: 207px; padding: 14px 16px 10px; font-size: 13px; border-radius: 12px;
+  position: absolute; z-index: 2; right: 0; top: calc(100% + 6px);
+  box-shadow: 0 10px 28px #0c2d541a; background: white; border: 1px solid var(--ov-edge);
+}
+.bk-columns label { cursor: pointer; gap: 10px; padding-block: 7px }
+.bk-columns input { accent-color: var(--ov-blue); width: 15px; height: 15px }
+.bk-filters { gap: 9px; flex-wrap: wrap; padding: 10px var(--bk-gap); border-bottom: 1px solid var(--ov-line) }
+.bk-filters button { font-size: 12.5px; font-weight: 500; color: var(--ov-blue) }
+.bk-filters button:not(:last-child) { display: inline-flex; align-items: center; gap: 5px; background: var(--ov-soft); border-radius: 6px; padding: 5px 8px }
+.bk-filters svg { width: 15px; height: 15px }
+
+.bk-table { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.bk-table table { width: 100%; table-layout: fixed; text-align: left; font-size: 13.5px; color: #253e5d }
+.bk-table table:has(tbody tr:nth-child(8)) { height: 100% }
+.bk-table tbody tr { cursor: pointer; height: 52px; border-top: 1px solid var(--ov-line) }
+.bk-table tbody tr:is(:hover,:focus-within), .bk-mobile-row:hover { background: #f7faff }
+.bk-table :is(th,td) { padding: 4px 8px; overflow-wrap: anywhere }
+.bk-table th { position: sticky; top: 0; height: 44px; font-weight: 600; font-size: 12.5px; color: #536b88; background: #f6f9fe; white-space: nowrap }
+.bk-table th button { display: inline-flex; align-items: center; gap: 4px }
+.bk-table :is(th,td):first-child { padding-left: var(--bk-gap) }
+.bk-table th:first-child { width: max(166px, 21cqi) }
+.bk-table th[data-col=time], .bk-table th[data-col=created] { width: max(100px, 13.3cqi) }
+.bk-table th[data-col=customer] { width: max(98px, 13cqi) }
+.bk-table th[data-col=provider] { width: max(110px, 14.4cqi) }
+.bk-table th[data-col=total] { width: max(103px, 11.5cqi) }
+.bk-table [data-col=total] { text-align: right; white-space: nowrap; letter-spacing: -.015em }
+.bk-table th[data-col=status] { width: max(130px, 15.8cqi) }
+.bk-table [data-col=status] { padding-left: clamp(10px, 2cqi, 28px); padding-right: 0 }
+.bk-table th[data-col=settlement] { width: 125px }
+.bk-table :is(th,td):last-child { padding: 0; width: 3.2cqi; color: #8399b6 }
+.bk-table td:last-child button { display: flex; align-items: center; width: 100%; min-height: 38px }
+.bk-table tr:hover :is(.bk-service strong, td:last-child), .bk-table th button:hover { color: var(--ov-blue) }
+.bk-table .bk-service a:hover { color: var(--ov-blue); text-decoration: underline }
+.bk-table small, .bk-service small { display: block; font-size: 12px; color: var(--ov-mute); margin-top: 3px; font-weight: 400 }
+.bk-service { min-width: 0; gap: 11px; text-align: left }
+.bk-art { display: grid; place-items: center; width: 37px; height: 37px; flex: none; background: var(--ov-soft); color: #2366ce; border-radius: 10px }
+.bk-page strong { font-weight: 600; color: #102d52 }
+.bk-hold { color: #a94325; font-weight: 500 }
+.bk-status { gap: 8px; color: #223b58; font-size: 13px; font-weight: 500; white-space: nowrap }
+.bk-status svg { width: 17px; height: 17px; flex: none; stroke-width: 1.95 }
+.bk-wait svg { color: #b56b09 }
+.bk-active svg { color: #2269d6 }
+.bk-done svg { color: white; fill: #17805a; stroke-width: 2.3 }
+.bk-closed { color: #61738a; font-weight: 400 }
+.bk-closed svg { color: #778698 }
+.bk-cards { display: none }
+.bk-pages { height: var(--bk-footer-height); border-top: 1px solid var(--ov-edge); padding: 0 var(--bk-gap); gap: 8px; font-size: 12px; color: #536d8b }
+.bk-pages span { margin-right: auto }
+.bk-pages label { gap: 10px; margin-right: 14px }
+.bk-pages select, .bk-pages button {
+  border: 1px solid var(--ov-edge); border-radius: 8px; color: #102d52; height: 32px;
+  min-width: 32px; display: grid; place-items: center; padding-inline: 6px; font-weight: 500;
+}
+.bk-pages svg { width: 15px }
+.bk-pages button:hover { border-color: #9dbaf1 }
+.bk-pages [aria-current] { color: white; background: var(--ov-blue); border-color: var(--ov-blue) }
+
+.bk-page .ov-drawer footer { gap: 10px; justify-content: space-between; font-size: 13px }
+.bk-page .ov-drawer footer .ov-btn { flex: 1 }
+.bk-drawer .bk-service strong { white-space: normal; overflow-wrap: anywhere; font-size: 16px }
+.bk-drawer .ov-details .ov-row { min-height: 46px }
+.bk-drawer form label { display: block; font-weight: 500 }
+.bk-drawer form :is(input, select) { width: 100%; padding: 10px; border-radius: 9px; border: 1px solid var(--ov-edge); margin: 6px 0 15px; font-weight: 400 }
+.bk-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 10px }
+.bk-confirm.ov-dialog { inset: 0; margin: auto; width: min(440px, 94vw); height: fit-content; max-height: 96dvh; border-radius: 16px; animation: none }
+.bk-confirm .ov-details { flex: auto; line-height: 1.65 }
+.bk-result { border: 1px solid #c2e7da; background: #f3fcfa; padding: 14px; border-radius: 10px; margin: 0 var(--bk-gap) 14px; gap: 10px; color: #106449; font-size: 13px }
+.bk-result button { margin-left: auto }
+
+@media (min-width: 781px) and (max-height: 840px) {
+  .bk-list { --bk-toolbar-height: 72px; --bk-footer-height: 64px }
+  .bk-tabs > * { min-height: 45px }
+  .bk-toolbar { padding-block: 10px }
+  .bk-table th { height: 36px }
+  .bk-table tbody tr { height: 47px; line-height: 1.35 }
+  .bk-table small { margin-top: 2px }
+}
+@container (max-width: 1000px) {
+  .bk-list { --bk-column: clamp(276px, 33cqi, 320px) }
+}
+@container (max-width: 1020px) {
+  .bk-tabs { font-size: 12.5px; gap: 14px }
+  .bk-table table { font-size: 13px }
+  .bk-table :is(th,td) { padding-inline: 6px }
+  .bk-table .bk-status { font-size: 12px; gap: 5px }
+  .bk-table .bk-status svg { width: 15px; height: 15px }
+  .bk-table th:first-child { width: max(154px, 20.5cqi) }
+  .bk-table th[data-col=status] { width: max(124px, 15.5cqi) }
+  .bk-table [data-col=status] { padding-left: 10px }
+  .bk-list .bk-art { display: none }
+  .bk-table small { font-size: 11.5px }
+  .bk-table .bk-service small { letter-spacing: -.02em }
+}
+@container (max-width: 900px) {
+  .bk-more [role=menu] { width: 200px; right: -7px }
+  .bk-choice [role=menuitemradio] { min-height: 43px }
+}
+@container (max-width: 845px) {
+  .bk-table table, .bk-table th { font-size: 12px }
+  .bk-tabs { gap: 11px }
+  .bk-table th button { gap: 2px }
+  .bk-table th button svg { width: 12px }
+  .bk-table .bk-status { font-size: 11.5px }
+}
+@container (width < 740px) {
+  .bk-list { --bk-toolbar-height: 66px; --bk-footer-height: 60px }
+  .bk-table, .bk-columns, .bk-pages label, .bk-search kbd { display: none }
+  .bk-cards { display: block; overflow: auto; flex: 1; scrollbar-width: thin }
+  .bk-mobile-row:first-child { border: 0 }
+  .bk-mobile-row { display: grid; width: 100%; text-align: left; gap: 7px; padding: 16px var(--bk-gap); font-size: 12px; color: #59708d; border-top: 1px solid var(--ov-line) }
+  .bk-line { min-width: 0; gap: 7px }
+  .bk-line:first-child { justify-content: space-between; margin-bottom: 6px }
+  .bk-line:nth-child(2) { flex-wrap: wrap }
+  .bk-line svg { flex: none }
+  .bk-line strong { font-size: 13px; margin-left: auto }
+  .bk-service strong { font-size: 14px }
+  .bk-service small { font-size: 11.5px }
+  .bk-status { font-size: 12px; gap: 5px }
+  .bk-status svg { width: 15px; height: 15px }
+  .bk-toolbar { gap: 8px }
+  .ov-head .bk-scan { width: 40px; padding: 0; flex: none }
+  .bk-scan span { display: none }
+  .bk-toolbar .ov-btn { font-size: 12px; padding-inline: 10px }
+  .bk-list > .bk-pages { gap: 4px }
+  .bk-list > .bk-pages button { min-width: 28px }
+}
+@container (max-width: 545px) {
+  .bk-list { --bk-gap: 14px; --bk-toolbar-height: 65px }
+  .bk-tabs { justify-content: space-between; font-size: 12px; gap: 6px }
+  .bk-tabs > * { gap: 4px }
+  .bk-tabs span { padding: 2px 4px }
+  .bk-toolbar { flex-wrap: wrap; justify-content: space-between }
+  .bk-search { flex: none; width: 100%; max-width: none }
+  .bk-page .ov-drawer footer { padding: 13px; gap: 6px; font-size: 12px }
+  .bk-page .ov-drawer footer .ov-btn { padding-inline: 5px; font-size: 12px; gap: 4px }
+}
+@container (max-width: 362px) {
+  .bk-sort { margin-left: auto }
+  .bk-sort > .ov-btn { gap: 4px; padding-inline: 6px }
+  .bk-list > .bk-pages { font-size: 11px; gap: 3px }
+  .bk-list > .bk-pages button { min-width: 24px; padding-inline: 4px }
+  .bk-line { font-size: 11px; gap: 4px }
+  .bk-line strong { font-size: 12px }
+  .bk-status { font-size: 11.5px }
+  .bk-status svg { width: 14px; height: 14px }
+}
