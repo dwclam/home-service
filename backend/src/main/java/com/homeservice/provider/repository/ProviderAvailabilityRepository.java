@@ -33,6 +33,30 @@ public interface ProviderAvailabilityRepository extends JpaRepository<ProviderAv
 
     @Query("SELECT pa FROM ProviderAvailability pa " +
            "WHERE pa.provider.accountId = :providerId " +
+           "AND pa.startsAt < :endsAt " +
+           "AND pa.endsAt > :startsAt " +
+           "ORDER BY pa.startsAt ASC")
+    List<ProviderAvailability> findStrictlyOverlappingSlots(
+            @Param("providerId") Long providerId,
+            @Param("startsAt") Instant startsAt,
+            @Param("endsAt") Instant endsAt
+    );
+
+    @Query("SELECT pa FROM ProviderAvailability pa " +
+           "WHERE pa.provider.accountId = :providerId " +
+           "AND pa.id != :excludedSlotId " +
+           "AND pa.startsAt < :endsAt " +
+           "AND pa.endsAt > :startsAt " +
+           "ORDER BY pa.startsAt ASC")
+    List<ProviderAvailability> findStrictlyOverlappingSlotsExcluding(
+            @Param("providerId") Long providerId,
+            @Param("excludedSlotId") Long excludedSlotId,
+            @Param("startsAt") Instant startsAt,
+            @Param("endsAt") Instant endsAt
+    );
+
+    @Query("SELECT pa FROM ProviderAvailability pa " +
+           "WHERE pa.provider.accountId = :providerId " +
            "AND pa.state = :state " +
            "AND pa.startsAt <= :endsAt " +
            "AND pa.endsAt >= :startsAt " +

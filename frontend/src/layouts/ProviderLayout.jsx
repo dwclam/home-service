@@ -116,7 +116,7 @@ export const ProviderLayout = () => {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-[6px] text-sm transition-colors ${
                     isActive
                       ? 'bg-[#f0f6ff] text-primary-700 font-bold ring-1 ring-[#d9e7fb]'
                       : badgeCount > 0
@@ -132,7 +132,7 @@ export const ProviderLayout = () => {
                 />
                 <span className="flex-1 truncate">{item.label}</span>
                 {badgeCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0 shadow-[0_2px_6px_rgba(220,38,38,0.3)]">
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0 shadow-[0_2px_6px_rgba(220,38,38,0.3)]">
                     {badgeCount > 99 ? '99+' : badgeCount}
                   </span>
                 )}
@@ -188,7 +188,7 @@ export const ProviderLayout = () => {
                   end={item.end}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-[6px] text-sm transition-colors ${
                       isActive
                         ? 'bg-[#f0f6ff] text-primary-700 font-bold'
                         : badgeCount > 0
@@ -204,7 +204,7 @@ export const ProviderLayout = () => {
                   />
                   <span className="flex-1 truncate">{item.label}</span>
                   {badgeCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0">
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-red-600 text-white text-[11px] font-bold tabular-nums shrink-0">
                       {badgeCount > 99 ? '99+' : badgeCount}
                     </span>
                   )}

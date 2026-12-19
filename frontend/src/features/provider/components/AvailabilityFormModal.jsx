@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { X, Calendar, Clock, Save, Trash2 } from 'lucide-react'
@@ -90,6 +91,19 @@ export const AvailabilityFormModal = ({
     }
   }, [isOpen, initialSlot, presetDraft, reset])
 
+  const isBusy = isSubmitting || isDeleting
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isBusy) {
+        onClose?.()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isBusy, onClose])
+
   if (!isOpen) return null
 
   const applyQuickShift = (start, end, state = AVAILABILITY_STATE.AVAILABLE) => {
@@ -123,14 +137,17 @@ export const AvailabilityFormModal = ({
     }
   }
 
-  const isBusy = isSubmitting || isDeleting
-
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[1px] font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="availability-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isBusy) {
+          onClose?.()
+        }
+      }}
     >
       <div className="bg-white border border-neutral-200 rounded-xl shadow-lg w-full max-w-lg overflow-hidden transition-all duration-200">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
@@ -283,7 +300,8 @@ export const AvailabilityFormModal = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

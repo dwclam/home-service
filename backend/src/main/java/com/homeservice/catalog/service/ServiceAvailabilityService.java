@@ -199,16 +199,16 @@ public class ServiceAvailabilityService {
             return Collections.emptyList();
         }
 
-        // Bước A: Thu gọn slot AVAILABLE vào khung [searchFrom, searchTo] và merge
-        List<TimeInterval> mergedAvailable = mergeIntervals(
-                rawSlots.stream()
-                        .map(s -> new TimeInterval(
-                                s.getStartsAt().isAfter(searchFrom) ? s.getStartsAt() : searchFrom,
-                                s.getEndsAt().isBefore(searchTo) ? s.getEndsAt() : searchTo
-                        ))
-                        .filter(i -> i.startsAt.isBefore(i.endsAt))
-                        .collect(Collectors.toList())
-        );
+        // Bước A: Thu gọn từng slot AVAILABLE vào khung [searchFrom, searchTo], KHÔNG tự gộp các stack liền kề
+        List<TimeInterval> mergedAvailable = rawSlots.stream()
+                .map(s -> new TimeInterval(
+                        s.getStartsAt().isAfter(searchFrom) ? s.getStartsAt() : searchFrom,
+                        s.getEndsAt().isBefore(searchTo) ? s.getEndsAt() : searchTo
+                ))
+                .filter(i -> i.startsAt.isBefore(i.endsAt))
+                .sorted(Comparator.comparing((TimeInterval i) -> i.startsAt)
+                        .thenComparing(i -> i.endsAt))
+                .collect(Collectors.toList());
 
         if (mergedAvailable.isEmpty()) {
             return Collections.emptyList();

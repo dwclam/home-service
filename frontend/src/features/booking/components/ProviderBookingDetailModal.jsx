@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   Calendar,
@@ -101,6 +102,15 @@ export const ProviderBookingDetailModal = ({
     }
   }, [isOpen, bookingId, bookingVersion])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose?.()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
+
   if (!isOpen || !booking) return null
 
   const isCurrentDetailLoaded =
@@ -128,75 +138,77 @@ export const ProviderBookingDetailModal = ({
 
   const addressParts = [current.addressLine, current.ward, current.city].filter(Boolean)
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="provider-booking-detail-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose?.()
+      }}
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+      <div className="nestify-modal-pop bg-white border border-[#dce7f5] rounded-[8px] shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden overscroll-contain">
+        <div className="px-6 py-4 border-b border-[#edf3fc] flex items-center justify-between shrink-0">
           <h3
             id="provider-booking-detail-title"
-            className="text-[17px] font-semibold text-ink"
+            className="text-[17px] font-semibold text-ink tabular-nums"
           >
             Chi tiết đơn {current.bookingCode}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+            className="w-8 h-8 rounded-[6px] flex items-center justify-center text-neutral-500 hover:bg-neutral-100 hover:text-ink cursor-pointer transition-colors"
             aria-label="Đóng chi tiết đơn"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 overflow-y-auto text-sm">
+        <div className="p-6 divide-y divide-[#edf3fc] overflow-y-auto text-sm">
           {isLoadingDetail && (
-            <div className="flex items-center gap-2 text-xs text-neutral-500">
+            <div className="pb-4 flex items-center gap-2 text-xs text-neutral-500">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-600" />
               <span>Đang tải đầy đủ thông tin đơn hàng...</span>
             </div>
           )}
 
           {detailError && (
-            <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-              <span>{detailError}</span>
+            <div className="pb-4">
+              <div className="p-3 rounded-[6px] bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>{detailError}</span>
+              </div>
             </div>
           )}
 
-          <div className="p-4 rounded-md bg-neutral-50 border border-neutral-200 space-y-2">
+          <div className="pb-5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+              <span className="text-xs font-medium text-neutral-500">
                 Gói dịch vụ
               </span>
               <StatusBadge status={current.status} />
             </div>
             <p className="text-base font-bold text-ink">{current.serviceTitle}</p>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-600 pt-1">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-neutral-600 pt-1 tabular-nums">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-primary-600" />
-                <strong>Bắt đầu:</strong> {formatDateTimeVi(current.startsAt)}
+                <Calendar className="w-3.5 h-3.5 text-neutral-400" />
+                <span className="text-neutral-500">Bắt đầu:</span>
+                <strong className="text-ink">{formatDateTimeVi(current.startsAt)}</strong>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-primary-600" />
-                <strong>Kết thúc:</strong> {formatDateTimeVi(current.endsAt)}
+                <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                <span className="text-neutral-500">Kết thúc:</span>
+                <strong className="text-ink">{formatDateTimeVi(current.endsAt)}</strong>
               </span>
-              {current.durationMinutes != null && (
-                <span>
-                  <strong>Thời lượng:</strong> {current.durationMinutes} phút
-                </span>
-              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-md border border-neutral-200 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-primary-600" />
+          <div className="py-5 grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Khách hàng & Địa chỉ</span>
               </p>
               <p className="font-semibold text-ink">
@@ -215,15 +227,15 @@ export const ProviderBookingDetailModal = ({
                 </p>
               )}
               {current.addressInstructions && (
-                <p className="text-xs text-neutral-500 italic">
+                <p className="text-xs text-neutral-500">
                   Chỉ dẫn: {current.addressInstructions}
                 </p>
               )}
             </div>
 
-            <div className="p-4 rounded-md border border-neutral-200 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                <Wallet className="w-3.5 h-3.5 text-primary-600" />
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <Wallet className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Giá trị đơn hàng</span>
               </p>
               <div className="space-y-1.5 text-xs">
@@ -236,7 +248,7 @@ export const ProviderBookingDetailModal = ({
                 {current.depositAmountVnd != null && (
                   <div className="flex justify-between">
                     <span className="text-neutral-500">Tiền cọc</span>
-                    <span className="font-semibold text-primary-600 tabular-nums">
+                    <span className="font-semibold text-primary-700 tabular-nums">
                       {formatVnd(current.depositAmountVnd)}
                     </span>
                   </div>
@@ -254,8 +266,8 @@ export const ProviderBookingDetailModal = ({
           </div>
 
           {current.customerNote && (
-            <div className="p-3.5 rounded-md bg-neutral-50 border border-neutral-200 space-y-1">
-              <p className="text-xs font-semibold text-neutral-600 flex items-center gap-1.5">
+            <div className="py-4 space-y-1">
+              <p className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Ghi chú từ khách hàng</span>
               </p>
@@ -266,7 +278,7 @@ export const ProviderBookingDetailModal = ({
           )}
 
           {current.terminationReason && (
-            <div className="p-3.5 rounded-md bg-red-50 border border-red-200 space-y-1">
+            <div className="py-4 space-y-1">
               <p className="text-xs font-semibold text-red-700">
                 Lý do kết thúc đơn
                 {current.terminationReasonCode &&
@@ -277,16 +289,16 @@ export const ProviderBookingDetailModal = ({
           )}
 
           {Array.isArray(current.history) && current.history.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                <History className="w-3.5 h-3.5 text-primary-600" />
+            <div className="pt-5 space-y-2.5">
+              <p className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Lịch sử trạng thái</span>
               </p>
-              <div className="border border-neutral-200 rounded-md divide-y divide-neutral-100">
+              <div className="divide-y divide-[#edf3fc]">
                 {current.history.map((item, idx) => (
                   <div
                     key={`${item.createdAt}-${idx}`}
-                    className="px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
+                    className="py-2.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
                   >
                     <div className="space-y-0.5">
                       <p className="font-medium text-ink">
@@ -310,7 +322,7 @@ export const ProviderBookingDetailModal = ({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-neutral-200 bg-neutral-50 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+        <div className="px-6 py-4 border-t border-[#edf3fc] bg-[#fafcff] flex flex-wrap items-center justify-end gap-2 shrink-0">
           {current.status === BOOKING_STATUS.PENDING_PROVIDER && (
             <>
               <Button
@@ -393,7 +405,8 @@ export const ProviderBookingDetailModal = ({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

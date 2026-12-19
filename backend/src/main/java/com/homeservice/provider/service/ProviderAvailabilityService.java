@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -71,6 +72,10 @@ public class ProviderAvailabilityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin nhà cung cấp"));
         validateProviderActive(provider);
 
+        ensureNoSlotOverlap(providerAvailabilityRepository.findStrictlyOverlappingSlots(
+                providerId, request.getStartsAt(), request.getEndsAt()
+        ));
+
         if (request.getState() == AvailabilityState.BLOCKED) {
             return createBlockedSlot(provider, request.getStartsAt(), request.getEndsAt());
         } else {
@@ -82,6 +87,24 @@ public class ProviderAvailabilityService {
     public List<AvailabilitySlotResponse> createBatchSlots(Long providerId, BatchAvailabilityRequest request) {
         if (request == null || request.getSlots() == null || request.getSlots().isEmpty()) {
             throw new BusinessException("Danh sách khung giờ không được để trống.");
+        }
+
+        for (CreateAvailabilitySlotRequest slotRequest : request.getSlots()) {
+            if (slotRequest == null) {
+                throw new BusinessException("Dữ liệu yêu cầu không được để trống.");
+            }
+            validateSlotTimes(slotRequest.getStartsAt(), slotRequest.getEndsAt());
+        }
+
+        List<CreateAvailabilitySlotRequest> sortedCopy = new ArrayList<>(request.getSlots());
+        sortedCopy.sort(Comparator.comparing(CreateAvailabilitySlotRequest::getStartsAt)
+                .thenComparing(CreateAvailabilitySlotRequest::getEndsAt));
+        for (int i = 1; i < sortedCopy.size(); i++) {
+            CreateAvailabilitySlotRequest prev = sortedCopy.get(i - 1);
+            CreateAvailabilitySlotRequest curr = sortedCopy.get(i);
+            if (prev.getEndsAt().isAfter(curr.getStartsAt())) {
+                throw new DataConflictException("Danh sách khung giờ gửi lên có các khoảng bị chồng lấn nhau.");
+            }
         }
 
         List<AvailabilitySlotResponse> responses = new ArrayList<>();
@@ -139,31 +162,13 @@ public class ProviderAvailabilityService {
             }
         }
 
+        ensureNoSlotOverlap(providerAvailabilityRepository.findStrictlyOverlappingSlotsExcluding(
+                providerId, slotId, request.getStartsAt(), request.getEndsAt()
+        ));
+
         slot.setStartsAt(request.getStartsAt());
         slot.setEndsAt(request.getEndsAt());
         slot.setState(request.getState());
-
-        // Auto-merge with other abutting or overlapping slots of the same state
-        List<ProviderAvailability> overlappingOrAbutting = providerAvailabilityRepository
-                .findOverlappingOrAbuttingSlotsExcluding(
-                        providerId, slotId, request.getState(), request.getStartsAt(), request.getEndsAt()
-                );
-
-        if (!overlappingOrAbutting.isEmpty()) {
-            Instant mergedStart = slot.getStartsAt();
-            Instant mergedEnd = slot.getEndsAt();
-            for (ProviderAvailability item : overlappingOrAbutting) {
-                if (item.getStartsAt().isBefore(mergedStart)) {
-                    mergedStart = item.getStartsAt();
-                }
-                if (item.getEndsAt().isAfter(mergedEnd)) {
-                    mergedEnd = item.getEndsAt();
-                }
-            }
-            slot.setStartsAt(mergedStart);
-            slot.setEndsAt(mergedEnd);
-            providerAvailabilityRepository.deleteAll(overlappingOrAbutting);
-        }
 
         return availabilityMapper.toResponse(providerAvailabilityRepository.save(slot));
     }
@@ -207,70 +212,37 @@ public class ProviderAvailabilityService {
                     + booking.getBookingCode() + " đang giữ chỗ hoặc đã xác nhận. Nếu không thể phục vụ, vui lòng vào đơn hàng để thực hiện hủy đơn.");
         }
 
-        List<ProviderAvailability> overlapping = providerAvailabilityRepository
-                .findOverlappingOrAbuttingSlots(providerId, AvailabilityState.BLOCKED, startsAt, endsAt);
-
-        if (overlapping.isEmpty()) {
-            ProviderAvailability slot = new ProviderAvailability();
-            slot.setProvider(provider);
-            slot.setStartsAt(startsAt);
-            slot.setEndsAt(endsAt);
-            slot.setState(AvailabilityState.BLOCKED);
-            return availabilityMapper.toResponse(providerAvailabilityRepository.save(slot));
-        }
-
-        Instant mergedStart = startsAt;
-        Instant mergedEnd = endsAt;
-        for (ProviderAvailability item : overlapping) {
-            if (item.getStartsAt().isBefore(mergedStart)) {
-                mergedStart = item.getStartsAt();
-            }
-            if (item.getEndsAt().isAfter(mergedEnd)) {
-                mergedEnd = item.getEndsAt();
-            }
-        }
-
-        ProviderAvailability primary = overlapping.get(0);
-        primary.setStartsAt(mergedStart);
-        primary.setEndsAt(mergedEnd);
-        if (overlapping.size() > 1) {
-            providerAvailabilityRepository.deleteAll(overlapping.subList(1, overlapping.size()));
-        }
-        return availabilityMapper.toResponse(providerAvailabilityRepository.save(primary));
+        ProviderAvailability slot = new ProviderAvailability();
+        slot.setProvider(provider);
+        slot.setStartsAt(startsAt);
+        slot.setEndsAt(endsAt);
+        slot.setState(AvailabilityState.BLOCKED);
+        return availabilityMapper.toResponse(providerAvailabilityRepository.save(slot));
     }
 
     private AvailabilitySlotResponse createAvailableSlot(ProviderProfile provider, Instant startsAt, Instant endsAt) {
-        Long providerId = provider.getAccountId();
-        List<ProviderAvailability> overlapping = providerAvailabilityRepository
-                .findOverlappingOrAbuttingSlots(providerId, AvailabilityState.AVAILABLE, startsAt, endsAt);
+        ProviderAvailability slot = new ProviderAvailability();
+        slot.setProvider(provider);
+        slot.setStartsAt(startsAt);
+        slot.setEndsAt(endsAt);
+        slot.setState(AvailabilityState.AVAILABLE);
+        return availabilityMapper.toResponse(providerAvailabilityRepository.save(slot));
+    }
 
-        if (overlapping.isEmpty()) {
-            ProviderAvailability slot = new ProviderAvailability();
-            slot.setProvider(provider);
-            slot.setStartsAt(startsAt);
-            slot.setEndsAt(endsAt);
-            slot.setState(AvailabilityState.AVAILABLE);
-            return availabilityMapper.toResponse(providerAvailabilityRepository.save(slot));
+    private void ensureNoSlotOverlap(List<ProviderAvailability> overlapping) {
+        if (overlapping == null || overlapping.isEmpty()) {
+            return;
         }
-
-        Instant mergedStart = startsAt;
-        Instant mergedEnd = endsAt;
-        for (ProviderAvailability item : overlapping) {
-            if (item.getStartsAt().isBefore(mergedStart)) {
-                mergedStart = item.getStartsAt();
-            }
-            if (item.getEndsAt().isAfter(mergedEnd)) {
-                mergedEnd = item.getEndsAt();
-            }
+        boolean hasBlocked = overlapping.stream()
+                .anyMatch(item -> item.getState() == AvailabilityState.BLOCKED);
+        if (hasBlocked) {
+            throw new DataConflictException(
+                    "Khung giờ này bị chồng lấn với lịch đã khóa. Vui lòng chọn khoảng thời gian khác hoặc gỡ lịch khóa trước."
+            );
         }
-
-        ProviderAvailability primary = overlapping.get(0);
-        primary.setStartsAt(mergedStart);
-        primary.setEndsAt(mergedEnd);
-        if (overlapping.size() > 1) {
-            providerAvailabilityRepository.deleteAll(overlapping.subList(1, overlapping.size()));
-        }
-        return availabilityMapper.toResponse(providerAvailabilityRepository.save(primary));
+        throw new DataConflictException(
+                "Khung giờ này bị chồng lấn với khung lịch rảnh đã tạo. Vui lòng chọn khung giờ không trùng lặp."
+        );
     }
 
     private void validateSlotTimes(Instant startsAt, Instant endsAt) {

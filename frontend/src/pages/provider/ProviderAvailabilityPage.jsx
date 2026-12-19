@@ -493,60 +493,104 @@ export const ProviderAvailabilityPage = () => {
     setIsBatchCreating(true)
     setConflictAlert('')
     try {
-      const batchSlots = []
-      for (let d = 1; d <= 3; d++) {
-        const base = new Date(Date.now() + d * 24 * 3600 * 1000)
-        const morningStart = new Date(
-          base.getFullYear(),
-          base.getMonth(),
-          base.getDate(),
-          8,
-          0,
-          0,
-          0
-        )
-        const morningEnd = new Date(
-          base.getFullYear(),
-          base.getMonth(),
-          base.getDate(),
-          12,
-          0,
-          0,
-          0
-        )
-        const afternoonStart = new Date(
-          base.getFullYear(),
-          base.getMonth(),
-          base.getDate(),
-          13,
-          0,
-          0,
-          0
-        )
-        const afternoonEnd = new Date(
-          base.getFullYear(),
-          base.getMonth(),
-          base.getDate(),
-          17,
-          0,
-          0,
-          0
+      const now = new Date()
+      const windowStart = getStartOfLocalDay(now, 1)
+      const windowEnd = getStartOfLocalDay(now, 4)
+
+      let existingSlots = allSlots
+      try {
+        const res = await getMyAvailabilityList({
+          from: windowStart.toISOString(),
+          to: windowEnd.toISOString(),
+        })
+        if (Array.isArray(res?.items)) {
+          existingSlots = res.items
+        }
+      } catch {
+        // Dùng danh sách allSlots hiện có trong state nếu gọi lại thất bại thoáng qua
+      }
+
+      const occupiedIntervals = (existingSlots || [])
+        .map((slot) => ({
+          startMs: new Date(slot.startsAt).getTime(),
+          endMs: new Date(slot.endsAt).getTime(),
+        }))
+        .filter(
+          ({ startMs, endMs }) =>
+            Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
         )
 
-        batchSlots.push({
-          startsAt: morningStart.toISOString(),
-          endsAt: morningEnd.toISOString(),
-          state: AVAILABILITY_STATE.AVAILABLE,
-        })
-        batchSlots.push({
-          startsAt: afternoonStart.toISOString(),
-          endsAt: afternoonEnd.toISOString(),
-          state: AVAILABILITY_STATE.AVAILABLE,
-        })
+      const minSegmentMs = 30 * 60 * 1000
+      const nowTimeMs = Date.now()
+      const batchSlots = []
+      let skippedOrCarved = false
+
+      for (let d = 1; d <= 3; d++) {
+        const base = getStartOfLocalDay(now, d)
+        const candidateTemplates = [
+          { startHour: 8, endHour: 12 },
+          { startHour: 13, endHour: 17 },
+        ]
+
+        for (const tpl of candidateTemplates) {
+          const candStart = new Date(
+            base.getFullYear(),
+            base.getMonth(),
+            base.getDate(),
+            tpl.startHour,
+            0,
+            0,
+            0
+          ).getTime()
+          const candEnd = new Date(
+            base.getFullYear(),
+            base.getMonth(),
+            base.getDate(),
+            tpl.endHour,
+            0,
+            0,
+            0
+          ).getTime()
+
+          const remainingSegments = subtractBusyIntervals(
+            candStart,
+            candEnd,
+            occupiedIntervals
+          )
+
+          if (
+            remainingSegments.length !== 1 ||
+            remainingSegments[0].startMs !== candStart ||
+            remainingSegments[0].endMs !== candEnd
+          ) {
+            skippedOrCarved = true
+          }
+
+          remainingSegments.forEach((seg) => {
+            if (seg.endMs > nowTimeMs && seg.endMs - seg.startMs >= minSegmentMs) {
+              batchSlots.push({
+                startsAt: new Date(seg.startMs).toISOString(),
+                endsAt: new Date(seg.endMs).toISOString(),
+                state: AVAILABILITY_STATE.AVAILABLE,
+              })
+            }
+          })
+        }
+      }
+
+      if (batchSlots.length === 0) {
+        toast(
+          '3 ngày tới đã có đủ khung lịch hoặc đã khóa lịch, không có khoảng trống mới để mở.'
+        )
+        return
       }
 
       await createBatchAvailabilitySlots(batchSlots)
-      toast.success('Đã mở lịch cho 3 ngày tới.')
+      toast.success(
+        skippedOrCarved
+          ? 'Đã mở lịch cho các khung giờ trống trong 3 ngày tới (giữ nguyên các khung đã tạo/đã khóa).'
+          : 'Đã mở lịch cho 3 ngày tới.'
+      )
       triggerReload()
     } catch (err) {
       const msg =

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useCallback, useState, useMemo, useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
@@ -62,6 +62,8 @@ const FALLBACK_TIME_SLOTS_24H = Array.from({ length: 33 }, (_, idx) => {
   const mm = String(totalMinutes % 60).padStart(2, '0')
   return `${hh}:${mm}`
 })
+
+const getCurrentTimestampMs = () => Date.now()
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
@@ -202,7 +204,7 @@ export const CreateBookingPage = () => {
     data: null,
     error: '',
   })
-  const [nowTimestamp] = useState(() => Date.now())
+  const [nowTimestamp, setNowTimestamp] = useState(() => Date.now())
 
   const {
     register,
@@ -411,6 +413,59 @@ export const CreateBookingPage = () => {
     setValue('providerId', selectedService.providerId)
   }, [selectedService, setValue])
 
+  const syncSelectionWithFreshSlots = useCallback(
+    (data, freshNow, { forceOverrideQueryDate = false } = {}) => {
+      const grouped = groupAvailableSlotsByDate(data?.availableSlots || [])
+      const allDateKeys = Object.keys(grouped).sort()
+      const duration = data?.durationMinutes || selectedServiceDuration || 60
+      const bookableDateKeys = allDateKeys.filter(
+        (key) =>
+          computeStartTimesForRanges(grouped[key], duration, freshNow).length > 0
+      )
+      const currentFormDate = getValues('bookingDate')
+      const currentFormTime = getValues('bookingTime')
+
+      if (!forceOverrideQueryDate) {
+        if (queryDate && bookableDateKeys.includes(queryDate)) {
+          return
+        }
+        if (bookableDateKeys.length > 0 && !bookableDateKeys.includes(currentFormDate)) {
+          setValue('bookingDate', bookableDateKeys[0], {
+            shouldValidate: false,
+          })
+          setValue('bookingTime', '', { shouldValidate: false })
+          clearErrors(['bookingDate', 'bookingTime'])
+        } else if (bookableDateKeys.length === 0 && allDateKeys.length > 0 && !queryDate) {
+          if (!allDateKeys.includes(currentFormDate)) {
+            setValue('bookingDate', allDateKeys[0], { shouldValidate: false })
+            setValue('bookingTime', '', { shouldValidate: false })
+            clearErrors(['bookingDate', 'bookingTime'])
+          }
+        }
+        return
+      }
+
+      if (!bookableDateKeys.includes(currentFormDate)) {
+        if (bookableDateKeys.length > 0) {
+          setValue('bookingDate', bookableDateKeys[0], { shouldValidate: false })
+        }
+        setValue('bookingTime', '', { shouldValidate: false })
+        clearErrors('bookingDate')
+        return
+      }
+
+      const validTimes = computeStartTimesForRanges(
+        grouped[currentFormDate] || [],
+        duration,
+        freshNow
+      )
+      if (!validTimes.includes(currentFormTime)) {
+        setValue('bookingTime', '', { shouldValidate: false })
+      }
+    },
+    [selectedServiceDuration, queryDate, getValues, setValue, clearErrors]
+  )
+
   // Tải lịch rảnh thật của NCC cho dịch vụ đang chọn (UC38) và tự chọn ngày rảnh gần nhất
   useEffect(() => {
     if (!activeServiceId) return
@@ -424,32 +479,9 @@ export const CreateBookingPage = () => {
           data: data || null,
           error: '',
         })
-
-        if (!queryDate) {
-          const grouped = groupAvailableSlotsByDate(data?.availableSlots || [])
-          const allDateKeys = Object.keys(grouped).sort()
-          const duration =
-            data?.durationMinutes || selectedServiceDuration || 60
-          const bookableDateKeys = allDateKeys.filter(
-            (key) =>
-              computeStartTimesForRanges(grouped[key], duration, nowTimestamp)
-                .length > 0
-          )
-          const candidateKeys =
-            bookableDateKeys.length > 0 ? bookableDateKeys : allDateKeys
-          const currentFormDate = getValues('bookingDate')
-
-          if (
-            candidateKeys.length > 0 &&
-            !candidateKeys.includes(currentFormDate)
-          ) {
-            setValue('bookingDate', candidateKeys[0], {
-              shouldValidate: false,
-            })
-            setValue('bookingTime', '', { shouldValidate: false })
-            clearErrors(['bookingDate', 'bookingTime'])
-          }
-        }
+        syncSelectionWithFreshSlots(data, Date.now(), {
+          forceOverrideQueryDate: false,
+        })
       })
       .catch((error) => {
         if (isMounted) {
@@ -466,15 +498,7 @@ export const CreateBookingPage = () => {
     return () => {
       isMounted = false
     }
-  }, [
-    activeServiceId,
-    queryDate,
-    selectedServiceDuration,
-    nowTimestamp,
-    getValues,
-    setValue,
-    clearErrors,
-  ])
+  }, [activeServiceId, syncSelectionWithFreshSlots])
 
   const isLoadingSlots =
     Boolean(activeServiceId) && slotsState.serviceId !== activeServiceId
@@ -659,6 +683,11 @@ export const CreateBookingPage = () => {
       toast.error(message)
 
       const fieldErrors = errorData?.fieldErrors
+      const hasAddressFieldErrors =
+        fieldErrors &&
+        typeof fieldErrors === 'object' &&
+        ADDRESS_FORM_FIELDS.some((field) => Boolean(fieldErrors[field]))
+
       if (
         fieldErrors &&
         typeof fieldErrors === 'object' &&
@@ -676,13 +705,45 @@ export const CreateBookingPage = () => {
         normalizedMessage.includes('nợ quá hạn') ||
         normalizedMessage.includes('phần còn lại')
 
+      const status = error.response?.status
+      let refreshedSlots = false
+
       if (
-        error.response?.status === 400 &&
+        (status === 400 || status === 409) &&
+        !isOverdueBalanceError &&
+        !hasAddressFieldErrors &&
+        activeServiceId
+      ) {
+        const freshNow = getCurrentTimestampMs()
+        setNowTimestamp(freshNow)
+        try {
+          const freshData = await getCustomerServiceAvailableSlots(activeServiceId)
+          setSlotsState({
+            serviceId: activeServiceId,
+            data: freshData || null,
+            error: '',
+          })
+          syncSelectionWithFreshSlots(freshData, freshNow, {
+            forceOverrideQueryDate: true,
+          })
+          refreshedSlots = true
+        } catch {
+          // Bỏ qua nếu không thể tải lại lịch rảnh ngay lúc này
+        }
+      }
+
+      if (
+        (status === 400 || status === 409) &&
         errorData?.message &&
         !isOverdueBalanceError &&
-        (!fieldErrors || Object.keys(fieldErrors).length === 0)
+        !hasAddressFieldErrors
       ) {
-        setError('bookingTime', { type: 'server', message: errorData.message })
+        setError('bookingTime', {
+          type: 'server',
+          message: refreshedSlots
+            ? `${errorData.message} — Lịch rảnh đã được tự động cập nhật, vui lòng chọn lại khung giờ còn trống.`
+            : errorData.message,
+        })
       }
     }
   }

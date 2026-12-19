@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { X, Play, CheckCircle2 } from 'lucide-react'
@@ -41,6 +42,17 @@ export const ServiceActionModal = ({
     }
   }, [isOpen, booking, reset])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose?.()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isSubmitting, onClose])
+
   if (!isOpen || !booking) return null
 
   const isStart = actionType === 'START'
@@ -52,12 +64,17 @@ export const ServiceActionModal = ({
     })
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[1px] font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="service-action-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) {
+          onClose?.()
+        }
+      }}
     >
       <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-lg overflow-hidden transition-all duration-200">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
@@ -155,7 +172,8 @@ export const ServiceActionModal = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

@@ -21,3 +21,8 @@ html:has(.guest-header-row) { scrollbar-gutter: stable; }
 body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
+
+/* Đảm bảo mọi overlay modal fixed toàn màn hình không bị space-y-* của container cha đẩy tụt xuống */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
