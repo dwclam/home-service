@@ -506,28 +506,29 @@ export const CustomerMessagesPage = () => {
   const counterpartName = getProviderDisplayName(counterpart)
 
   return (
-    <div className="flex-1 py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-6xl mx-auto space-y-5">
-        <div className="nestify-section-enter flex items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
-              Tin nhắn
-            </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Trao đổi trực tiếp với nhà cung cấp theo từng lịch hẹn.
-            </p>
-          </div>
-        </div>
-
-        <div className="nestify-card nestify-section-enter overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]" style={{ animationDelay: '50ms' }}>
+    <div className="flex-1 min-h-0 py-3 sm:py-4 px-3 sm:px-6 lg:px-8 font-sans flex flex-col overflow-hidden">
+      <div className="max-w-6xl w-full mx-auto flex-1 min-h-0 flex flex-col">
+        <div
+          className="nestify-card nestify-section-enter overflow-hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12"
+          style={{ animationDelay: '50ms' }}
+        >
           {/* Cột trái: Danh sách hội thoại với Nhà cung cấp */}
           <aside
             aria-label="Danh sách cuộc trò chuyện"
-            className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e1ebf7] flex flex-col ${
+            className={`lg:col-span-4 min-h-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-[#e1ebf7] flex flex-col ${
               activeConversationId ? 'hidden lg:flex' : 'flex'
             }`}
           >
-            <div className="p-4 border-b border-[#edf3fc] space-y-3">
+            <div className="p-3.5 sm:p-4 border-b border-[#edf3fc] space-y-2.5 shrink-0">
+              <div className="flex items-baseline justify-between gap-2">
+                <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
+                  Tin nhắn
+                </h1>
+                <span className="text-[11px] text-neutral-500">
+                  Trao đổi với đối tác
+                </span>
+              </div>
+
               <div className="relative">
                 <Input
                   type="text"
@@ -577,7 +578,7 @@ export const CustomerMessagesPage = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#edf3fc] max-h-[540px] lg:max-h-[560px]">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#edf3fc]">
               {isLoadingInbox ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-2 text-sm text-neutral-500">
                   <Loader2
@@ -726,7 +727,7 @@ export const CustomerMessagesPage = () => {
 
           {/* Cột phải: Nội dung khung chat đang mở */}
           <div
-            className={`lg:col-span-8 flex flex-col min-w-0 ${
+            className={`lg:col-span-8 min-h-0 overflow-hidden flex flex-col min-w-0 ${
               activeConversationId ? 'flex' : 'hidden lg:flex'
             }`}
           >
@@ -779,7 +780,7 @@ export const CustomerMessagesPage = () => {
             ) : (
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Header phòng chat */}
-                <div className="px-4 sm:px-6 py-3.5 border-b border-neutral-200 flex items-center justify-between gap-3 bg-white">
+                <div className="px-4 sm:px-6 py-3 border-b border-neutral-200 flex items-center justify-between gap-3 bg-white shrink-0">
                   <div className="flex items-center gap-3 min-w-0">
                     <button
                       type="button"
@@ -831,7 +832,7 @@ export const CustomerMessagesPage = () => {
 
                 {/* Ngữ cảnh đơn hàng đính kèm (nếu mở từ Chi tiết đơn) */}
                 {bookingContext?.bookingId && (
-                  <div className="px-4 sm:px-6 py-2.5 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="px-4 sm:px-6 py-2 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between gap-3 text-xs shrink-0">
                     <div className="flex items-center gap-2 text-neutral-700 min-w-0">
                       <ClipboardList
                         className="w-4 h-4 text-primary-600 shrink-0"
@@ -891,8 +892,8 @@ export const CustomerMessagesPage = () => {
                       <span>Đơn {msg.bookingCode}</span>
                     </Link>
                   )}
-                  listClassName="h-[440px] sm:h-[460px]"
-                  className="border-0 rounded-none flex-1"
+                  listClassName="!h-full"
+                  className="border-0 rounded-none flex-1 min-h-0"
                 />
               </div>
             )}

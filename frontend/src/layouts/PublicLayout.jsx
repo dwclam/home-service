@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Menu,
   X,
@@ -411,6 +411,8 @@ function Footer() {
 
 export const PublicLayout = ({ children }) => {
   const { isAuthenticated, isInitialized, account } = useAuthStore()
+  const location = useLocation()
+  const isMessagesWorkspace = location.pathname.startsWith('/customer/messages')
 
   if (!isInitialized) {
     return (
@@ -435,12 +437,24 @@ export const PublicLayout = ({ children }) => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col nestify-page-bg overflow-x-clip">
+    <div
+      className={`flex flex-col nestify-page-bg ${
+        isMessagesWorkspace
+          ? 'h-dvh overflow-hidden'
+          : 'min-h-screen overflow-x-clip'
+      }`}
+    >
       <ScrollToTop />
-      <ScrollProgressBar />
+      {!isMessagesWorkspace && <ScrollProgressBar />}
       {isAuthenticated ? <CustomerHeader /> : <GuestHeader />}
-      <main className="flex-1 flex flex-col">{children || <Outlet />}</main>
-      <Footer />
+      <main
+        className={`flex-1 flex flex-col ${
+          isMessagesWorkspace ? 'min-h-0 overflow-hidden' : ''
+        }`}
+      >
+        {children || <Outlet />}
+      </main>
+      {!isMessagesWorkspace && <Footer />}
     </div>
   )
 }
