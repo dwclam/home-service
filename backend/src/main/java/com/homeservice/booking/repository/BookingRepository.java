@@ -54,6 +54,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     boolean existsByBookingCode(String bookingCode);
 
+    boolean existsByServiceId(Long serviceId);
+
     @Query(value = "SELECT COUNT(*) > 0 FROM bookings b " +
                    "WHERE b.customer_id = :customerId " +
                    "AND b.status = 'COMPLETED' " +

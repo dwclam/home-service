@@ -1,10 +1,13 @@
 package com.homeservice.service.service;
 
+import com.homeservice.booking.repository.BookingRepository;
 import com.homeservice.catalog.entity.Category;
 import com.homeservice.catalog.entity.ServiceImage;
 import com.homeservice.catalog.repository.CategoryRepository;
 import com.homeservice.common.exception.BusinessException;
+import com.homeservice.common.exception.DataConflictException;
 import com.homeservice.common.exception.ResourceNotFoundException;
+import com.homeservice.favorite.repository.CustomerFavoriteServiceRepository;
 import com.homeservice.provider.entity.ProviderProfile;
 import com.homeservice.provider.repository.ProviderProfileRepository;
 import com.homeservice.service.dto.CreateServiceRequest;
@@ -36,6 +39,8 @@ public class ServiceService {
     private final ServiceImageRepository serviceImageRepository;
     private final CategoryRepository categoryRepository;
     private final ProviderProfileRepository providerProfileRepository;
+    private final BookingRepository bookingRepository;
+    private final CustomerFavoriteServiceRepository customerFavoriteServiceRepository;
     private final ServiceMapper serviceMapper;
     private final ProviderAccountGuard providerAccountGuard;
 
@@ -126,6 +131,23 @@ public class ServiceService {
         ServiceOffering saved = serviceRepository.save(s);
         List<ServiceImage> images = serviceImageRepository.findByServiceIdOrderBySortOrderAsc(saved.getId());
         return serviceMapper.toResponse(saved, images);
+    }
+
+    // Xóa vĩnh viễn gói dịch vụ của chính NCC (chỉ khi chưa phát sinh đơn đặt lịch)
+    @Transactional
+    public void delete(Long providerId, Long id) {
+        providerAccountGuard.requireActive(providerId);
+        ServiceOffering s = getOwned(providerId, id);
+
+        if (bookingRepository.existsByServiceId(s.getId())) {
+            throw new DataConflictException(
+                    "Gói dịch vụ này đã phát sinh đơn đặt lịch nên không thể xóa vĩnh viễn để bảo toàn lịch sử đơn hàng. Vui lòng chọn 'Lưu trữ' để ngừng hiển thị với khách hàng."
+            );
+        }
+
+        customerFavoriteServiceRepository.deleteByServiceId(s.getId());
+        serviceImageRepository.deleteByServiceId(s.getId());
+        serviceRepository.delete(s);
     }
 
     // Lấy dịch vụ chỉ khi đúng là của NCC này, không thì coi như không tồn tại

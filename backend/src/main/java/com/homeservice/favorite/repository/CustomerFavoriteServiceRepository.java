@@ -19,4 +19,6 @@ public interface CustomerFavoriteServiceRepository extends JpaRepository<Custome
     boolean existsByCustomerIdAndServiceId(Long customerId, Long serviceId);
 
     void deleteByCustomerIdAndServiceId(Long customerId, Long serviceId);
+
+    void deleteByServiceId(Long serviceId);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Plus,
   Search,
@@ -7,6 +8,9 @@ import {
   Send,
   Clock,
   Image as ImageIcon,
+  Trash2,
+  AlertTriangle,
+  X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -17,6 +21,7 @@ import {
   updateProviderService,
   publishProviderService,
   archiveProviderService,
+  deleteProviderService,
 } from '../../features/catalog/api'
 import { SERVICE_STATUS, SERVICE_STATUS_CONFIG } from '../../constants/status'
 import { DataTable } from '../../components/ui/DataTable'
@@ -53,6 +58,8 @@ export const ProviderServicesPage = () => {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingService, setEditingService] = useState(null)
+  const [deletingService, setDeletingService] = useState(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     let isMounted = true
@@ -183,6 +190,38 @@ export const ProviderServicesPage = () => {
     }
   }
 
+  const handleOpenDelete = (service) => {
+    setDeletingService(service)
+  }
+
+  const handleCloseDelete = () => {
+    if (isDeleting) return
+    setDeletingService(null)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingService?.id) return
+    setIsDeleting(true)
+    try {
+      await deleteProviderService(deletingService.id)
+      toast.success('Đã xóa gói dịch vụ.')
+      const nextPage =
+        pageData.items.length === 1 && currentPage > 0
+          ? currentPage - 1
+          : currentPage
+      setDeletingService(null)
+      triggerReload(nextPage)
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Không thể xóa gói dịch vụ.'
+      )
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const columns = [
     {
       key: 'title',
@@ -280,6 +319,16 @@ export const ProviderServicesPage = () => {
           >
             Sửa
           </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleOpenDelete(row)}
+            className="!text-red-600 !border-red-200 hover:!bg-red-50 hover:!border-red-300 active:!bg-red-100"
+            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+          >
+            Xóa
+          </Button>
         </div>
       ),
     },
@@ -371,6 +420,85 @@ export const ProviderServicesPage = () => {
         initialData={editingService}
         categories={categories}
       />
+
+      {deletingService &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]"
+            onClick={handleCloseDelete}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-service-modal-title"
+              className="w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-2xl overflow-hidden font-sans"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
+                    <AlertTriangle className="w-4.5 h-4.5" />
+                  </div>
+                  <h3
+                    id="delete-service-modal-title"
+                    className="text-[16px] font-semibold text-ink"
+                  >
+                    Xóa gói dịch vụ
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseDelete}
+                  disabled={isDeleting}
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+                  aria-label="Đóng hộp thoại"
+                >
+                  <X className="w-4.5 h-4.5" />
+                </button>
+              </div>
+
+              <div className="px-6 py-5 space-y-3 text-sm text-neutral-600">
+                <p>
+                  Bạn có chắc chắn muốn xóa vĩnh viễn gói dịch vụ{' '}
+                  <span className="font-semibold text-ink">
+                    &ldquo;{deletingService.title}&rdquo;
+                  </span>{' '}
+                  không?
+                </p>
+                <p className="text-xs text-neutral-500 bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5">
+                  Hành động này không thể hoàn tác. Nếu gói dịch vụ đã từng phát
+                  sinh đơn đặt lịch, hệ thống sẽ giữ lại để bảo toàn lịch sử đơn
+                  hàng và bạn nên dùng chức năng{' '}
+                  <span className="font-semibold text-neutral-700">Lưu trữ</span>
+                  .
+                </p>
+              </div>
+
+              <div className="px-6 py-4 bg-neutral-50/70 border-t border-neutral-200 flex items-center justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleCloseDelete}
+                  disabled={isDeleting}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  isLoading={isDeleting}
+                  onClick={handleConfirmDelete}
+                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                >
+                  Xóa vĩnh viễn
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

@@ -25,4 +25,6 @@ public interface ServiceImageRepository extends JpaRepository<ServiceImage, Long
 
     // Ảnh có thứ tự lớn nhất của dịch vụ (để ảnh mới nằm cuối)
     Optional<ServiceImage> findFirstByServiceIdOrderBySortOrderDesc(Long serviceId);
+
+    void deleteByServiceId(Long serviceId);
 }

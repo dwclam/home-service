@@ -265,3 +265,15 @@ export const publishProviderService = async (serviceId) => {
 export const archiveProviderService = async (serviceId) => {
   return updateProviderServiceStatus(serviceId, SERVICE_STATUS.ARCHIVED)
 }
+
+/**
+ * Xóa vĩnh viễn gói dịch vụ của Nhà cung cấp (chỉ áp dụng khi chưa phát sinh đơn đặt lịch).
+ * Endpoint: DELETE /api/provider/services/{id}
+ */
+export const deleteProviderService = async (serviceId) => {
+  const response = await http.delete(`/provider/services/${serviceId}`)
+  return {
+    data: unwrapResponse(response.data),
+    isMock: false,
+  }
+}

@@ -72,4 +72,12 @@ public class ProviderServiceController {
         return StandardResponse.success("Đã lưu trữ dịch vụ",
                 serviceService.changeStatus(me.getId(), id, ServiceStatus.ARCHIVED));
     }
+
+    // Xóa vĩnh viễn dịch vụ của mình (chỉ khi chưa phát sinh đơn đặt lịch)
+    @DeleteMapping("/{id}")
+    public StandardResponse<Void> delete(@AuthenticationPrincipal CurrentAccount me,
+                                         @PathVariable Long id) {
+        serviceService.delete(me.getId(), id);
+        return StandardResponse.success("Đã xóa gói dịch vụ", null);
+    }
 }
