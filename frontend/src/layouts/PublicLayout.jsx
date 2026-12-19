@@ -12,6 +12,10 @@ import {
   Receipt,
   MessageCircle,
   LifeBuoy,
+  Phone,
+  Mail,
+  ShieldCheck,
+  CreditCard,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -35,21 +39,39 @@ const navLinks = [
   { label: 'Cách hoạt động', href: '/#how-it-works' },
 ]
 
-const footerGroups = [
-  {
-    title: 'Dịch vụ',
-    links: [
-      { label: 'Khám phá dịch vụ', to: '/services' },
-      { label: 'Cách hoạt động', href: '/#how-it-works' },
-    ],
-  },
-  {
-    title: 'Đối tác',
-    links: [
-      { label: 'Đăng ký làm Đối tác', to: '/provider/apply' },
-      { label: 'Đăng nhập Đối tác', to: '/provider/login' },
-    ],
-  },
+const serviceFooterGroup = {
+  title: 'Dịch vụ & Hướng dẫn',
+  links: [
+    { label: 'Khám phá dịch vụ', to: '/services' },
+    { label: 'Đặt lịch dịch vụ mới', to: '/booking/new' },
+    { label: 'Quy trình hoạt động', href: '/#how-it-works' },
+    { label: 'Chính sách cọc & hoàn tiền', href: '/#faq' },
+  ],
+}
+
+const customerAccountFooterGroup = {
+  title: 'Tài khoản của bạn',
+  links: [
+    { label: 'Đơn đặt của tôi', to: '/customer/bookings' },
+    { label: 'Đã lưu & Thợ quen', to: '/customer/favorites' },
+    { label: 'Lịch sử thanh toán', to: '/customer/payments' },
+    { label: 'Sổ địa chỉ', to: '/customer/addresses' },
+  ],
+}
+
+const guestPartnerFooterGroup = {
+  title: 'Dành cho Đối tác',
+  links: [
+    { label: 'Đăng ký làm Đối tác', to: '/provider/apply' },
+    { label: 'Đăng nhập Đối tác', to: '/provider/login' },
+    { label: 'Đăng nhập Khách hàng', to: '/login' },
+    { label: 'Tạo tài khoản mới', to: '/register' },
+  ],
+}
+
+const supportFooterLinks = [
+  { label: 'Trung tâm Hỗ trợ & Khiếu nại', to: '/customer/complaints' },
+  { label: 'Trò chuyện với Nhà cung cấp', to: '/customer/messages' },
 ]
 
 function CustomerHeader() {
@@ -354,29 +376,62 @@ function CustomerHeader() {
 function Footer() {
   const { isAuthenticated, account } = useAuthStore()
   const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
-  const visibleFooterGroups = isCustomer
-    ? footerGroups.filter((group) => group.title !== 'Đối tác')
-    : footerGroups
+  const middleColumns = [
+    serviceFooterGroup,
+    isCustomer ? customerAccountFooterGroup : guestPartnerFooterGroup,
+  ]
 
   return (
-    <footer id="footer" className="border-t border-[#e1ebf7] bg-white/85 backdrop-blur-sm font-sans">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div
-          className={`grid gap-8 ${
-            isCustomer ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-4'
-          }`}
-        >
-          <div className={isCustomer ? 'sm:col-span-2' : 'col-span-2'}>
-            <BrandLogo size="md" />
-            <p className="mb-5 mt-4 max-w-xs text-sm leading-relaxed text-neutral-500">
-              Nền tảng kết nối khách hàng với nhà cung cấp dịch vụ gia đình uy tín hàng đầu Việt Nam.
-            </p>
+    <footer id="footer" className="border-t border-[#e1ebf7] bg-white/90 backdrop-blur-sm font-sans">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Cột 1: Thương hiệu & Liên hệ CSKH */}
+          <div className="lg:col-span-4 space-y-4">
+            <div>
+              <BrandLogo size="md" />
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-neutral-500">
+                Nền tảng kết nối khách hàng với nhà cung cấp dịch vụ gia đình uy tín hàng đầu Việt Nam.
+              </p>
+            </div>
+
+            <ul className="space-y-2 text-xs text-neutral-600">
+              <li className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-primary-600 shrink-0" aria-hidden="true" />
+                <span>
+                  Hotline hỗ trợ:{' '}
+                  <a
+                    href="tel:19006886"
+                    className="font-semibold text-ink hover:text-primary-600 transition-colors tabular-nums"
+                  >
+                    1900 6886
+                  </a>{' '}
+                  <span className="text-neutral-400">(07:30 – 21:30)</span>
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Mail className="w-3.5 h-3.5 text-primary-600 shrink-0" aria-hidden="true" />
+                <span>
+                  Email:{' '}
+                  <a
+                    href="mailto:admin@nestify.vn"
+                    className="font-medium text-ink hover:text-primary-600 transition-colors"
+                  >
+                    admin@nestify.vn
+                  </a>
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-primary-600 shrink-0" aria-hidden="true" />
+                <span>Hà Nội · TP. Hồ Chí Minh · Đà Nẵng</span>
+              </li>
+            </ul>
           </div>
 
-          {visibleFooterGroups.map((group) => (
-            <div key={group.title}>
-              <h3 className="mb-4 text-sm font-semibold text-ink">{group.title}</h3>
-              <ul className="space-y-3">
+          {/* Cột 2 & Cột 3: Dịch vụ & Tài khoản / Đối tác */}
+          {middleColumns.map((group) => (
+            <div key={group.title} className="lg:col-span-2">
+              <h3 className="mb-3.5 text-sm font-semibold text-ink">{group.title}</h3>
+              <ul className="space-y-2.5">
                 {group.links.map(({ label, href, to }) => (
                   <li key={label}>
                     {to ? (
@@ -399,10 +454,41 @@ function Footer() {
               </ul>
             </div>
           ))}
+
+          {/* Cột 4: Hỗ trợ & An tâm đặt lịch */}
+          <div className="lg:col-span-4 space-y-3.5">
+            <h3 className="text-sm font-semibold text-ink">Hỗ trợ & An tâm đặt lịch</h3>
+            <ul className="space-y-2.5">
+              {supportFooterLinks.map(({ label, to }) => (
+                <li key={label}>
+                  <Link
+                    to={to}
+                    className="text-sm text-neutral-500 hover:text-primary-600 transition-colors"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <div className="rounded-xl border border-[#e1ebf7] bg-[#f7faff] p-3.5 space-y-2 text-xs text-neutral-600">
+              <div className="flex items-center gap-2 font-semibold text-ink">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>100% Đối tác được thẩm định hồ sơ</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
+                <span>Đặt cọc giữ lịch bảo mật qua cổng VNPay</span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-12 border-t border-[#edf3fc] pt-8">
-          <p className="text-sm text-neutral-500">© 2026 Nestify. Bảo lưu mọi quyền.</p>
+        <div className="mt-8 border-t border-[#edf3fc] pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-neutral-500">
+          <p>© 2026 Nestify. Bảo lưu mọi quyền.</p>
+          <p className="text-neutral-400">
+            Thanh toán qua VNPay · Bảo vệ quyền lợi khách hàng minh bạch
+          </p>
         </div>
       </div>
     </footer>
