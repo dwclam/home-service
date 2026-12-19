@@ -20,6 +20,7 @@ import {
   History,
   LifeBuoy,
   MessageCircle,
+  TimerOff,
 } from 'lucide-react'
 
 import {
@@ -64,6 +65,12 @@ const BOOKING_PROGRESS_STAGES = [
   { key: 'CONFIRMED', label: 'Đã xác nhận' },
   { key: 'IN_PROGRESS', label: 'Đang thực hiện' },
   { key: 'COMPLETED', label: 'Hoàn thành' },
+]
+
+const DEPOSIT_EXPIRED_STAGES = [
+  { key: 'PENDING_PROVIDER', label: 'Chờ xác nhận' },
+  { key: 'PENDING_DEPOSIT', label: 'Chờ đặt cọc' },
+  { key: 'DEPOSIT_EXPIRED', label: 'Hết hạn đặt cọc' },
 ]
 
 const STATUS_BADGE_MAP = {
@@ -732,16 +739,31 @@ export const BookingDetailPage = () => {
 
   const isPending = booking.status === 'PENDING_PROVIDER'
   const isPendingDeposit = booking.status === 'PENDING_DEPOSIT'
+  const isDepositTimeout =
+    isDepositExpired ||
+    (booking.status === 'EXPIRED' &&
+      (booking.terminationReasonCode === 'DEPOSIT_TIMEOUT' ||
+        Boolean(booking.depositDueAt) ||
+        Boolean(booking.acceptedAt)))
   const cancelEvaluation = evaluateCancellationPolicy(booking, new Date(depositNowMs))
-  const canCancel = cancelEvaluation.canCancel
+  const canCancel = cancelEvaluation.canCancel && !isDepositTimeout
   const isCancelled = booking.status === 'CANCELLED'
-  const statusBadge = getStatusBadge(booking.status)
-  const activeStageIndex = BOOKING_PROGRESS_STAGES.findIndex(
-    (s) => s.key === booking.status
-  )
+  const statusBadge = isDepositTimeout
+    ? {
+        label: 'Hết hạn đặt cọc',
+        tone: 'danger',
+        icon: TimerOff,
+      }
+    : getStatusBadge(booking.status)
+  const stagesToRender = isDepositTimeout
+    ? DEPOSIT_EXPIRED_STAGES
+    : BOOKING_PROGRESS_STAGES
+  const activeStageIndex = isDepositTimeout
+    ? DEPOSIT_EXPIRED_STAGES.length - 1
+    : BOOKING_PROGRESS_STAGES.findIndex((s) => s.key === booking.status)
   const showProgressStepper = activeStageIndex >= 0
   const progressRatio = showProgressStepper
-    ? activeStageIndex / (BOOKING_PROGRESS_STAGES.length - 1)
+    ? activeStageIndex / (stagesToRender.length - 1)
     : 0
 
   return (
@@ -785,7 +807,7 @@ export const BookingDetailPage = () => {
               </div>
             </div>
 
-            {/* 5-Stage Architectural Order Progress Stepper */}
+            {/* Architectural Order Progress Stepper (5 bước chuẩn hoặc 3 bước khi Hết hạn đặt cọc) */}
             {showProgressStepper && (
               <div
                 aria-label="Tiến độ xử lý đơn đặt lịch"
@@ -793,17 +815,34 @@ export const BookingDetailPage = () => {
               >
                 <div
                   aria-hidden="true"
-                  className="hidden sm:block absolute top-[15px] left-[8%] right-[8%] h-[2px] bg-[#e2ecf9]"
+                  className={`hidden sm:block absolute top-[15px] h-[2px] bg-[#e2ecf9] ${
+                    isDepositTimeout
+                      ? 'left-[16.67%] right-[16.67%]'
+                      : 'left-[10%] right-[10%]'
+                  }`}
                 >
                   <div
-                    className="nestify-line-fill h-full w-full bg-primary-600"
+                    className={`nestify-line-fill h-full w-full ${
+                      isDepositTimeout ? 'bg-red-500' : 'bg-primary-600'
+                    }`}
                     style={{ transform: `scaleX(${progressRatio})` }}
                   />
                 </div>
-                <ol className="relative z-10 grid grid-cols-5 gap-1.5 sm:gap-2">
-                  {BOOKING_PROGRESS_STAGES.map((stage, idx) => {
-                    const isDone = idx < activeStageIndex || booking.status === 'COMPLETED'
-                    const isCurrent = idx === activeStageIndex && booking.status !== 'COMPLETED'
+                <ol
+                  className={`relative z-10 grid gap-1.5 sm:gap-2 ${
+                    isDepositTimeout ? 'grid-cols-3' : 'grid-cols-5'
+                  }`}
+                >
+                  {stagesToRender.map((stage, idx) => {
+                    const isTerminalDepositExpiredStep =
+                      isDepositTimeout && idx === stagesToRender.length - 1
+                    const isDone =
+                      !isTerminalDepositExpiredStep &&
+                      (idx < activeStageIndex || booking.status === 'COMPLETED')
+                    const isCurrent =
+                      idx === activeStageIndex &&
+                      booking.status !== 'COMPLETED' &&
+                      !isTerminalDepositExpiredStep
                     return (
                       <li
                         key={stage.key}
@@ -811,11 +850,13 @@ export const BookingDetailPage = () => {
                       >
                         <span
                           className={`flex h-7 w-7 items-center justify-center rounded-[5px] border text-[11px] font-bold tabular-nums transition-colors duration-200 ${
-                            isDone
-                              ? 'bg-primary-600 border-primary-600 text-white shadow-[0_4px_10px_-3px_rgba(17,99,237,0.45)]'
-                              : isCurrent
-                                ? 'bg-white border-primary-600 text-primary-700 ring-2 ring-primary-500/20'
-                                : 'bg-white border-[#dce7f5] text-neutral-400'
+                            isTerminalDepositExpiredStep
+                              ? 'bg-red-50 border-red-600 text-red-700 ring-2 ring-red-500/20'
+                              : isDone
+                                ? 'bg-primary-600 border-primary-600 text-white shadow-[0_4px_10px_-3px_rgba(17,99,237,0.45)]'
+                                : isCurrent
+                                  ? 'bg-white border-primary-600 text-primary-700 ring-2 ring-primary-500/20'
+                                  : 'bg-white border-[#dce7f5] text-neutral-400'
                           }`}
                         >
                           {isDone ? (
@@ -826,9 +867,11 @@ export const BookingDetailPage = () => {
                         </span>
                         <span
                           className={`text-[11px] leading-tight ${
-                            isDone || isCurrent
-                              ? 'font-semibold text-ink'
-                              : 'font-medium text-neutral-400'
+                            isTerminalDepositExpiredStep
+                              ? 'font-semibold text-red-700'
+                              : isDone || isCurrent
+                                ? 'font-semibold text-ink'
+                                : 'font-medium text-neutral-400'
                           }`}
                         >
                           {stage.label}
@@ -861,14 +904,19 @@ export const BookingDetailPage = () => {
               </div>
             )}
 
-            {(isCancelled || booking.status === 'REJECTED' || booking.status === 'EXPIRED') && (
+            {(isCancelled ||
+              booking.status === 'REJECTED' ||
+              booking.status === 'EXPIRED' ||
+              isDepositTimeout) && (
               <div className="border-t border-[#edf3fc] pt-3.5 text-xs text-neutral-600 space-y-1">
                 <p className="font-semibold text-ink">
                   {booking.status === 'REJECTED'
                     ? 'Đơn đặt lịch đã bị từ chối.'
-                    : booking.status === 'EXPIRED'
-                      ? 'Đơn đặt lịch đã hết hạn.'
-                      : 'Đơn đã được hủy.'}
+                    : isDepositTimeout
+                      ? 'Đơn đặt lịch đã hết hạn thanh toán tiền cọc 30% để giữ lịch.'
+                      : booking.status === 'EXPIRED'
+                        ? 'Đơn đặt lịch đã hết hạn.'
+                        : 'Đơn đã được hủy.'}
                 </p>
                 {(booking.terminationReason || booking.cancelReason) && (
                   <p>
@@ -882,8 +930,8 @@ export const BookingDetailPage = () => {
             )}
           </SpotlightCard>
 
-          {/* Khối Thanh toán tiền cọc 30% qua VNPay */}
-          {isPendingDeposit && (
+          {/* Khối Thanh toán tiền cọc 30% qua VNPay (chỉ hiện khi vẫn còn hạn đặt cọc) */}
+          {isPendingDeposit && !isDepositTimeout && (
             <SpotlightCard
               as="section"
               id="deposit"
@@ -1212,7 +1260,11 @@ export const BookingDetailPage = () => {
                         {item.fromStatus
                           ? `${BOOKING_STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus} → `
                           : ''}
-                        {BOOKING_STATUS_CONFIG[item.toStatus]?.label || item.toStatus}
+                        {item.fromStatus === 'PENDING_DEPOSIT' &&
+                        item.toStatus === 'EXPIRED'
+                          ? 'Hết hạn đặt cọc'
+                          : BOOKING_STATUS_CONFIG[item.toStatus]?.label ||
+                            item.toStatus}
                       </p>
                       {item.note && (
                         <p className="text-neutral-600">{item.note}</p>

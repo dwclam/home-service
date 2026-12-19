@@ -499,8 +499,18 @@ export const useCustomerNavBadges = () => {
       page: 0,
       size: POLL_PAGE_SIZE,
     })
-    const items = res?.pageData?.items || []
-    const total = Number(res?.pageData?.totalElements ?? items.length)
+    const nowMs = Date.now()
+    const rawItems = res?.pageData?.items || []
+    const items = rawItems.filter((item) => {
+      if (!item?.depositDueAt) return true
+      const dueMs = new Date(item.depositDueAt).getTime()
+      return Number.isNaN(dueMs) || dueMs > nowMs
+    })
+    const expiredInPage = rawItems.length - items.length
+    const total = Math.max(
+      0,
+      Number(res?.pageData?.totalElements ?? rawItems.length) - expiredInPage
+    )
     return {
       bookings: {
         keys: extractIds(items, 'c-bk:'),

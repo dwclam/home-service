@@ -91,6 +91,33 @@ const formatDurationShort = (minutes) => {
   return `${rem}p`
 }
 
+const isDepositStillPayable = (booking, currentNowMs) => {
+  if (!booking || booking.status !== BOOKING_STATUS.PENDING_DEPOSIT) {
+    return false
+  }
+  if (!booking.depositDueAt) return true
+  const dueMs = new Date(booking.depositDueAt).getTime()
+  if (Number.isNaN(dueMs)) return true
+  return dueMs > currentNowMs
+}
+
+const isDepositExpiredBooking = (booking, currentNowMs) => {
+  if (!booking) return false
+  if (booking.status === BOOKING_STATUS.PENDING_DEPOSIT) {
+    if (!booking.depositDueAt) return false
+    const dueMs = new Date(booking.depositDueAt).getTime()
+    return !Number.isNaN(dueMs) && dueMs <= currentNowMs
+  }
+  if (booking.status === BOOKING_STATUS.EXPIRED) {
+    return (
+      booking.terminationReasonCode === 'DEPOSIT_TIMEOUT' ||
+      Boolean(booking.depositDueAt) ||
+      Boolean(booking.acceptedAt)
+    )
+  }
+  return false
+}
+
 const getCountdownMeta = (targetIso, nowMs, activePrefix, expiredLabel) => {
   if (!targetIso) return null
   const diffSec = Math.floor((new Date(targetIso).getTime() - nowMs) / 1000)
@@ -511,9 +538,13 @@ export const CustomerBookingsPage = () => {
   const rawBookings = useMemo(() => pageData.items || [], [pageData.items])
 
   const filteredBookings = useMemo(() => {
-    if (!trimmedKeyword) return rawBookings
+    const baseList =
+      statusFilter === BOOKING_STATUS.PENDING_DEPOSIT
+        ? rawBookings.filter((item) => !isDepositExpiredBooking(item, nowMs))
+        : rawBookings
+    if (!trimmedKeyword) return baseList
     const kw = trimmedKeyword.toLowerCase()
-    return rawBookings.filter((item) => {
+    return baseList.filter((item) => {
       return (
         (item.bookingCode || '').toLowerCase().includes(kw) ||
         (item.serviceTitle || '').toLowerCase().includes(kw) ||
@@ -523,18 +554,25 @@ export const CustomerBookingsPage = () => {
         (item.city || '').toLowerCase().includes(kw)
       )
     })
-  }, [rawBookings, trimmedKeyword])
+  }, [rawBookings, trimmedKeyword, statusFilter, nowMs])
 
   const pendingDepositList = useMemo(() => {
     const source = shouldFetchExternalPendingDeposits
       ? externalPendingDeposits
       : rawBookings.filter((b) => b.status === BOOKING_STATUS.PENDING_DEPOSIT)
-    return [...source].sort((a, b) => {
-      const aDue = a.depositDueAt ? new Date(a.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
-      const bDue = b.depositDueAt ? new Date(b.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
-      return aDue - bDue
-    })
-  }, [shouldFetchExternalPendingDeposits, externalPendingDeposits, rawBookings])
+    return [...source]
+      .filter((b) => isDepositStillPayable(b, nowMs))
+      .sort((a, b) => {
+        const aDue = a.depositDueAt ? new Date(a.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
+        const bDue = b.depositDueAt ? new Date(b.depositDueAt).getTime() : Number.MAX_SAFE_INTEGER
+        return aDue - bDue
+      })
+  }, [
+    shouldFetchExternalPendingDeposits,
+    externalPendingDeposits,
+    rawBookings,
+    nowMs,
+  ])
 
   const unpaidCompletedEntries = useMemo(() => {
     return rawBookings
@@ -851,6 +889,7 @@ export const CustomerBookingsPage = () => {
         ) : (
           <div key={`${statusFilter}-${effectivePage}-${trimmedKeyword}`} className="space-y-4">
             {filteredBookings.map((booking, index) => {
+              const isDepositTimeout = isDepositExpiredBooking(booking, nowMs)
               const policy = evaluateCancellationPolicy(booking, new Date(nowMs))
               const providerCountdown =
                 booking.status === BOOKING_STATUS.PENDING_PROVIDER
@@ -862,7 +901,8 @@ export const CustomerBookingsPage = () => {
                     )
                   : null
               const depositCountdown =
-                booking.status === BOOKING_STATUS.PENDING_DEPOSIT
+                booking.status === BOOKING_STATUS.PENDING_DEPOSIT &&
+                !isDepositTimeout
                   ? getCountdownMeta(
                       booking.depositDueAt,
                       nowMs,
@@ -880,8 +920,9 @@ export const CustomerBookingsPage = () => {
                 completedDetailsById[booking.id]
               )
               const schedule = getScheduleTileMeta(booking, todayIso, tomorrowIso)
-              const leftBorderClass =
-                STATUS_LEFT_BORDER[booking.status] || 'border-l-primary-500'
+              const leftBorderClass = isDepositTimeout
+                ? 'border-l-rose-300'
+                : STATUS_LEFT_BORDER[booking.status] || 'border-l-primary-500'
               const compactAddress = getCompactAddress(booking)
               const isChatLoading = openingChatBookingId === booking.id
 
@@ -943,7 +984,21 @@ export const CustomerBookingsPage = () => {
                               <span className="font-mono text-xs font-semibold text-neutral-600 tabular-nums">
                                 {booking.bookingCode}
                               </span>
-                              <StatusBadge status={booking.status} />
+                              <StatusBadge
+                                status={
+                                  isDepositTimeout
+                                    ? BOOKING_STATUS.EXPIRED
+                                    : booking.status
+                                }
+                                customLabel={
+                                  isDepositTimeout ? 'Hết hạn đặt cọc' : ''
+                                }
+                                className={
+                                  isDepositTimeout
+                                    ? '!text-red-600 [&>svg]:!text-red-600'
+                                    : ''
+                                }
+                              />
                               {activeCountdown && (
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
@@ -1025,7 +1080,7 @@ export const CustomerBookingsPage = () => {
                         {/* Hàng nút thao tác nhanh */}
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf3fc] pt-3.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            {booking.status === BOOKING_STATUS.PENDING_DEPOSIT && (
+                            {isDepositStillPayable(booking, nowMs) && (
                               <Button
                                 type="button"
                                 variant="primary"
@@ -1111,7 +1166,9 @@ export const CustomerBookingsPage = () => {
                             </Button>
                           </div>
 
-                          {policy.canCancel && (
+                          {policy.canCancel &&
+                            !isDepositTimeout &&
+                            !activeCountdown?.expired && (
                             <Button
                               type="button"
                               variant="ghost"

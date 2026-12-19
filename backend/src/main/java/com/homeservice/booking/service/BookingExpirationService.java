@@ -318,23 +318,41 @@ public class BookingExpirationService {
         historyRepository.saveAndFlush(history);
 
         if (notificationService != null && savedBooking.getCustomer() != null) {
-            String title = reason == TerminationReason.DEPOSIT_TIMEOUT
-                    ? "Đơn " + savedBooking.getBookingCode() + " đã hết hạn thanh toán cọc"
-                    : "Đơn " + savedBooking.getBookingCode() + " đã hết hạn chờ xác nhận";
-            String body = reason == TerminationReason.DEPOSIT_TIMEOUT
-                    ? "Đơn " + savedBooking.getServiceTitleSnapshot()
-                            + " đã tự động hủy do quá thời hạn đặt cọc 15 phút."
-                    : "Nhà cung cấp không kịp phản hồi đơn " + savedBooking.getServiceTitleSnapshot()
-                            + " trong 30 phút. Bạn có thể chọn lịch hoặc đối tác khác.";
-            notificationService.notifyUser(
-                    savedBooking.getCustomer().getId(),
-                    NotificationType.BOOKING_EXPIRED,
-                    title,
-                    body,
-                    "/customer/bookings/" + savedBooking.getId(),
-                    "BOOKING",
-                    savedBooking.getId()
-            );
+            try {
+                String title = reason == TerminationReason.DEPOSIT_TIMEOUT
+                        ? "Đơn " + savedBooking.getBookingCode() + " đã hết hạn thanh toán cọc"
+                        : "Đơn " + savedBooking.getBookingCode() + " đã hết hạn chờ xác nhận";
+                String body = reason == TerminationReason.DEPOSIT_TIMEOUT
+                        ? "Đơn " + savedBooking.getServiceTitleSnapshot()
+                                + " đã tự động hủy do quá thời hạn đặt cọc 15 phút."
+                        : "Nhà cung cấp không kịp phản hồi đơn " + savedBooking.getServiceTitleSnapshot()
+                                + " trong 30 phút. Bạn có thể chọn lịch hoặc đối tác khác.";
+                Long customerId = savedBooking.getCustomer().getId();
+                Long expiredBookingId = savedBooking.getId();
+                if (requiresNewTransaction != null) {
+                    requiresNewTransaction.executeWithoutResult(tx -> notificationService.notifyUser(
+                            customerId,
+                            NotificationType.BOOKING_EXPIRED,
+                            title,
+                            body,
+                            "/customer/bookings/" + expiredBookingId,
+                            "BOOKING",
+                            expiredBookingId
+                    ));
+                } else {
+                    notificationService.notifyUser(
+                            customerId,
+                            NotificationType.BOOKING_EXPIRED,
+                            title,
+                            body,
+                            "/customer/bookings/" + expiredBookingId,
+                            "BOOKING",
+                            expiredBookingId
+                    );
+                }
+            } catch (Exception ex) {
+                log.warn("Không thể tạo thông báo hết hạn cho đơn id={}: {}", savedBooking.getId(), ex.getMessage());
+            }
         }
 
         return true;

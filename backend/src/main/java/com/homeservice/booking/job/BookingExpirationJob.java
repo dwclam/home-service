@@ -5,6 +5,8 @@ import com.homeservice.booking.policy.BookingExpirationProperties;
 import com.homeservice.booking.service.BookingExpirationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +24,11 @@ public class BookingExpirationJob {
 
     private final BookingExpirationService expirationService;
     private final BookingExpirationProperties properties;
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void runOnStartup() {
+        run();
+    }
 
     @Scheduled(cron = "${app.booking.expiration.cron:0 * * * * *}")
     public void run() {
