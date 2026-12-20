@@ -387,6 +387,12 @@ export const ChatMessageList = ({
                               src={msg.attachmentUrl}
                               alt="Ảnh đính kèm trong tin nhắn"
                               loading="lazy"
+                              onLoad={() => {
+                                if (isNearBottom && scrollContainerRef.current) {
+                                  scrollContainerRef.current.scrollTop =
+                                    scrollContainerRef.current.scrollHeight
+                                }
+                              }}
                               className="block max-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                             />
                             <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
@@ -428,6 +434,12 @@ export const ChatMessageList = ({
                                 src={msg.attachmentUrl}
                                 alt="Ảnh đính kèm trong tin nhắn"
                                 loading="lazy"
+                                onLoad={() => {
+                                  if (isNearBottom && scrollContainerRef.current) {
+                                    scrollContainerRef.current.scrollTop =
+                                      scrollContainerRef.current.scrollHeight
+                                  }
+                                }}
                                 className="block max-h-[260px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                               />
                               <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
@@ -483,15 +495,22 @@ export const ChatMessageList = ({
         )}
       </div>
 
-      {hasNewUnread && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+      {!isNearBottom && !isLoadingInitial && messages.length > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center z-10">
           <button
             type="button"
             onClick={handleScrollToNewest}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white border border-neutral-200 px-3 py-1.5 text-xs font-medium text-primary-600 shadow-md hover:bg-neutral-50 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
+            title="Cuộn xuống tin nhắn mới nhất"
+            aria-label="Cuộn xuống tin nhắn mới nhất"
+            className="pointer-events-auto relative w-10 h-10 rounded-full bg-white border border-[#dce7f5] text-primary-600 shadow-[0_6px_18px_-4px_rgba(15,23,42,0.22)] hover:bg-[#f0f6ff] hover:border-primary-300 hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
           >
-            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tin nhắn mới</span>
+            <ArrowDown className="w-5 h-5" strokeWidth={2.25} aria-hidden="true" />
+            {hasNewUnread && (
+              <span
+                className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 ring-2 ring-white"
+                aria-hidden="true"
+              />
+            )}
           </button>
         </div>
       )}

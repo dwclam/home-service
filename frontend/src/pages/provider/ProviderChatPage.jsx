@@ -8,6 +8,7 @@ import {
   Loader2,
   AlertCircle,
   ZoomIn,
+  ArrowDown,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -62,8 +63,12 @@ export const ProviderChatPage = () => {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [scrollTrigger, setScrollTrigger] = useState(0)
+  const [showScrollDown, setShowScrollDown] = useState(false)
+  const [hasNewWhileScrolledUp, setHasNewWhileScrolledUp] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState(-1)
   const bottomRef = useRef(null)
+  const scrollContainerRef = useRef(null)
+  const isNearBottomRef = useRef(true)
   const conversationsRef = useRef(conversations)
 
   useEffect(() => {
@@ -225,11 +230,52 @@ export const ProviderChatPage = () => {
     }
   }, [selectedId, upsertConversationPreview])
 
+  const scrollMessagesToBottom = useCallback((behavior = 'smooth') => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior,
+    })
+  }, [])
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    const near = distanceFromBottom < 100
+    isNearBottomRef.current = near
+    setShowScrollDown(!near)
+    if (near) {
+      setHasNewWhileScrolledUp(false)
+    }
+  }, [])
+
+  const handleScrollToNewest = useCallback(() => {
+    setHasNewWhileScrolledUp(false)
+    isNearBottomRef.current = true
+    setShowScrollDown(false)
+    scrollMessagesToBottom('smooth')
+  }, [scrollMessagesToBottom])
+
   useEffect(() => {
     if (scrollTrigger > 0) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+      scrollMessagesToBottom('smooth')
     }
-  }, [scrollTrigger])
+  }, [scrollTrigger, scrollMessagesToBottom])
+
+  // Tự động cuộn khi có tin nhắn mới; nếu người dùng đang cuộn lên xem tin cũ thì hiện chấm thông báo
+  useEffect(() => {
+    if (isLoadingMessages || messages.length === 0) return
+    if (isNearBottomRef.current) {
+      const raf = requestAnimationFrame(() => {
+        scrollMessagesToBottom('smooth')
+      })
+      return () => cancelAnimationFrame(raf)
+    }
+    setHasNewWhileScrolledUp(true)
+    return undefined
+  }, [messages.length, isLoadingMessages, scrollMessagesToBottom])
 
   // Nhận tin nhắn realtime qua WebSocket STOMP /ws (cập nhật cả khung chat lẫn preview bên trái tức thì)
   useEffect(() => {
@@ -347,6 +393,9 @@ export const ProviderChatPage = () => {
   const handleSelectConversation = (convId) => {
     if (convId === selectedId) return
     setIsLoadingMessages(true)
+    setShowScrollDown(false)
+    setHasNewWhileScrolledUp(false)
+    isNearBottomRef.current = true
     setSelectedId(convId)
     setSearchParams({ conversationId: String(convId) }, { replace: true })
   }
@@ -624,7 +673,12 @@ export const ProviderChatPage = () => {
                 )}
               </div>
 
-              <div className="flex-1 p-5 space-y-3.5 overflow-y-auto bg-[#fafcff] max-h-[430px]">
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                <div
+                  ref={scrollContainerRef}
+                  onScroll={handleMessagesScroll}
+                  className="flex-1 p-5 space-y-3.5 overflow-y-auto bg-[#fafcff] max-h-[430px]"
+                >
                 {isLoadingMessages ? (
                   <div className="flex items-center justify-center py-12 text-xs text-neutral-500 gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
@@ -682,6 +736,11 @@ export const ProviderChatPage = () => {
                                       src={msg.attachmentUrl}
                                       alt="Ảnh đính kèm"
                                       loading="lazy"
+                                      onLoad={() => {
+                                        if (isNearBottomRef.current) {
+                                          scrollMessagesToBottom('auto')
+                                        }
+                                      }}
                                       className="block max-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                                     />
                                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
@@ -711,6 +770,11 @@ export const ProviderChatPage = () => {
                                         src={msg.attachmentUrl}
                                         alt="Ảnh đính kèm"
                                         loading="lazy"
+                                        onLoad={() => {
+                                          if (isNearBottomRef.current) {
+                                            scrollMessagesToBottom('auto')
+                                          }
+                                        }}
                                         className="block max-h-[260px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                                       />
                                       <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
@@ -743,6 +807,25 @@ export const ProviderChatPage = () => {
                     )}
                     <div ref={bottomRef} />
                   </>
+                )}
+                </div>
+
+                {showScrollDown && !isLoadingMessages && messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleScrollToNewest}
+                    title="Cuộn xuống tin nhắn mới nhất"
+                    aria-label="Cuộn xuống tin nhắn mới nhất"
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-10 h-10 rounded-full bg-white border border-[#dce7f5] text-primary-600 shadow-[0_6px_18px_-4px_rgba(15,23,42,0.22)] hover:bg-[#f0f6ff] hover:border-primary-300 hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                  >
+                    <ArrowDown className="w-5 h-5" strokeWidth={2.25} aria-hidden="true" />
+                    {hasNewWhileScrolledUp && (
+                      <span
+                        className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 ring-2 ring-white"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
                 )}
               </div>
 
