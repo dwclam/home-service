@@ -36,7 +36,7 @@ import { ScrollProgressBar } from '../components/motion/MotionPrimitives'
 
 const navLinks = [
   { label: 'Dịch vụ', to: '/services' },
-  { label: 'Cách hoạt động', href: '/#how-it-works' },
+  { label: 'Cách hoạt động', to: '/#how-it-works' },
 ]
 
 const serviceFooterGroup = {
@@ -44,8 +44,8 @@ const serviceFooterGroup = {
   links: [
     { label: 'Khám phá dịch vụ', to: '/services' },
     { label: 'Đặt lịch dịch vụ mới', to: '/booking/new' },
-    { label: 'Quy trình hoạt động', href: '/#how-it-works' },
-    { label: 'Chính sách cọc & hoàn tiền', href: '/#faq' },
+    { label: 'Quy trình hoạt động', to: '/#how-it-works' },
+    { label: 'Chính sách cọc & hoàn tiền', to: '/#faq' },
   ],
 }
 

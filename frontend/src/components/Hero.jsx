@@ -224,12 +224,12 @@ export function Hero() {
                 <span>Khám phá tất cả dịch vụ</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
-              <a
-                href="/#how-it-works"
+              <Link
+                to="/#how-it-works"
                 className="inline-flex h-10 items-center text-sm font-medium text-neutral-600 transition-colors hover:text-primary-600"
               >
                 Tìm hiểu cách hoạt động
-              </a>
+              </Link>
             </div>
           </div>
 

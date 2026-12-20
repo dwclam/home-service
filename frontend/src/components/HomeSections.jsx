@@ -160,6 +160,9 @@ const FAQ_ITEMS = [
 
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'
 
+let cachedHomeCategories = null
+let cachedHomeFeaturedServices = null
+
 function SectionHeading({ title, subtitle, href, to, centered = false }) {
   if (centered) {
     return (
@@ -216,7 +219,7 @@ export function WhyChooseNestify() {
   }
 
   return (
-    <section id="why-nestify" className="py-16 sm:py-24">
+    <section id="why-nestify" className="py-16 sm:py-24 scroll-mt-16 sm:scroll-mt-20">
       <div className={container}>
         <ScrollReveal>
           <SectionHeading
@@ -257,19 +260,22 @@ export function WhyChooseNestify() {
 }
 
 export function Categories() {
-  const [categories, setCategories] = useState([])
+  const [categories, setCategories] = useState(
+    () => cachedHomeCategories || []
+  )
 
   useEffect(() => {
     let isMounted = true
 
     getPublicCategoryTree()
       .then((data) => {
-        if (isMounted && Array.isArray(data)) {
-          setCategories(data)
+        if (Array.isArray(data)) {
+          cachedHomeCategories = data
+          if (isMounted) setCategories(data)
         }
       })
       .catch(() => {
-        if (isMounted) setCategories([])
+        if (isMounted && !cachedHomeCategories) setCategories([])
       })
 
     return () => {
@@ -284,7 +290,7 @@ export function Categories() {
   const visibleCategories = categories.slice(0, 8)
 
   return (
-    <section id="categories" className="py-14 sm:py-16">
+    <section id="categories" className="py-14 sm:py-16 scroll-mt-16 sm:scroll-mt-20">
       <div className={container}>
         <ScrollReveal>
           <SectionHeading
@@ -325,19 +331,23 @@ export function Categories() {
 }
 
 export function FeaturedServices() {
-  const [services, setServices] = useState([])
+  const [services, setServices] = useState(
+    () => cachedHomeFeaturedServices || []
+  )
 
   useEffect(() => {
     let isMounted = true
 
     searchCustomerServices({ sort: 'POPULAR_DESC', page: 0, size: 8 })
       .then((res) => {
+        const items = res?.items || []
+        cachedHomeFeaturedServices = items
         if (isMounted) {
-          setServices(res?.items || [])
+          setServices(items)
         }
       })
       .catch(() => {
-        if (isMounted) setServices([])
+        if (isMounted && !cachedHomeFeaturedServices) setServices([])
       })
 
     return () => {
@@ -352,7 +362,7 @@ export function FeaturedServices() {
   return (
     <section
       id="featured"
-      className="border-t border-[#e1ebf7]/80 py-14 sm:py-16"
+      className="border-t border-[#e1ebf7]/80 py-14 sm:py-16 scroll-mt-16 sm:scroll-mt-20"
     >
       <div className={container}>
         <ScrollReveal>
@@ -383,7 +393,7 @@ export function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="border-t border-[#e1ebf7]/80 py-16 sm:py-24"
+      className="border-t border-[#e1ebf7]/80 py-16 sm:py-24 scroll-mt-16 sm:scroll-mt-20"
     >
       <div className={container}>
         <ScrollReveal>
@@ -544,7 +554,7 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState(0)
 
   return (
-    <section id="faq" className="border-t border-[#e1ebf7]/80 py-16 sm:py-24">
+    <section id="faq" className="border-t border-[#e1ebf7]/80 py-16 sm:py-24 scroll-mt-16 sm:scroll-mt-20">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <ScrollReveal>
           <SectionHeading
@@ -652,7 +662,7 @@ export function ProviderCallout() {
   }
 
   return (
-    <section id="provider" className="border-t border-[#e1ebf7]/80 py-16 sm:py-20">
+    <section id="provider" className="border-t border-[#e1ebf7]/80 py-16 sm:py-20 scroll-mt-16 sm:scroll-mt-20">
       <div className={container}>
         <ScrollReveal>
           <SpotlightCard
