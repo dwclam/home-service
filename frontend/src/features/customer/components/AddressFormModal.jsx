@@ -156,7 +156,7 @@ export const AddressFormModal = ({
         }
       }}
     >
-      <div className="nestify-modal-pop bg-white rounded-[8px] border border-[#dce7f5] shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden overscroll-contain">
+      <div className="nestify-modal-pop bg-white rounded-[12px] border border-[#dce7f5] shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden overscroll-contain">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf3fc] shrink-0">
           <h2
             id="address-modal-title"

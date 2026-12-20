@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Loader2,
   Phone,
   User,
 } from 'lucide-react'
@@ -23,10 +22,46 @@ import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
 import { StatusText } from '../../components/ui/StatusText'
-import { SpotlightCard } from '../../components/motion/MotionPrimitives'
 import { formatDateVi } from '../../lib/date'
 
 const formatJoinedDate = (isoString) => formatDateVi(isoString)
+
+const ProfileCardSkeleton = () => (
+  <div
+    className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden"
+    aria-busy="true"
+    aria-label="Đang tải hồ sơ cá nhân"
+  >
+    <div className="bg-[#f8fbff] px-6 py-5 border-b border-[#eaf0f9] space-y-4 animate-pulse">
+      <div className="flex items-center gap-3.5">
+        <div className="w-12 h-12 rounded-[10px] bg-[#e6eef9] shrink-0" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 w-32 rounded bg-[#e6eef9]" />
+          <div className="h-3 w-44 rounded bg-[#edf3fc]" />
+        </div>
+      </div>
+      <div className="pt-3.5 border-t border-[#e6eef9] flex items-center justify-between gap-2">
+        <div className="h-3 w-28 rounded bg-[#e6eef9]" />
+        <div className="h-3 w-24 rounded bg-[#edf3fc]" />
+      </div>
+    </div>
+    <div className="p-6 space-y-4 animate-pulse">
+      <div className="h-4 w-32 rounded bg-[#edf3fc]" />
+      <div className="space-y-2">
+        <div className="h-3 w-28 rounded bg-[#edf3fc]" />
+        <div className="h-10 w-full rounded-[6px] bg-[#f4f7fb]" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 w-24 rounded bg-[#edf3fc]" />
+        <div className="h-10 w-full rounded-[6px] bg-[#f4f7fb]" />
+      </div>
+      <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between">
+        <div className="h-3 w-14 rounded bg-[#edf3fc]" />
+        <div className="h-9 w-28 rounded-[6px] bg-[#e6eef9]" />
+      </div>
+    </div>
+  </div>
+)
 
 export const CustomerProfilePage = () => {
   const location = useLocation()
@@ -152,68 +187,60 @@ export const CustomerProfilePage = () => {
     .toUpperCase()
 
   return (
-    <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="nestify-section-enter">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
+    <div className="flex-1 py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <header>
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-[-0.025em] text-ink">
             Hồ sơ cá nhân
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Quản lý thông tin liên hệ và sổ địa chỉ nhận dịch vụ của bạn.
-          </p>
-        </div>
+        </header>
 
-        {isLoading ? (
-          <div className="nestify-card p-12 flex flex-col items-center justify-center gap-3">
-            <Loader2
-              className="w-6 h-6 text-primary-600 animate-spin"
-              aria-hidden="true"
-            />
-            <p className="text-sm text-neutral-500">
-              Đang tải hồ sơ cá nhân...
-            </p>
-          </div>
-        ) : loadError || !profile ? (
-          <div className="nestify-card nestify-section-enter p-10 text-center space-y-4">
-            <AlertCircle
-              className="w-8 h-8 text-red-500 mx-auto"
-              aria-hidden="true"
-            />
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-ink">
-                Không thể tải hồ sơ cá nhân
-              </h2>
-              <p className="text-sm text-neutral-500">
-                {loadError || 'Đã xảy ra lỗi khi tải dữ liệu.'}
-              </p>
-            </div>
-            <div>
-              <Button variant="secondary" size="sm" onClick={handleRetry}>
-                Thử tải lại
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <SpotlightCard
-            interactive={false}
-            topAccent
-            className="is-active nestify-section-enter divide-y divide-[#edf3fc]"
-            style={{ animationDelay: '50ms' }}
-          >
-            {/* Phần 1 — Thông tin tài khoản cố định */}
-            <section className="p-6 sm:p-7 space-y-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div
-                  className="w-14 h-14 rounded-[6px] bg-primary-600 text-white font-display font-bold text-lg flex items-center justify-center shrink-0 shadow-[0_8px_18px_-6px_rgba(17,99,237,0.45)]"
+        <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 lg:gap-7 items-start">
+          {/* Cột trái — Thông tin định danh & Liên hệ */}
+          <aside className="lg:sticky lg:top-24 min-w-0">
+            {isLoading ? (
+              <ProfileCardSkeleton />
+            ) : loadError || !profile ? (
+              <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] p-8 text-center space-y-4">
+                <AlertCircle
+                  className="w-7 h-7 text-red-500 mx-auto"
                   aria-hidden="true"
-                >
-                  {initialLetter}
+                />
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-ink">
+                    Không thể tải hồ sơ cá nhân
+                  </h2>
+                  <p className="text-sm text-neutral-500">
+                    {loadError || 'Đã xảy ra lỗi khi tải dữ liệu.'}
+                  </p>
                 </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 className="text-lg font-bold text-ink truncate">
-                      {profile.displayName}
-                    </h2>
+                <div>
+                  <Button variant="secondary" size="sm" onClick={handleRetry}>
+                    Thử tải lại
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden">
+                <div className="bg-[#f8fbff] px-6 py-5 border-b border-[#eaf0f9]">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="w-12 h-12 rounded-[10px] bg-[#1163ed] text-white font-display font-bold text-lg flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      {initialLetter}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-[17px] font-bold text-ink truncate leading-snug">
+                        {profile.displayName}
+                      </h2>
+                      <p className="text-[13px] text-neutral-500 truncate mt-0.5">
+                        {profile.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3.5 border-t border-[#e6eef9] flex flex-wrap items-center justify-between gap-2 text-xs">
                     {profile.emailVerifiedAt ? (
                       <StatusText
                         icon={CheckCircle2}
@@ -227,100 +254,98 @@ export const CustomerProfilePage = () => {
                         tone="warning"
                       />
                     )}
+                    <span className="text-neutral-500 tabular-nums">
+                      Tham gia {formatJoinedDate(profile.createdAt)}
+                    </span>
                   </div>
                 </div>
+
+                <form
+                  onSubmit={handleSubmit(onSubmit)}
+                  className="p-6 space-y-4"
+                  noValidate
+                >
+                  <h2 className="font-display text-[15px] font-bold text-ink">
+                    Thông tin liên hệ
+                  </h2>
+
+                  <div className="space-y-4">
+                    <FormField
+                      label="Họ và tên hiển thị"
+                      htmlFor="displayName"
+                      required
+                      error={errors.displayName?.message}
+                    >
+                      <Input
+                        {...register('displayName')}
+                        id="displayName"
+                        type="text"
+                        autoComplete="name"
+                        leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Số điện thoại"
+                      htmlFor="phone"
+                      error={errors.phone?.message}
+                    >
+                      <Input
+                        {...register('phone')}
+                        id="phone"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="Ví dụ: 0912345678"
+                        leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between gap-3">
+                    {isDirty ? (
+                      <span className="text-xs font-medium text-amber-700">
+                        Chưa lưu thay đổi
+                      </span>
+                    ) : (
+                      <span className="text-xs text-neutral-400">Đã lưu</span>
+                    )}
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isDirty && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isSubmitting}
+                          onClick={handleUndo}
+                        >
+                          Hoàn tác
+                        </Button>
+                      )}
+                      <Button
+                        type="submit"
+                        variant={isDirty ? 'primary' : 'secondary'}
+                        size="sm"
+                        isLoading={isSubmitting}
+                        disabled={!isDirty || isSubmitting}
+                      >
+                        Lưu thay đổi
+                      </Button>
+                    </div>
+                  </div>
+                </form>
               </div>
+            )}
+          </aside>
 
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-sm">
-                <div className="min-w-0">
-                  <dt className="text-xs font-medium text-neutral-500">
-                    Email đăng nhập
-                  </dt>
-                  <dd className="mt-1 font-medium text-ink break-all">
-                    {profile.email}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs font-medium text-neutral-500">
-                    Ngày tham gia
-                  </dt>
-                  <dd className="mt-1 font-medium text-ink tabular-nums">
-                    {formatJoinedDate(profile.createdAt)}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            {/* Phần 2 — Biểu mẫu cập nhật thông tin liên hệ */}
-            <section className="p-6 sm:p-7">
-              <h2 className="font-display text-base font-bold text-ink mb-5">
-                Thông tin liên hệ
-              </h2>
-
-              <form
-                onSubmit={handleSubmit(onSubmit)}
-                className="space-y-5"
-                noValidate
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    label="Họ và tên hiển thị"
-                    htmlFor="displayName"
-                    required
-                    error={errors.displayName?.message}
-                  >
-                    <Input
-                      {...register('displayName')}
-                      id="displayName"
-                      type="text"
-                      autoComplete="name"
-                      leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Số điện thoại"
-                    htmlFor="phone"
-                    error={errors.phone?.message}
-                  >
-                    <Input
-                      {...register('phone')}
-                      id="phone"
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="Ví dụ: 0912345678"
-                      leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
-                    />
-                  </FormField>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#edf3fc]">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!isDirty || isSubmitting}
-                    onClick={handleUndo}
-                  >
-                    Hoàn tác
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    isLoading={isSubmitting}
-                    disabled={!isDirty || isSubmitting}
-                  >
-                    Lưu thay đổi
-                  </Button>
-                </div>
-              </form>
-            </section>
-          </SpotlightCard>
-        )}
-
-        <AddressBookSection
-          defaultRecipientName={profile?.displayName || account?.displayName || ''}
-          defaultRecipientPhone={profile?.phone || account?.phone || ''}
-        />
+          {/* Cột phải — Sổ địa chỉ */}
+          <div className="min-w-0">
+            <AddressBookSection
+              defaultRecipientName={profile?.displayName || account?.displayName || ''}
+              defaultRecipientPhone={profile?.phone || account?.phone || ''}
+            />
+          </div>
+        </div>
       </div>
     </div>
   )

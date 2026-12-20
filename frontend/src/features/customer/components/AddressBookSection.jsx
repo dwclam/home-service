@@ -4,8 +4,10 @@ import {
   AlertCircle,
   Loader2,
   MapPin,
+  Pencil,
   Plus,
   Star,
+  Trash2,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -17,9 +19,34 @@ import {
 } from '../addressApi'
 import { AddressFormModal } from './AddressFormModal'
 import { Button } from '../../../components/ui/Button'
-import { EmptyState } from '../../../components/ui/EmptyState'
 import { StatusText } from '../../../components/ui/StatusText'
-import { SpotlightCard } from '../../../components/motion/MotionPrimitives'
+
+const AddressListSkeleton = () => (
+  <div
+    className="divide-y divide-[#edf3fc]"
+    aria-busy="true"
+    aria-label="Đang tải sổ địa chỉ"
+  >
+    {[0, 1].map((idx) => (
+      <div key={idx} className="px-6 py-5 space-y-2.5 animate-pulse">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-4 h-4 rounded bg-[#e6eef9]" />
+            <div className="h-4 w-28 rounded bg-[#e6eef9]" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-16 rounded-[6px] bg-[#f4f7fb]" />
+            <div className="h-8 w-16 rounded-[6px] bg-[#f4f7fb]" />
+          </div>
+        </div>
+        <div className="pl-[26px] space-y-2">
+          <div className="h-3.5 w-3/4 rounded bg-[#edf3fc]" />
+          <div className="h-3 w-48 rounded bg-[#f4f7fb]" />
+        </div>
+      </div>
+    ))}
+  </div>
+)
 
 export const AddressBookSection = ({
   defaultRecipientName = '',
@@ -148,20 +175,15 @@ export const AddressBookSection = ({
   return (
     <>
       <section id="addresses" className="scroll-mt-24">
-        <SpotlightCard
-          interactive={false}
-          topAccent
-          className="nestify-section-enter overflow-hidden"
-          style={{ animationDelay: '90ms' }}
-        >
-          <div className="px-6 sm:px-7 py-5 border-b border-[#edf3fc] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <h2 className="font-display text-lg font-bold text-ink">
+        <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#eaf0f9] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h2 className="font-display text-[16px] font-bold text-ink">
                 Sổ địa chỉ
               </h2>
               {!isLoading && !loadError && addresses.length > 0 && (
                 <span className="text-xs font-medium text-neutral-500 tabular-nums">
-                  ({addresses.length})
+                  {addresses.length} địa chỉ
                 </span>
               )}
             </div>
@@ -177,19 +199,11 @@ export const AddressBookSection = ({
           </div>
 
           {isLoading ? (
-            <div className="p-10 flex flex-col items-center justify-center gap-3">
-              <Loader2
-                className="w-6 h-6 text-primary-600 animate-spin"
-                aria-hidden="true"
-              />
-              <p className="text-sm text-neutral-500">
-                Đang tải sổ địa chỉ...
-              </p>
-            </div>
+            <AddressListSkeleton />
           ) : loadError ? (
             <div className="p-10 text-center space-y-4">
               <AlertCircle
-                className="w-8 h-8 text-red-500 mx-auto"
+                className="w-7 h-7 text-red-500 mx-auto"
                 aria-hidden="true"
               />
               <div className="space-y-1">
@@ -205,10 +219,17 @@ export const AddressBookSection = ({
               </div>
             </div>
           ) : addresses.length === 0 ? (
-            <EmptyState
-              icon={MapPin}
-              title="Bạn chưa lưu địa chỉ nào"
-              action={
+            <div className="flex flex-col items-center justify-center text-center py-14 px-6">
+              <div className="w-11 h-11 rounded-[10px] bg-[#f4f7fb] text-neutral-400 flex items-center justify-center mb-3.5">
+                <MapPin className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h3 className="text-[15px] font-semibold text-ink">
+                Bạn chưa lưu địa chỉ nào
+              </h3>
+              <p className="mt-1 text-sm text-neutral-500 max-w-sm">
+                Lưu sẵn địa chỉ nhà hoặc văn phòng để đặt lịch nhanh không cần nhập lại.
+              </p>
+              <div className="mt-5">
                 <Button
                   type="button"
                   variant="primary"
@@ -218,8 +239,8 @@ export const AddressBookSection = ({
                 >
                   Thêm địa chỉ đầu tiên
                 </Button>
-              }
-            />
+              </div>
+            </div>
           ) : (
             <div className="divide-y divide-[#edf3fc]">
               {addresses.map((item) => {
@@ -232,79 +253,90 @@ export const AddressBookSection = ({
                 return (
                   <div
                     key={item.id}
-                    className={`px-6 sm:px-7 py-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
-                      item.isDefault ? 'bg-[#f8fbff]/60' : ''
+                    className={`px-6 py-5 transition-colors duration-150 hover:bg-[#fafcff] ${
+                      item.isDefault ? 'bg-[#f8fbff]/45' : ''
                     }`}
                   >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h3 className="text-base font-bold text-ink">
-                          {item.label}
-                        </h3>
-                        {item.isDefault && (
-                          <StatusText
-                            icon={Star}
-                            label="Mặc định"
-                            tone="primary"
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                          <MapPin
+                            className={`w-4 h-4 shrink-0 ${
+                              item.isDefault ? 'text-primary-600' : 'text-neutral-400'
+                            }`}
+                            aria-hidden="true"
                           />
-                        )}
-                      </div>
+                          <h3 className="text-[15px] font-bold text-ink truncate">
+                            {item.label}
+                          </h3>
+                          {item.isDefault && (
+                            <StatusText
+                              icon={Star}
+                              label="Mặc định"
+                              tone="primary"
+                            />
+                          )}
+                        </div>
 
-                      <div className="space-y-1 text-sm text-neutral-600">
-                        <p className="font-medium text-ink">
-                          {item.recipientName} ·{' '}
-                          <span className="tabular-nums">
-                            {item.recipientPhone}
-                          </span>
-                        </p>
-                        <p>{fullAddress}</p>
-                        {item.instructions && (
-                          <p className="text-xs text-neutral-500">
-                            Chỉ dẫn: {item.instructions}
+                        <div className="pl-[26px] space-y-1.5">
+                          <p className="text-[14px] text-ink leading-relaxed">
+                            {fullAddress}
                           </p>
-                        )}
+                          <p className="text-[13px] text-neutral-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>{item.recipientName}</span>
+                            <span className="text-neutral-300" aria-hidden="true">·</span>
+                            <span className="tabular-nums font-medium text-neutral-700">
+                              {item.recipientPhone}
+                            </span>
+                          </p>
+                          {item.instructions && (
+                            <p className="text-[12.5px] text-neutral-500 leading-relaxed">
+                              Chỉ dẫn: {item.instructions}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {!item.isDefault && (
-                        <Button
+                      <div className="flex flex-wrap items-center gap-1.5 pl-[26px] sm:pl-0 shrink-0">
+                        {!item.isDefault && (
+                          <button
+                            type="button"
+                            disabled={isAnyBusy}
+                            onClick={() => handleSetDefault(item)}
+                            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[6px] text-xs font-medium text-neutral-600 hover:text-primary-600 hover:bg-[#eff5ff] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                          >
+                            {isRowBusy && !isArchiving && (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                            )}
+                            <span>Đặt mặc định</span>
+                          </button>
+                        )}
+                        <button
                           type="button"
-                          variant="secondary"
-                          size="sm"
-                          isLoading={isRowBusy && !isArchiving}
                           disabled={isAnyBusy}
-                          onClick={() => handleSetDefault(item)}
+                          onClick={() => handleOpenEdit(item)}
+                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[6px] text-xs font-medium text-neutral-700 bg-white border border-[#dce7f5] hover:bg-neutral-50 hover:text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
                         >
-                          Đặt mặc định
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={isAnyBusy}
-                        onClick={() => handleOpenEdit(item)}
-                      >
-                        Sửa
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isAnyBusy}
-                        onClick={() => setConfirmArchiveItem(item)}
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      >
-                        Xóa
-                      </Button>
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Sửa</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAnyBusy}
+                          onClick={() => setConfirmArchiveItem(item)}
+                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[6px] text-xs font-medium text-neutral-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Xóa</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )
               })}
             </div>
           )}
-        </SpotlightCard>
+        </div>
       </section>
 
       <AddressFormModal
@@ -333,7 +365,7 @@ export const AddressBookSection = ({
               }
             }}
           >
-            <div className="nestify-modal-pop bg-white rounded-[8px] border border-[#dce7f5] shadow-2xl w-full max-w-md overflow-hidden overscroll-contain">
+            <div className="nestify-modal-pop bg-white rounded-[12px] border border-[#dce7f5] shadow-2xl w-full max-w-md overflow-hidden overscroll-contain">
               <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf3fc]">
                 <h2
                   id="archive-address-title"
