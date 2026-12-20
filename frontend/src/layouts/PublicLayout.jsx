@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Menu,
@@ -76,14 +76,35 @@ const supportFooterLinks = [
 
 function CustomerHeader() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
 
   const { account, clearAuth } = useAuthStore()
   const unreadChatCount = useUnreadChatCount(ROLES.CUSTOMER)
   const customerBadges = useCustomerNavBadges()
-  const favoriteServiceCount = useFavoriteStore((s) => s.serviceIds.length)
-  const favoriteProviderCount = useFavoriteStore((s) => s.providerIds.length)
-  const totalFavoritesCount = favoriteServiceCount + favoriteProviderCount
+  const favoriteServiceIds = useFavoriteStore((s) => s.serviceIds)
+  const favoriteProviderIds = useFavoriteStore((s) => s.providerIds)
+  const seenFavoriteKeys = useFavoriteStore((s) => s.seenKeys)
+  const favoritesLoadedAccountId = useFavoriteStore((s) => s.loadedForAccountId)
+  const markFavoritesSeen = useFavoriteStore((s) => s.markFavoritesSeen)
+
+  const totalFavoritesCount =
+    favoriteServiceIds.length + favoriteProviderIds.length
+  const isOnFavoritesPage = location.pathname === '/customer/favorites'
+  const seenFavoriteKeySet = new Set(seenFavoriteKeys)
+  const unseenFavoritesCount = isOnFavoritesPage
+    ? 0
+    : favoriteServiceIds.filter((id) => !seenFavoriteKeySet.has(`s:${id}`))
+        .length +
+      favoriteProviderIds.filter((id) => !seenFavoriteKeySet.has(`p:${id}`))
+        .length
+  const hasUnseenFavorites = unseenFavoritesCount > 0
+
+  useEffect(() => {
+    if (isOnFavoritesPage) {
+      markFavoritesSeen()
+    }
+  }, [isOnFavoritesPage, favoritesLoadedAccountId, markFavoritesSeen])
 
   const handleLogout = async () => {
     setMenuOpen(false)
@@ -177,23 +198,28 @@ function CustomerHeader() {
           <div className="hidden items-center gap-2 sm:flex font-sans">
             <Link
               to="/customer/favorites"
+              onClick={markFavoritesSeen}
               aria-label={
                 totalFavoritesCount > 0
                   ? `Đã lưu & Thợ quen (${totalFavoritesCount} mục)`
                   : 'Đã lưu & Thợ quen'
               }
               title="Đã lưu & Thợ quen"
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#dce7f5] bg-white/90 text-neutral-700 transition-[background-color,border-color,color,transform] duration-150 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-rose-500/20"
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-[6px] border bg-white/90 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 ${
+                hasUnseenFavorites
+                  ? 'border-rose-200 bg-rose-50/60 text-rose-600 hover:bg-rose-50 hover:border-rose-300'
+                  : 'border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-600 hover:border-primary-200'
+              }`}
             >
               <Heart
                 className={`w-[18px] h-[18px] ${
-                  totalFavoritesCount > 0 ? 'text-rose-500 fill-rose-500/15' : ''
+                  hasUnseenFavorites ? 'text-rose-500 fill-rose-500/15' : ''
                 }`}
                 aria-hidden="true"
               />
-              {totalFavoritesCount > 0 && (
+              {hasUnseenFavorites && (
                 <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums leading-none shadow-sm">
-                  {totalFavoritesCount > 99 ? '99+' : totalFavoritesCount}
+                  {unseenFavoritesCount > 99 ? '99+' : unseenFavoritesCount}
                 </span>
               )}
             </Link>

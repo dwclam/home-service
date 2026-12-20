@@ -38,7 +38,6 @@ import { FormField } from '../../components/ui/FormField'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { StatusText } from '../../components/ui/StatusText'
 import { DateInputVi } from '../../components/ui/DateInputVi'
-import { TimeSelect24h } from '../../components/ui/TimeSelect24h'
 import {
   SpotlightCard,
   AnimatedCheckmark,
@@ -559,8 +558,6 @@ export const CreateBookingPage = () => {
   const timeSelectOptions = slotsError
     ? FALLBACK_TIME_SLOTS_24H
     : availableTimesForSelectedDate
-  const isTimeSelectDisabled =
-    isLoadingSlots || (!slotsError && timeSelectOptions.length === 0)
 
   const handleBookingDateChange = (nextDate) => {
     const prevDate = getValues('bookingDate')
@@ -1086,7 +1083,48 @@ export const CreateBookingPage = () => {
                     <span>Đang kiểm tra lịch rảnh của nhà cung cấp...</span>
                   </div>
                 ) : slotsError ? (
-                  <p className="text-xs text-amber-700">{slotsError}</p>
+                  <div className="space-y-3.5">
+                    <p className="text-xs text-amber-700">{slotsError}</p>
+                    <div className="space-y-2">
+                      <span className="block text-xs font-semibold text-neutral-600">
+                        Chọn khung giờ
+                        {watchDate ? ` (${formatDateVi(watchDate)})` : ''}
+                        <span
+                          className="text-red-500 ml-1 font-semibold"
+                          aria-hidden="true"
+                        >
+                          *
+                        </span>
+                      </span>
+                      <div
+                        key={watchDate || 'fallback'}
+                        className={`nestify-slot-grid-enter grid grid-cols-4 sm:grid-cols-6 gap-1.5 p-2.5 rounded-[6px] border ${
+                          errors.bookingTime
+                            ? 'border-red-400 bg-red-50/40'
+                            : 'border-[#e1ebf7] bg-[#f8fbff]'
+                        }`}
+                      >
+                        {timeSelectOptions.map((timeStr) => {
+                          const isTimeSelected = watchTime === timeStr
+                          return (
+                            <button
+                              key={timeStr}
+                              type="button"
+                              aria-pressed={isTimeSelected}
+                              onClick={() => handleBookingTimeChange(timeStr)}
+                              className={`py-2 px-1 text-center rounded-[5px] text-xs font-semibold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
+                                isTimeSelected
+                                  ? 'nestify-slot-selected bg-primary-600 border-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
+                                  : 'bg-white border-[#dce7f5] text-ink hover:border-primary-300 hover:text-primary-700'
+                              }`}
+                            >
+                              {timeStr}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 ) : availableDateKeys.length > 0 ? (
                   <div className="space-y-3.5">
                     <div className="space-y-2">
@@ -1119,7 +1157,14 @@ export const CreateBookingPage = () => {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-neutral-600">
-                            Chọn nhanh khung giờ rảnh ({formatDateVi(watchDate)})
+                            Chọn khung giờ
+                            {watchDate ? ` (${formatDateVi(watchDate)})` : ''}
+                            <span
+                              className="text-red-500 ml-1 font-semibold"
+                              aria-hidden="true"
+                            >
+                              *
+                            </span>
                           </span>
                           {selectedDateRangesText && (
                             <span className="text-[11px] text-neutral-500 tabular-nums">
@@ -1129,14 +1174,19 @@ export const CreateBookingPage = () => {
                         </div>
                         <div
                           key={watchDate}
-                          className="nestify-slot-grid-enter grid grid-cols-4 sm:grid-cols-6 gap-1.5 p-2.5 bg-[#f8fbff] rounded-[6px] border border-[#e1ebf7]"
+                          className={`nestify-slot-grid-enter grid grid-cols-4 sm:grid-cols-6 gap-1.5 p-2.5 rounded-[6px] border ${
+                            errors.bookingTime
+                              ? 'border-red-400 bg-red-50/40'
+                              : 'border-[#e1ebf7] bg-[#f8fbff]'
+                          }`}
                         >
-                          {availableTimesForSelectedDate.slice(0, 18).map((timeStr) => {
+                          {availableTimesForSelectedDate.map((timeStr) => {
                             const isTimeSelected = watchTime === timeStr
                             return (
                               <button
                                 key={timeStr}
                                 type="button"
+                                aria-pressed={isTimeSelected}
                                 onClick={() => handleBookingTimeChange(timeStr)}
                                 className={`py-2 px-1 text-center rounded-[5px] text-xs font-semibold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
                                   isTimeSelected
@@ -1168,6 +1218,17 @@ export const CreateBookingPage = () => {
                   </p>
                 )}
 
+                {errors.bookingTime?.message && (
+                  <p
+                    id="bookingTime-error"
+                    role="alert"
+                    className="text-xs text-red-500 font-sans flex items-center gap-1.5 leading-tight"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.bookingTime.message}</span>
+                  </p>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#edf3fc]">
                   <FormField
                     label="Ngày thực hiện"
@@ -1183,23 +1244,6 @@ export const CreateBookingPage = () => {
                       hasError={Boolean(errors.bookingDate)}
                       onChange={handleBookingDateChange}
                       onBlur={() => trigger('bookingDate')}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Khung giờ hẹn"
-                    htmlFor="bookingTime"
-                    required
-                    error={errors.bookingTime?.message}
-                  >
-                    <TimeSelect24h
-                      id="bookingTime"
-                      value={watchTime || ''}
-                      options={timeSelectOptions}
-                      hasError={Boolean(errors.bookingTime)}
-                      disabled={isTimeSelectDisabled}
-                      onChange={handleBookingTimeChange}
-                      onBlur={() => trigger('bookingTime')}
                     />
                   </FormField>
                 </div>

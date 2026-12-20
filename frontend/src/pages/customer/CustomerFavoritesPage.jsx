@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -7,9 +7,11 @@ import {
   Loader2,
   MapPin,
   MessageCircle,
+  Search,
   ShieldCheck,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -22,6 +24,7 @@ import { FavoriteButton } from '../../features/favorites/components/FavoriteButt
 import { ServiceCard } from '../../features/catalog/components/ServiceCard'
 import { openCustomerConversation } from '../../features/chat/customerChatApi'
 import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Input'
 import { EmptyState } from '../../components/ui/EmptyState'
 import {
   SpotlightCard,
@@ -29,17 +32,25 @@ import {
   StaggerItem,
 } from '../../components/motion/MotionPrimitives'
 
+const normalizeSearchText = (value) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim()
+
 export const CustomerFavoritesPage = () => {
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('SERVICES')
+  const [searchInput, setSearchInput] = useState('')
   const [services, setServices] = useState([])
   const [providers, setProviders] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [openingChatProviderId, setOpeningChatProviderId] = useState(null)
   const [failedLogos, setFailedLogos] = useState({})
 
-  const serviceIds = useFavoriteStore((s) => s.serviceIds)
-  const providerIds = useFavoriteStore((s) => s.providerIds)
+  const syncFavoritesSnapshot = useFavoriteStore((s) => s.syncFavoritesSnapshot)
 
   useEffect(() => {
     let isMounted = true
@@ -49,6 +60,10 @@ export const CustomerFavoritesPage = () => {
         if (!isMounted) return
         setServices(svcList)
         setProviders(provList)
+        syncFavoritesSnapshot(
+          svcList.map((item) => Number(item.serviceId || item.id)),
+          provList.map((item) => Number(item.providerId))
+        )
       })
       .catch((error) => {
         if (!isMounted) return
@@ -64,15 +79,35 @@ export const CustomerFavoritesPage = () => {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [syncFavoritesSnapshot])
 
-  // Đồng bộ tức thì khi người dùng bấm bỏ lưu ngay trên trang này
-  const visibleServices = services.filter((item) =>
-    serviceIds.length > 0 ? serviceIds.includes(Number(item.serviceId || item.id)) : true
-  )
-  const visibleProviders = providers.filter((item) =>
-    providerIds.length > 0 ? providerIds.includes(Number(item.providerId)) : true
-  )
+  const trimmedKeyword = searchInput.trim()
+  const normalizedKeyword = normalizeSearchText(trimmedKeyword)
+
+  const filteredServices = useMemo(() => {
+    if (!normalizedKeyword) return services
+    return services.filter((item) => {
+      const fields = [
+        item.title,
+        item.categoryName,
+        item.providerName,
+        item.providerCity,
+      ]
+      return fields.some((field) =>
+        normalizeSearchText(field).includes(normalizedKeyword)
+      )
+    })
+  }, [services, normalizedKeyword])
+
+  const filteredProviders = useMemo(() => {
+    if (!normalizedKeyword) return providers
+    return providers.filter((item) => {
+      const fields = [item.businessName, item.city, item.address, item.bio]
+      return fields.some((field) =>
+        normalizeSearchText(field).includes(normalizedKeyword)
+      )
+    })
+  }, [providers, normalizedKeyword])
 
   const handleServiceToggled = (serviceId, isNowSaved) => {
     if (!isNowSaved) {
@@ -106,31 +141,37 @@ export const CustomerFavoritesPage = () => {
     }
   }
 
-  const tabs = [
+  const tabItems = [
     {
       key: 'SERVICES',
-      label: `Dịch vụ đã lưu (${visibleServices.length})`,
+      label: 'Dịch vụ',
+      count: services.length,
     },
     {
       key: 'PROVIDERS',
-      label: `Thợ / Đối tác quen (${visibleProviders.length})`,
+      label: 'Thợ quen',
+      count: providers.length,
     },
   ]
+
+  const activeTotalCount =
+    activeTab === 'SERVICES' ? services.length : providers.length
+  const activeFilteredCount =
+    activeTab === 'SERVICES'
+      ? filteredServices.length
+      : filteredProviders.length
+  const activeUnitLabel = activeTab === 'SERVICES' ? 'dịch vụ' : 'thợ quen'
 
   return (
     <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Page Header */}
-        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e1ebf7] pb-5">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-600">
-              <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" aria-hidden="true" />
-              <span>Danh sách yêu thích</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-ink">
+        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-ink">
               Dịch vụ &amp; Thợ quen của tôi
             </h1>
-            <p className="text-sm text-neutral-600">
+            <p className="mt-1 text-sm text-neutral-600">
               Lưu lại các gói dịch vụ ưng ý và đối tác tin cậy để đặt lịch nhanh chỉ
               trong một chạm.
             </p>
@@ -147,13 +188,70 @@ export const CustomerFavoritesPage = () => {
           </Button>
         </div>
 
-        {/* Tabs */}
-        <div className="nestify-section-enter">
-          <SlidingTabs
-            tabs={tabs}
-            activeKey={activeTab}
-            onChange={setActiveTab}
-          />
+        {/* Bộ lọc phân loại + Ô tìm kiếm giống trang Đơn đặt của tôi */}
+        <div className="nestify-card nestify-section-enter p-4 sm:px-5 sm:py-3.5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <SlidingTabs
+              items={tabItems}
+              value={activeTab}
+              onChange={setActiveTab}
+              variant="underline"
+              ariaLabel="Lọc theo dịch vụ hoặc thợ quen"
+              className="border-b-0 flex-1 min-w-0"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2.5 border-t border-[#edf3fc]">
+            <div className="flex-1 max-w-md">
+              <Input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={
+                  activeTab === 'SERVICES'
+                    ? 'Tìm tên dịch vụ, danh mục, tên nhà cung cấp...'
+                    : 'Tìm tên thợ quen, khu vực, địa chỉ...'
+                }
+                aria-label="Tìm kiếm trong mục đã lưu"
+                leftIcon={
+                  <Search
+                    className="w-4 h-4 text-primary-500/75"
+                    aria-hidden="true"
+                  />
+                }
+                rightIcon={
+                  searchInput ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchInput('')}
+                      aria-label="Xóa từ khóa tìm kiếm"
+                      className="text-neutral-400 hover:text-ink cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  ) : null
+                }
+              />
+            </div>
+
+            {!isLoading && (
+              <p className="text-xs text-neutral-500 tabular-nums shrink-0">
+                {trimmedKeyword ? (
+                  <>
+                    Tìm thấy{' '}
+                    <strong className="text-ink">{activeFilteredCount}</strong>{' '}
+                    {activeUnitLabel} phù hợp
+                  </>
+                ) : (
+                  <>
+                    Tổng cộng{' '}
+                    <strong className="text-ink">{activeTotalCount}</strong>{' '}
+                    {activeUnitLabel}
+                  </>
+                )}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Content */}
@@ -174,7 +272,7 @@ export const CustomerFavoritesPage = () => {
             ))}
           </div>
         ) : activeTab === 'SERVICES' ? (
-          visibleServices.length === 0 ? (
+          services.length === 0 ? (
             <EmptyState
               icon={Heart}
               title="Chưa có dịch vụ yêu thích nào"
@@ -190,9 +288,24 @@ export const CustomerFavoritesPage = () => {
                 </Button>
               }
             />
+          ) : filteredServices.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="Không tìm thấy dịch vụ phù hợp"
+              description={`Không có dịch vụ đã lưu nào khớp với "${trimmedKeyword}".`}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setSearchInput('')}
+                >
+                  Xóa từ khóa tìm kiếm
+                </Button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {visibleServices.map((service, index) => {
+              {filteredServices.map((service, index) => {
                 const sId = service.serviceId || service.id
                 return (
                   <StaggerItem key={sId} index={index}>
@@ -209,7 +322,7 @@ export const CustomerFavoritesPage = () => {
               })}
             </div>
           )
-        ) : visibleProviders.length === 0 ? (
+        ) : providers.length === 0 ? (
           <EmptyState
             icon={Heart}
             title="Chưa lưu thợ / đối tác quen nào"
@@ -225,9 +338,24 @@ export const CustomerFavoritesPage = () => {
               </Button>
             }
           />
+        ) : filteredProviders.length === 0 ? (
+          <EmptyState
+            icon={Search}
+            title="Không tìm thấy thợ quen phù hợp"
+            description={`Không có thợ quen nào khớp với "${trimmedKeyword}".`}
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setSearchInput('')}
+              >
+                Xóa từ khóa tìm kiếm
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {visibleProviders.map((provider, index) => {
+            {filteredProviders.map((provider, index) => {
               const pId = provider.providerId
               const showLogo = Boolean(provider.logoUrl) && !failedLogos[pId]
               const initial = (provider.businessName || 'N')

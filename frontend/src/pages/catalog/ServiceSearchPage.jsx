@@ -333,8 +333,8 @@ export const ServiceSearchPage = () => {
                 onClick={() => updateParams({ categoryId: '', page: 0 })}
                 className={`h-8 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                   !categoryIdParam
-                    ? 'border-ink bg-ink text-white shadow-2xs'
-                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:text-primary-700'
+                    ? 'border-primary-600 bg-primary-600 text-white shadow-2xs'
+                    : 'border-[#dce7f5] bg-white text-neutral-700 hover:border-primary-300 hover:bg-[#f4f8ff] hover:text-primary-700'
                 }`}
               >
                 Tất cả
