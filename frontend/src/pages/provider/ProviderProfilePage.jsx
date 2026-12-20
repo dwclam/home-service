@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, Eye, EyeOff, Loader2, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
@@ -7,7 +8,7 @@ import toast from 'react-hot-toast'
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
-import { getMyProviderProfile, updateMyProviderProfile, uploadProviderImage } from '../../features/provider/api'
+import { updateMyProviderProfile, uploadProviderImage } from '../../features/provider/api'
 import { ProviderPageHeading } from '../../features/provider/components/ProviderPageHeading'
 import { ProfileLogo, ProfilePreview, ProfilePreviewDialog } from '../../features/provider/profile/ProfilePreview'
 import { providerProfileSchema } from '../../features/provider/schemas'
@@ -33,12 +34,11 @@ function Visibility({ visible }) {
 }
 
 export const ProviderProfilePage = () => {
+  const { profile, setLogoPreview, onProfileSaved } = useOutletContext()
+  const visible = profile.data?.visible ?? true
+  const loadError = profile.error
   const [now, setNow] = useState(() => new Date())
   const [previewOpen, setPreviewOpen] = useState(false)
-  const [visible, setVisible] = useState(true)
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [reloadTick, setReloadTick] = useState(0)
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const logoFileInputRef = useRef(null)
 
@@ -49,10 +49,10 @@ export const ProviderProfilePage = () => {
     reset,
     setValue,
     setError,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm({
     resolver: zodResolver(providerProfileSchema),
-    defaultValues: profileFields(),
+    values: profileFields(profile.data),
   })
   const draft = useWatch({ control })
 
@@ -62,40 +62,10 @@ export const ProviderProfilePage = () => {
   }, [])
 
   useEffect(() => {
-    let isMounted = true
-    const loadProfileData = async () => {
-      try {
-        const { data } = await getMyProviderProfile()
-        if (!isMounted) return
-        setVisible(data?.visible ?? true)
-        setLoadError('')
-        reset(profileFields(data))
-      } catch (err) {
-        if (!isMounted) return
-        setLoadError(
-          err?.response?.data?.message ||
-            err?.message ||
-            'Không thể tải thông tin hồ sơ nhà cung cấp.'
-        )
-      } finally {
-        if (isMounted) {
-          setIsLoading(false)
-        }
-      }
-    }
-
-    loadProfileData()
-
-    return () => {
-      isMounted = false
-    }
-  }, [reloadTick, reset])
-
-  const handleRetry = () => {
-    setIsLoading(true)
-    setLoadError('')
-    setReloadTick((prev) => prev + 1)
-  }
+    if (!dirtyFields.logoUrl) return
+    setLogoPreview(draft.logoUrl)
+    return () => setLogoPreview(null)
+  }, [dirtyFields.logoUrl, draft.logoUrl, setLogoPreview])
 
   const handleSelectLogoFile = async (event) => {
     const file = event.target.files?.[0]
@@ -133,7 +103,7 @@ export const ProviderProfilePage = () => {
   const onSubmit = async (values) => {
     try {
       const { data } = await updateMyProviderProfile(values)
-      setVisible(data?.visible ?? true)
+      onProfileSaved(data)
       reset(profileFields(data))
       toast.success('Đã cập nhật hồ sơ.')
     } catch (err) {
@@ -156,7 +126,7 @@ export const ProviderProfilePage = () => {
 
   const openPreview = () => setPreviewOpen(true)
   const busy = isUploadingLogo || isSubmitting
-  const ready = !isLoading && !loadError
+  const ready = profile.isSuccess
 
   return (
     <main className="np-main prf-page">
@@ -171,7 +141,7 @@ export const ProviderProfilePage = () => {
         )}
       </ProviderPageHeading>
 
-      {isLoading ? (
+      {profile.isPending ? (
         <div className="np-box np-empty" role="status">
           <Loader2 className="animate-spin text-primary-600" /> Đang tải hồ sơ…
         </div>
@@ -179,8 +149,8 @@ export const ProviderProfilePage = () => {
         <div className="np-box np-empty" role="alert">
           <AlertCircle className="text-red-500" />
           <h2 className="font-semibold text-ink">Không thể tải hồ sơ</h2>
-          <p>{loadError}</p>
-          <button className="np-link" onClick={handleRetry}>Thử lại</button>
+          <p>{loadError.response?.data?.message || loadError.message || 'Không thể tải thông tin hồ sơ nhà cung cấp.'}</p>
+          <button className="np-link" onClick={() => profile.refetch()}>Thử lại</button>
         </div>
       ) : (
         <div className="prf-work">

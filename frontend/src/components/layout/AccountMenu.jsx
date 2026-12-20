@@ -4,11 +4,13 @@ import { ChevronDown, LogOut } from 'lucide-react'
 
 export const AccountMenu = ({
   account,
+  avatarUrl,
   fallbackName = 'Tài khoản',
   menuLinks = [],
   onLogout,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
+  const [failedAvatar, setFailedAvatar] = useState(null)
   const containerRef = useRef(null)
 
   useEffect(() => {
@@ -48,9 +50,13 @@ export const AccountMenu = ({
         className="flex items-center gap-2.5 h-10 px-2.5 rounded-[6px] hover:bg-[#f4f8ff] border border-[#dce7f5] bg-white/90 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
         aria-expanded={isOpen}
         aria-haspopup="menu"
+        aria-label={displayName}
       >
-        <div className="w-6 h-6 rounded-[4px] bg-primary-600 text-white font-semibold text-xs flex items-center justify-center shrink-0">
-          {initialLetter}
+        <div className="w-6 h-6 rounded-[4px] overflow-hidden bg-primary-600 text-white font-semibold text-xs flex items-center justify-center shrink-0">
+          {avatarUrl && avatarUrl !== failedAvatar ? (
+            <img src={avatarUrl} alt="" className="w-full h-full object-cover bg-white"
+              onError={() => setFailedAvatar(avatarUrl)} />
+          ) : initialLetter}
         </div>
         <span className="text-sm font-medium text-ink max-w-[140px] truncate hidden sm:inline">
           {displayName}

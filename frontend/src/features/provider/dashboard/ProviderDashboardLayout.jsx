@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NavLink } from 'react-router-dom'
 import { Menu, PanelLeftClose, X } from 'lucide-react'
 import { BrandLogo } from '../../../components/ui/BrandLogo'
@@ -37,9 +36,6 @@ function Navigation({ items, onNavigate }) {
 }
 
 export function ProviderDashboardLayout({ items, renderHeader, children }) {
-  const [client] = useState(() => new QueryClient({
-    defaultOptions: { queries: { staleTime: 15_000, gcTime: 60_000, retry: false } },
-  }))
   const [collapsed, setCollapsed] = useState(false)
   const drawer = useRef(null)
   const closeDrawer = () => drawer.current.close()
@@ -68,9 +64,7 @@ export function ProviderDashboardLayout({ items, renderHeader, children }) {
             <Menu size={20} />
           </button>
         )}
-        <div className="np-surface">
-          <QueryClientProvider client={client}>{children}</QueryClientProvider>
-        </div>
+        <div className="np-surface">{children}</div>
       </div>
       <dialog ref={drawer} aria-label="Menu đối tác" className="np-drawer"
         onClick={event => { if (event.target === drawer.current) closeDrawer() }}>

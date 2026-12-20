@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -20,9 +22,27 @@ import { ROLES } from '../constants/roles'
 import { useUnreadChatCount } from '../features/chat/useUnreadChatCount'
 import { useProviderNavBadges } from '../features/notifications/useNavBadges'
 import { NotificationBell } from '../features/notifications/NotificationBell'
+import { getMyProviderProfile } from '../features/provider/api'
 import { ProviderDashboardLayout } from '../features/provider/dashboard/ProviderDashboardLayout'
 
+const profileKey = ['providerProfile']
+
 export const ProviderLayout = () => {
+  const accountId = useAuthStore(state => state.account?.id)
+  return <ProviderWorkspace key={accountId} />
+}
+
+function ProviderWorkspace() {
+  const [client] = useState(() => new QueryClient({
+    defaultOptions: { queries: { staleTime: 15_000, gcTime: 60_000, retry: false } },
+  }))
+  const profile = useQuery({
+    queryKey: profileKey,
+    queryFn: async () => (await getMyProviderProfile()).data,
+    staleTime: Infinity,
+  }, client)
+  // null dùng ảnh đã lưu, chuỗi rỗng là bản xem trước khi gỡ ảnh.
+  const [logoPreview, setLogoPreview] = useState(null)
   const navigate = useNavigate()
   const { account, clearAuth } = useAuthStore()
   const unreadChatCount = useUnreadChatCount(ROLES.PROVIDER)
@@ -101,6 +121,7 @@ export const ProviderLayout = () => {
         <NotificationBell />
         <AccountMenu
           account={account}
+          avatarUrl={logoPreview ?? profile.data?.logoUrl}
           fallbackName="Nhà cung cấp"
           menuLinks={[
             { label: 'Hồ sơ cơ sở', to: '/provider/profile', icon: Store },
@@ -112,9 +133,15 @@ export const ProviderLayout = () => {
   )
 
   return (
-    <ProviderDashboardLayout key={account?.id} items={menu} renderHeader={renderHeader}>
-      <Outlet />
-    </ProviderDashboardLayout>
+    <QueryClientProvider client={client}>
+      <ProviderDashboardLayout items={menu} renderHeader={renderHeader}>
+        <Outlet context={{
+          profile,
+          setLogoPreview,
+          onProfileSaved: data => client.setQueryData(profileKey, data),
+        }} />
+      </ProviderDashboardLayout>
+    </QueryClientProvider>
   )
 }
 
