@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Plus,
   CalendarRange,
@@ -7,9 +6,7 @@ import {
   ChevronRight,
   RefreshCw,
   Trash2,
-  AlertTriangle,
   AlertCircle,
-  ArrowRight,
   Lock,
   Clock,
   CheckCircle2,
@@ -144,7 +141,6 @@ export const ProviderAvailabilityPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [isBatchCreating, setIsBatchCreating] = useState(false)
   const [error, setError] = useState('')
-  const [conflictAlert, setConflictAlert] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -392,7 +388,6 @@ export const ProviderAvailabilityPage = () => {
 
   const handleOpenCreate = (draft = null) => {
     setHoveredBookingState(null)
-    setConflictAlert('')
     setEditingSlot(null)
     setPresetDraft(draft)
     setModalOpen(true)
@@ -400,7 +395,6 @@ export const ProviderAvailabilityPage = () => {
 
   const handleOpenEdit = (slot) => {
     setHoveredBookingState(null)
-    setConflictAlert('')
     setPresetDraft(null)
     setEditingSlot(slot)
     setModalOpen(true)
@@ -429,8 +423,7 @@ export const ProviderAvailabilityPage = () => {
 
   const handleSaveSlot = async (payload) => {
     try {
-      setConflictAlert('')
-      if (editingSlot?.id) {
+        if (editingSlot?.id) {
         await updateAvailabilitySlot(editingSlot.id, payload)
         toast.success('Đã cập nhật khung lịch.')
       } else {
@@ -462,7 +455,7 @@ export const ProviderAvailabilityPage = () => {
         'Không thể lưu khung lịch.'
 
       if (code === 'DATA_CONFLICT' || err?.response?.status === 409) {
-        setConflictAlert(msg)
+        // Toast ở góc phải dưới vẫn hiển thị đầy đủ thông báo lỗi
       }
       toast.error(msg)
     }
@@ -473,8 +466,7 @@ export const ProviderAvailabilityPage = () => {
       event.stopPropagation()
     }
     try {
-      setConflictAlert('')
-      await deleteAvailabilitySlot(slot.id)
+        await deleteAvailabilitySlot(slot.id)
       toast.success('Đã xóa khung lịch.')
       setModalOpen(false)
       setEditingSlot(null)
@@ -484,14 +476,12 @@ export const ProviderAvailabilityPage = () => {
         err?.response?.data?.message ||
         err?.message ||
         'Không thể xóa khung lịch đang có đơn đặt.'
-      setConflictAlert(msg)
       toast.error(msg)
     }
   }
 
   const handleQuickBatchNext3Days = async () => {
     setIsBatchCreating(true)
-    setConflictAlert('')
     try {
       const now = new Date()
       const windowStart = getStartOfLocalDay(now, 1)
@@ -597,7 +587,6 @@ export const ProviderAvailabilityPage = () => {
         err?.response?.data?.message ||
         err?.message ||
         'Không thể mở lịch nhanh.'
-      setConflictAlert(msg)
       toast.error(msg)
     } finally {
       setIsBatchCreating(false)
@@ -978,23 +967,6 @@ export const ProviderAvailabilityPage = () => {
           </div>
         </div>
       </div>
-
-      {/* Cảnh báo xung đột với đơn đang giữ chỗ */}
-      {conflictAlert && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-red-700 leading-relaxed">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-            <p>{conflictAlert}</p>
-          </div>
-          <Link
-            to="/provider/bookings"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors shrink-0"
-          >
-            <span>Xem đơn đặt</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      )}
 
       {/* Khung Ma trận Lịch Làm Việc 1 Làn Hợp Nhất */}
       <section className="rounded-xl bg-white border border-[#dce7f5] shadow-sm nestify-section-enter overflow-hidden">
