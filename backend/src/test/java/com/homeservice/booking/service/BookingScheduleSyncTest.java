@@ -127,6 +127,7 @@ class BookingScheduleSyncTest {
         confirmed.setCity("Hà Nội");
         confirmed.setStartsAt(Instant.parse("2026-12-17T06:30:00Z"));
         confirmed.setEndsAt(Instant.parse("2026-12-17T08:30:00Z"));
+        confirmed.setDepositDueAt(Instant.parse("2026-12-16T14:00:00Z"));
         confirmed.setStatus(BookingStatus.CONFIRMED);
 
         when(bookingViewRepository.findProviderBookingsInRange(eq(providerId), eq(from), eq(to), any(Pageable.class)))
@@ -147,6 +148,7 @@ class BookingScheduleSyncTest {
         assertEquals("Trần Thu Hà", item.getRecipientName());
         assertEquals("0912345678", item.getRecipientPhone());
         assertEquals("Số 45 Cầu Giấy", item.getAddressLine());
+        assertEquals(Instant.parse("2026-12-16T14:00:00Z"), item.getDepositDueAt());
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(bookingViewRepository).findProviderBookingsInRange(eq(providerId), eq(from), eq(to), pageableCaptor.capture());

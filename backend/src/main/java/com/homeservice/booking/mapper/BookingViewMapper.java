@@ -44,6 +44,7 @@ public class BookingViewMapper {
         r.setStatus(b.getStatus());
         r.setTotalAmountVnd(b.getTotalAmountVnd());
         r.setRequestExpiresAt(b.getRequestExpiresAt());
+        r.setDepositDueAt(b.getDepositDueAt());
         r.setCreatedAt(b.getCreatedAt());
         return r;
     }

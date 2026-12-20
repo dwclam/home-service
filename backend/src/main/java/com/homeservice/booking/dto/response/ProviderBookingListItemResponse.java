@@ -37,5 +37,8 @@ public class ProviderBookingListItemResponse {
     // Hạn NCC phải phản hồi (có ý nghĩa khi đơn đang chờ NCC)
     private Instant requestExpiresAt;
 
+    // Hạn khách hàng phải hoàn tất đặt cọc giữ lịch (có ý nghĩa khi đơn đang chờ đặt cọc)
+    private Instant depositDueAt;
+
     private Instant createdAt;
 }

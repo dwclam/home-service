@@ -140,18 +140,36 @@ const getDatePresetRange = (presetKey) => {
   return { key: 'ALL', label: '', from: '', to: '' }
 }
 
-const getCountdownMeta = (targetIso, nowMs) => {
+const getCountdownMeta = (
+  targetIso,
+  nowMs,
+  {
+    activeSuffix = 'để phản hồi',
+    expiredText = 'Đã hết hạn phản hồi',
+    showDueClock = false,
+  } = {}
+) => {
   if (!targetIso) return null
-  const diffSec = Math.floor((new Date(targetIso).getTime() - nowMs) / 1000)
+  const dueMs = new Date(targetIso).getTime()
+  if (Number.isNaN(dueMs)) return null
+  const diffSec = Math.floor((dueMs - nowMs) / 1000)
   if (diffSec <= 0) {
-    return { expired: true, urgent: true, text: 'Đã hết hạn phản hồi' }
+    return {
+      expired: true,
+      urgent: true,
+      text: expiredText,
+      shortText: expiredText,
+    }
   }
   const mins = Math.floor(diffSec / 60)
   const secs = diffSec % 60
+  const mmss = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  const dueClock = showDueClock ? ` (hạn ${formatTimeVi(targetIso)})` : ''
   return {
     expired: false,
     urgent: diffSec <= 180,
-    text: `Còn ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} để phản hồi`,
+    text: `Còn ${mmss} ${activeSuffix}${dueClock}`,
+    shortText: `Còn ${mmss}`,
   }
 }
 
@@ -203,6 +221,7 @@ export const ProviderBookingsPage = () => {
   })
   const [statusCounts, setStatusCounts] = useState({
     [BOOKING_STATUS.PENDING_PROVIDER]: null,
+    [BOOKING_STATUS.PENDING_DEPOSIT]: null,
     [BOOKING_STATUS.CONFIRMED]: null,
     [BOOKING_STATUS.IN_PROGRESS]: null,
     [BOOKING_STATUS.COMPLETED]: null,
@@ -224,6 +243,7 @@ export const ProviderBookingsPage = () => {
 
   const [showHistoryMenu, setShowHistoryMenu] = useState(false)
   const historyMenuRef = useRef(null)
+  const expiredReloadedIdsRef = useRef(new Set())
 
   const [currentPage, setCurrentPage] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
@@ -302,6 +322,7 @@ export const ProviderBookingsPage = () => {
     const fetchStatusCounts = async () => {
       const targetStatuses = [
         BOOKING_STATUS.PENDING_PROVIDER,
+        BOOKING_STATUS.PENDING_DEPOSIT,
         BOOKING_STATUS.CONFIRMED,
         BOOKING_STATUS.IN_PROGRESS,
         BOOKING_STATUS.COMPLETED,
@@ -534,7 +555,36 @@ export const ProviderBookingsPage = () => {
     }
   }
 
-  const bookings = pageData.items || []
+  const bookings = useMemo(() => pageData.items || [], [pageData.items])
+
+  // Tự tải lại danh sách 1 lần khi đồng hồ phản hồi hoặc đặt cọc chạm 00:00
+  useEffect(() => {
+    let shouldReload = false
+    for (const b of bookings) {
+      const deadlineIso =
+        b.status === BOOKING_STATUS.PENDING_PROVIDER
+          ? b.requestExpiresAt
+          : b.status === BOOKING_STATUS.PENDING_DEPOSIT
+            ? b.depositDueAt
+            : null
+      if (!deadlineIso) continue
+      const dueMs = new Date(deadlineIso).getTime()
+      if (
+        !Number.isNaN(dueMs) &&
+        dueMs <= nowMs &&
+        !expiredReloadedIdsRef.current.has(`${b.id}-${b.status}`)
+      ) {
+        expiredReloadedIdsRef.current.add(`${b.id}-${b.status}`)
+        shouldReload = true
+      }
+    }
+    if (!shouldReload) return undefined
+    const timer = setTimeout(() => {
+      setReloadTick((prev) => prev + 1)
+      notifyNavBadgesRefresh()
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [bookings, nowMs])
   const isDateFiltered = Boolean(appliedDateRange.from || appliedDateRange.to)
   const isHistorySelected = HISTORY_STATUS_KEY_SET.has(statusFilter)
   const activeHistoryOption = HISTORY_STATUS_OPTIONS.find(
@@ -549,7 +599,11 @@ export const ProviderBookingsPage = () => {
         label: 'Chờ xác nhận',
         count: statusCounts[BOOKING_STATUS.PENDING_PROVIDER],
       },
-      { key: BOOKING_STATUS.PENDING_DEPOSIT, label: 'Chờ đặt cọc' },
+      {
+        key: BOOKING_STATUS.PENDING_DEPOSIT,
+        label: 'Chờ đặt cọc',
+        count: statusCounts[BOOKING_STATUS.PENDING_DEPOSIT],
+      },
       {
         key: BOOKING_STATUS.CONFIRMED,
         label: 'Đã xác nhận',
@@ -1015,7 +1069,19 @@ export const ProviderBookingsPage = () => {
 
             const requestCountdown =
               booking.status === BOOKING_STATUS.PENDING_PROVIDER
-                ? getCountdownMeta(booking.requestExpiresAt, nowMs)
+                ? getCountdownMeta(booking.requestExpiresAt, nowMs, {
+                    activeSuffix: 'để phản hồi',
+                    expiredText: 'Đã hết hạn phản hồi',
+                  })
+                : null
+
+            const depositCountdown =
+              booking.status === BOOKING_STATUS.PENDING_DEPOSIT
+                ? getCountdownMeta(booking.depositDueAt, nowMs, {
+                    activeSuffix: 'để khách đặt cọc',
+                    expiredText: 'Đã hết hạn đặt cọc',
+                    showDueClock: true,
+                  })
                 : null
 
             const isTooEarlyToStart =
@@ -1127,6 +1193,19 @@ export const ProviderBookingsPage = () => {
                         >
                           <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{requestCountdown.text}</span>
+                        </span>
+                      )}
+
+                      {depositCountdown && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-medium tabular-nums ${
+                            depositCountdown.expired || depositCountdown.urgent
+                              ? 'text-red-600 font-semibold'
+                              : 'text-amber-700'
+                          }`}
+                        >
+                          <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{depositCountdown.text}</span>
                         </span>
                       )}
 
@@ -1243,6 +1322,44 @@ export const ProviderBookingsPage = () => {
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <StatusBadge status={booking.status} />
+                        {booking.status === BOOKING_STATUS.PENDING_PROVIDER &&
+                          booking.requestExpiresAt && (() => {
+                            const cd = getCountdownMeta(booking.requestExpiresAt, nowMs, {
+                              activeSuffix: 'để phản hồi',
+                              expiredText: 'Đã hết hạn phản hồi',
+                            })
+                            return cd ? (
+                              <p
+                                className={`mt-1 inline-flex items-center gap-1 text-[11px] tabular-nums ${
+                                  cd.expired || cd.urgent
+                                    ? 'text-red-600 font-semibold'
+                                    : 'text-amber-700 font-medium'
+                                }`}
+                              >
+                                <Timer className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>{cd.shortText}</span>
+                              </p>
+                            ) : null
+                          })()}
+                        {booking.status === BOOKING_STATUS.PENDING_DEPOSIT &&
+                          booking.depositDueAt && (() => {
+                            const cd = getCountdownMeta(booking.depositDueAt, nowMs, {
+                              activeSuffix: 'để khách đặt cọc',
+                              expiredText: 'Đã hết hạn đặt cọc',
+                            })
+                            return cd ? (
+                              <p
+                                className={`mt-1 inline-flex items-center gap-1 text-[11px] tabular-nums ${
+                                  cd.expired || cd.urgent
+                                    ? 'text-red-600 font-semibold'
+                                    : 'text-amber-700 font-medium'
+                                }`}
+                              >
+                                <Timer className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>{cd.shortText}</span>
+                              </p>
+                            ) : null
+                          })()}
                       </td>
 
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">

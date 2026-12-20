@@ -17,6 +17,7 @@ import {
   History,
   Loader2,
   AlertCircle,
+  Timer,
 } from 'lucide-react'
 
 import { getProviderBookingDetail } from '../api'
@@ -46,6 +47,23 @@ const getHistoryLabel = (code) =>
 
 const formatVnd = (amount) =>
   new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
+
+const formatCountdownText = (targetIso, nowMs, activeSuffix, expiredLabel) => {
+  if (!targetIso || !nowMs) return null
+  const dueMs = new Date(targetIso).getTime()
+  if (Number.isNaN(dueMs)) return null
+  const diffSec = Math.floor((dueMs - nowMs) / 1000)
+  if (diffSec <= 0) {
+    return { expired: true, urgent: true, text: expiredLabel }
+  }
+  const mins = Math.floor(diffSec / 60)
+  const secs = diffSec % 60
+  return {
+    expired: false,
+    urgent: diffSec <= 180,
+    text: `Còn ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} ${activeSuffix}`,
+  }
+}
 
 export const ProviderBookingDetailModal = ({
   isOpen,
@@ -127,6 +145,16 @@ export const ProviderBookingDetailModal = ({
     current.requestExpiresAt &&
     new Date(current.requestExpiresAt).getTime() <= nowMs
 
+  const depositCountdown =
+    current.status === BOOKING_STATUS.PENDING_DEPOSIT
+      ? formatCountdownText(
+          current.depositDueAt,
+          nowMs,
+          'để khách hoàn tất đặt cọc',
+          'Đã hết thời hạn đặt cọc'
+        )
+      : null
+
   const isTooEarlyToStart =
     current.status === BOOKING_STATUS.CONFIRMED &&
     current.startsAt &&
@@ -203,6 +231,26 @@ export const ProviderBookingDetailModal = ({
                 <strong className="text-ink">{formatDateTimeVi(current.endsAt)}</strong>
               </span>
             </div>
+
+            {depositCountdown && (
+              <div
+                className={`mt-2.5 px-3 py-2 rounded-[6px] border text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums ${
+                  depositCountdown.expired || depositCountdown.urgent
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : 'bg-amber-50 border-amber-200 text-amber-800'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{depositCountdown.text}</span>
+                </span>
+                {current.depositDueAt && (
+                  <span className="text-[11px] opacity-85">
+                    Hạn đặt cọc: {formatDateTimeVi(current.depositDueAt)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="py-5 grid grid-cols-1 sm:grid-cols-2 gap-6">
