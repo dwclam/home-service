@@ -1,0 +1,222 @@
+.pbk-panel {
+  --inset: clamp(18px, 2cqw, 26px);
+  container: booking-list / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px #27497604;
+}
+.pbk-panel :is(a, button) { transition: background-color .14s, color .14s, border-color .14s }
+.pbk-tabs, .pbk-controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-inline: var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.pbk-tabs { gap: clamp(16px, 2.2cqw, 32px); font-weight: 500 }
+.pbk-tabs button, .pbk-controls button, .pbk-actions > *, .pbk-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.pbk-tabs > button, .pbk-more > button { height: 54px; position: relative; color: #506989 }
+.pbk-tabs button span {
+  min-width: 21px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f1f5fa;
+}
+.pbk-tabs button[aria-pressed=true], .pbk-tabs button:hover, .pbk-more > button[aria-expanded=true] { color: var(--blue) }
+.pbk-tabs button[aria-pressed=true] { font-weight: 600 }
+.pbk-tabs button[aria-pressed=true] span { background: #eaf2ff }
+.pbk-tabs > button[aria-pressed=true]::after, .pbk-more > button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1163ed;
+}
+.pbk-more, .pbk-dates, .pbk-controls, .pbk-tabs { position: relative }
+.pbk-pop {
+  position: absolute;
+  z-index: 15;
+  inset: calc(100% + 5px) 0 auto auto;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #1539671c;
+  font-size: 13px;
+}
+.pbk-more .pbk-pop { min-width: 178px }
+.pbk-more .pbk-pop button { width: 100%; padding: 9px 12px; border-radius: 7px; justify-content: space-between }
+.pbk-more .pbk-pop button:is(:hover, [aria-pressed=true]), .pbk-presets button:is(:hover, [aria-pressed=true]) {
+  background: var(--wash);
+  color: var(--blue);
+}
+.pbk-controls { padding-block: 15px; gap: 12px; font-size: 13px }
+.pbk-search, .pbk-views, .pbk-dates {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  color: #3f587b;
+  font-weight: 500;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+}
+.pbk-search { flex: 1; gap: 10px; margin-right: auto; max-width: 490px; padding-inline: 13px; color: var(--muted) }
+.pbk-search:focus-within { border-color: #8ab5ef; box-shadow: 0 0 0 3px #105edc0c }
+.pbk-search input { flex: 1; min-width: 0; border: none; outline: none; color: var(--ink); font-weight: 400 }
+.pbk-search input::placeholder { color: #6b819e }
+.pbk-views { background: #f4f8fd; padding: 3px; gap: 2px }
+.pbk-views button { height: 100%; padding: 0 12px; border-radius: 6px }
+.pbk-views button[aria-pressed=true] { color: var(--blue); background: white; box-shadow: 0 1px 4px #1d457927, 0 0 0 1px #dce7f5 }
+.pbk-views button:hover, .pbk-dates > button:hover, .pbk-date-trigger:is([aria-pressed=true], [aria-expanded=true]) { color: var(--blue) }
+.pbk-dates > button { height: 100%; padding: 0 12px }
+.pbk-dates > button + button { border-left: 1px solid var(--line); padding-inline: 9px }
+.pbk-date-form { width: min(360px, 100cqw - 20px); display: grid; gap: 16px; padding: 16px }
+.pbk-date-form label { display: block; margin-bottom: 6px }
+.pbk-presets { display: flex; gap: 6px; font-size: 12px }
+.pbk-presets button { flex: 1; height: 34px; border-radius: 7px; border: 1px solid var(--edge) }
+.pbk-date-form .np-link { font-size: 12px }
+
+/* Dùng chung cho thẻ và bảng */
+.pbk-body { min-height: 0; flex: 1; border-radius: 0 0 var(--radius) var(--radius); scrollbar-width: thin }
+.pbk-body > .np-empty { min-height: 285px; height: 100% }
+.pbk-card, .pbk-table tbody tr { cursor: pointer; transition: background-color .15s }
+.pbk-card:hover, .pbk-table tbody tr:hover { background: #f8fbff }
+.pbk-card {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 170px 222px;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(14px, 12vh - 78px, 20px) var(--inset);
+}
+.pbk-card + .pbk-card, .pbk-table tr + tr { border-top: 1px solid var(--line) }
+.pbk-when { border-right: 1px solid var(--line) }
+.pbk-time, .pbk-when, .pbk-info, .pbk-progress, .pbk-end, .pbk-recipient { display: flex; flex-direction: column; min-width: 0; gap: 6px }
+.pbk-time { color: var(--muted); font-size: 13px }
+.pbk-time strong, .pbk-price, .pbk-service { color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: -.018em }
+.pbk-service { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pbk-code { width: fit-content; font-size: 12px; font-weight: 500; color: var(--blue); gap: 3px }
+.pbk-code:hover, .pbk-recipient a:hover { text-decoration: underline; text-underline-offset: 3px }
+.pbk-recipient { font-size: 13px; color: #354e70 }
+.pbk-recipient > div, .pbk-recipient a { display: flex; align-items: center; gap: 6px }
+.pbk-recipient a { margin-left: 6px; white-space: nowrap; color: var(--blue) }
+.pbk-recipient .pbk-address { font-size: 12px; color: var(--muted) }
+.pbk-progress { align-items: flex-start; gap: 9px; font-size: 13px; white-space: nowrap }
+.pbk-progress > span { font-size: inherit; font-weight: 500 }
+.pbk-progress > span svg { width: 15px; height: 15px }
+.pbk-progress small { font-size: 12px; color: var(--muted) }
+.pbk-progress small.text-red-700 { color: #bf3434 }
+.pbk-end { gap: 12px; align-items: flex-end }
+.pbk-actions { display: flex; justify-content: flex-end; align-items: center; gap: 7px }
+.pbk-chat, .pbk-action {
+  height: 34px;
+  min-width: 34px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #405979;
+}
+.pbk-action { padding-inline: 11px; background: white; border: 1px solid var(--edge) }
+.pbk-action:hover:enabled, .pbk-chat:hover { color: var(--blue); background: var(--wash) }
+.pbk-negative { color: #bc3838; background: transparent; border-color: transparent }
+.pbk-negative:hover:enabled { color: #ae2727; background: #fff1f1 }
+.pbk-primary { color: white; background: #1163ed; border-color: transparent }
+.pbk-primary:hover:enabled { color: white; background: #0753cd }
+.pbk-primary:disabled { background: var(--wash); color: #506989; opacity: 1 }
+.pbk-table { overflow: auto; max-height: 100%; scrollbar-width: thin }
+.pbk-table table { width: 100%; table-layout: fixed; min-width: 995px; text-align: left; font-size: 12px }
+.pbk-table th { position: sticky; top: 0; z-index: 1; background: #f5f9fe; color: var(--muted); font-weight: 500; padding: 11px 8px }
+.pbk-table td { padding: 15px 8px }
+.pbk-table :is(th, td):first-child { padding-left: var(--inset) }
+.pbk-table th:nth-child(2) { width: 124px }
+.pbk-table th:nth-child(4) { width: 115px }
+.pbk-table th:nth-child(5) { width: 167px }
+.pbk-table th:last-child { width: 238px }
+.pbk-table :is(th, td):last-child { text-align: right; padding-right: var(--inset) }
+.pbk-table :is(th, td):nth-child(4) { text-align: right; padding-right: 16px }
+.pbk-table .pbk-service { margin-top: 5px; font-size: 13px; font-weight: 500 }
+.pbk-table .pbk-time strong, .pbk-table .pbk-price { font-size: 13px }
+.pbk-table .pbk-time, .pbk-table .pbk-progress, .pbk-table .pbk-recipient { font-size: 12px }
+.pbk-table .pbk-recipient > div:first-child { flex-wrap: wrap }
+.pbk-table .pbk-recipient a { margin: 0 }
+
+@media (min-width: 781px) {
+  .np-main.pbk-page { height: max(595px, calc(100dvh - 4rem)) }
+  .pbk-panel { flex: 1 }
+  .pbk-body { overflow-y: auto; overscroll-behavior: contain }
+}
+
+@container booking-list (max-width: 1000px) {
+  .pbk-card { grid-template-columns: 170px minmax(0, 1fr) 151px 205px; gap: 12px }
+  .pbk-actions { gap: 4px }
+  .pbk-action { padding-inline: 9px }
+  .pbk-recipient > div:first-child { flex-wrap: wrap }
+  .pbk-recipient a { margin-left: 0 }
+  .pbk-views button { padding-inline: 9px }
+  .pbk-views span { display: none }
+  .pbk-tabs { font-size: 13px }
+  .pbk-progress { font-size: 12px }
+  .pbk-code { font-size: 11.5px }
+}
+@container booking-list (max-width: 835px) {
+  .pbk-card { grid-template-columns: 170px minmax(0, 1fr) 205px; gap: 8px 16px; padding-block: 15px }
+  .pbk-when { grid-row: 1 / 3 }
+  .pbk-info { grid-row: 1 / 3 }
+  .pbk-progress { align-items: end; gap: 4px }
+  .pbk-end { gap: 6px }
+  .pbk-dates > button { padding-inline: 8px }
+  .pbk-tabs { gap: 14px }
+}
+@container booking-list (max-width: 660px) {
+  .pbk-tabs { height: 48px }
+  .pbk-more { position: static }
+  .pbk-more .pbk-pop { right: 10px }
+  .pbk-tabs > button, .pbk-more > button { height: 48px }
+  .pbk-controls { padding-block: 12px; flex-wrap: wrap; gap: 9px }
+  .pbk-search { max-width: none; flex-basis: 100% }
+  .pbk-dates { position: static }
+  .pbk-dates > button { padding-inline: 7px; font-size: 12px; gap: 5px }
+  .pbk-views { margin-left: auto }
+  .pbk-date-form { left: 50%; right: auto; top: calc(100% - 5px); transform: translateX(-50%) }
+  .pbk-card { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-block: 17px }
+  .pbk-when { grid-column: 1; grid-row: 1; border: 0; gap: 3px }
+  .pbk-info { grid-column: 1 / -1; grid-row: 2; gap: 4px }
+  .pbk-progress { grid-column: 2; grid-row: 1 }
+  .pbk-end { flex-direction: row; grid-column: 1 / -1; align-items: center; justify-content: space-between }
+  .pbk-recipient { gap: 4px }
+  .pbk-time { gap: 2px; font-size: 12px }
+  .pbk-code { font-size: 11.5px }
+  .pbk-progress small { font-size: 11px }
+  .pbk-time strong, .pbk-price { font-size: 14px }
+}
+@container booking-list (max-width: 420px) {
+  .pbk-tabs { font-size: 12px; gap: 10px; padding-inline: 12px }
+  .pbk-tabs > button, .pbk-more > button { gap: 4px }
+  .pbk-date-form { padding: 12px }
+  .pbk-date-form input { font-size: 12px; padding-inline: 6px 29px }
+  .pbk-end { flex-wrap: wrap }
+  .pbk-actions { margin-left: auto }
+  .pbk-code { white-space: normal; overflow-wrap: anywhere }
+  .pbk-date-trigger[aria-pressed=true] svg { display: none }
+}
+@container booking-list (max-width: 340px) {
+  .pbk-card { padding-inline: 11px; column-gap: 6px }
+  .pbk-when .pbk-code svg { display: none }
+  .pbk-tabs > button span { display: none }
+  .pbk-date-form .nestify-modal-pop { max-width: calc(100vw - 50px) }
+}
+@media (pointer: coarse) {
+  .pbk-actions > *, .pbk-actions button { min-height: 40px }
+}

@@ -22,9 +22,9 @@ import { Select } from '../../../components/ui/Select'
 import { Button } from '../../../components/ui/Button'
 
 const MAX_IMAGES = 10
+const imageFeedback = { id: 'provider-service-image', position: 'top-center' }
 
 export const ServiceFormModal = ({
-  isOpen,
   onClose,
   onSubmitService,
   initialData = null,
@@ -42,19 +42,23 @@ export const ServiceFormModal = ({
     register,
     control,
     handleSubmit,
-    reset,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(providerServiceSchema),
     defaultValues: {
-      title: '',
-      categoryId: '',
-      basePriceVnd: '',
-      durationMinutes: '',
-      description: '',
-      status: '',
-      images: [],
+      title: initialData?.title || '',
+      categoryId: initialData?.categoryId ?? '',
+      basePriceVnd: initialData?.basePriceVnd ?? '',
+      durationMinutes: initialData?.durationMinutes ?? '',
+      description: initialData?.description || '',
+      status: initialData?.status || '',
+      images: (initialData?.images || []).map((img, index) => ({
+        id: img.id,
+        imageUrl: img.imageUrl || '',
+        altText: img.altText || '',
+        sortOrder: img.sortOrder ?? index,
+      })),
     },
   })
 
@@ -67,43 +71,13 @@ export const ServiceFormModal = ({
     control,
     name: 'images',
   })
-
-  useEffect(() => {
-    if (!isOpen) return
-    pendingReplaceIndexRef.current = null
-
-    if (initialData) {
-      reset({
-        title: initialData.title || '',
-        categoryId: initialData.categoryId ?? '',
-        basePriceVnd: initialData.basePriceVnd ?? '',
-        durationMinutes: initialData.durationMinutes ?? '',
-        description: initialData.description || '',
-        status: initialData.status || '',
-        images: (initialData.images || []).map((img, index) => ({
-          id: img.id,
-          imageUrl: img.imageUrl || '',
-          altText: img.altText || '',
-          sortOrder: img.sortOrder ?? index,
-        })),
-      })
-    } else {
-      reset({
-        title: '',
-        categoryId: '',
-        basePriceVnd: '',
-        durationMinutes: '',
-        description: '',
-        status: '',
-        images: [],
-      })
-    }
-  }, [isOpen, initialData, categories, reset])
+  const categoryId = useWatch({ control, name: 'categoryId' })
+  const missingOriginalCategory = initialData?.categoryId != null &&
+    !categories.some(cat => String(cat.id) === String(initialData.categoryId))
 
   const isBusyUploading = isUploadingNew || replacingIndex !== null
 
   useEffect(() => {
-    if (!isOpen) return undefined
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && !isSubmitting && !isBusyUploading) {
         onClose?.()
@@ -111,9 +85,7 @@ export const ServiceFormModal = ({
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isSubmitting, isBusyUploading, onClose])
-
-  if (!isOpen) return null
+  }, [isSubmitting, isBusyUploading, onClose])
 
   const handleSelectNewFiles = async (event) => {
     const selectedFiles = Array.from(event.target.files || [])
@@ -123,13 +95,13 @@ export const ServiceFormModal = ({
 
     const remainingSlots = MAX_IMAGES - fields.length
     if (remainingSlots <= 0) {
-      toast.error(`Mỗi gói dịch vụ tối đa ${MAX_IMAGES} ảnh.`)
+      toast.error(`Mỗi gói dịch vụ tối đa ${MAX_IMAGES} ảnh.`, imageFeedback)
       return
     }
 
     const filesToUpload = selectedFiles.slice(0, remainingSlots)
     if (selectedFiles.length > remainingSlots) {
-      toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh nữa.`)
+      toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh nữa.`, { position: 'top-center' })
     }
 
     setIsUploadingNew(true)
@@ -149,13 +121,15 @@ export const ServiceFormModal = ({
       toast.success(
         filesToUpload.length > 1
           ? `Đã tải lên ${filesToUpload.length} ảnh.`
-          : 'Đã tải ảnh lên.'
+          : 'Đã tải ảnh lên.',
+        imageFeedback
       )
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Tải ảnh lên thất bại.'
+          'Tải ảnh lên thất bại.',
+        imageFeedback
       )
     } finally {
       setIsUploadingNew(false)
@@ -186,13 +160,14 @@ export const ServiceFormModal = ({
           shouldValidate: true,
         })
         setValue(`images.${targetIndex}.id`, undefined)
-        toast.success('Đã cập nhật ảnh.')
+        toast.success('Đã cập nhật ảnh.', imageFeedback)
       }
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Đổi ảnh thất bại.'
+          'Đổi ảnh thất bại.',
+        imageFeedback
       )
     } finally {
       setReplacingIndex(null)
@@ -212,7 +187,7 @@ export const ServiceFormModal = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[1px] font-sans overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-ink/40 backdrop-blur-[1px] font-sans overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="service-modal-title"
@@ -226,11 +201,11 @@ export const ServiceFormModal = ({
         }
       }}
     >
-      <div className="bg-white border border-neutral-200 rounded-lg shadow-lg w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden transition-all duration-200">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+      <div className="bg-white border border-[#dbe6f4] rounded-2xl shadow-lg w-full max-w-2xl max-h-full flex flex-col overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-[#e5edf7] flex items-center justify-between shrink-0">
           <h3
             id="service-modal-title"
-            className="text-[17px] font-semibold text-ink"
+            className="font-display text-xl font-bold tracking-tight text-ink"
           >
             {isEditing ? 'Chỉnh sửa gói dịch vụ' : 'Tạo gói dịch vụ'}
           </h3>
@@ -245,8 +220,9 @@ export const ServiceFormModal = ({
         </div>
 
         <form
+          id="provider-service-form"
           onSubmit={handleSubmit(handleFormSubmit)}
-          className="flex-1 overflow-y-auto p-6 space-y-5"
+          className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-3.5"
           noValidate
         >
           <FormField
@@ -257,12 +233,12 @@ export const ServiceFormModal = ({
           >
             <Input
               id="service-title"
-              placeholder="Vệ sinh và bảo dưỡng điều hòa treo tường"
+              placeholder="Vệ sinh điều hòa treo tường"
               {...register('title')}
             />
           </FormField>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <FormField
               label="Danh mục"
               htmlFor="service-category"
@@ -271,10 +247,16 @@ export const ServiceFormModal = ({
             >
               <Select
                 id="service-category"
+                value={categoryId}
                 error={Boolean(errors.categoryId)}
                 {...register('categoryId')}
               >
-                <option value="" disabled hidden />
+                <option value="" disabled hidden>Chọn danh mục</option>
+                {missingOriginalCategory && (
+                  <option value={initialData.categoryId} disabled hidden>
+                    {initialData.categoryName || 'Danh mục hiện tại'}
+                  </option>
+                )}
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
@@ -294,7 +276,7 @@ export const ServiceFormModal = ({
                 error={Boolean(errors.status)}
                 {...register('status')}
               >
-                <option value="" disabled hidden />
+                <option value="" disabled hidden>Chọn trạng thái</option>
                 <option
                   value={SERVICE_STATUS.DRAFT}
                   disabled={
@@ -315,9 +297,9 @@ export const ServiceFormModal = ({
             </FormField>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <FormField
-              label="Giá niêm yết"
+              label="Giá niêm yết (đ)"
               htmlFor="service-price"
               required
               error={errors.basePriceVnd?.message}
@@ -327,13 +309,13 @@ export const ServiceFormModal = ({
                 type="number"
                 step="1000"
                 min="10000"
-                placeholder="Nhập giá dịch vụ bằng VND"
+                placeholder="250000"
                 {...register('basePriceVnd')}
               />
             </FormField>
 
             <FormField
-              label="Thời lượng dự kiến"
+              label="Thời lượng dự kiến (phút)"
               htmlFor="service-duration"
               required
               error={errors.durationMinutes?.message}
@@ -343,7 +325,7 @@ export const ServiceFormModal = ({
                 type="number"
                 step="15"
                 min="15"
-                placeholder="Nhập số phút thực hiện"
+                placeholder="60"
                 {...register('durationMinutes')}
               />
             </FormField>
@@ -357,7 +339,7 @@ export const ServiceFormModal = ({
           >
             <textarea
               id="service-description"
-              rows={4}
+              rows={3}
               placeholder="Các bước thực hiện, vật tư bao gồm và điều kiện bảo hành..."
               className={`w-full rounded-md border px-3 py-2.5 text-[15px] font-sans text-ink bg-white outline-none transition-colors duration-150 placeholder:text-neutral-400 ${
                 errors.description
@@ -368,7 +350,7 @@ export const ServiceFormModal = ({
             />
           </FormField>
 
-          <div className="pt-2 border-t border-neutral-200">
+          <div className="pt-3.5 border-t border-[#e5edf7]">
             <input
               ref={addFileInputRef}
               type="file"
@@ -385,16 +367,17 @@ export const ServiceFormModal = ({
               onChange={handleReplaceFileChange}
             />
 
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="text-sm font-semibold text-ink">
-                Hình ảnh dịch vụ
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-medium text-ink">
+                Hình ảnh <span className="text-xs text-neutral-500">{fields.length}/{MAX_IMAGES}</span>
               </h4>
 
-              {fields.length < MAX_IMAGES && (
+              {fields.length > 0 && fields.length < MAX_IMAGES && (
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
+                  className="whitespace-nowrap"
                   isLoading={isUploadingNew}
                   disabled={isBusyUploading || isSubmitting}
                   onClick={() => addFileInputRef.current?.click()}
@@ -410,15 +393,13 @@ export const ServiceFormModal = ({
                 type="button"
                 disabled={isBusyUploading || isSubmitting}
                 onClick={() => addFileInputRef.current?.click()}
-                className="w-full rounded-md border border-dashed border-neutral-300 bg-neutral-50 hover:bg-neutral-100/70 transition-colors py-6 px-4 flex flex-col items-center justify-center text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full mt-2 rounded-lg border border-dashed border-[#c5d9f2] bg-[#f8fbff] hover:bg-[#eff6ff] transition-colors py-3.5 px-3 flex gap-2 items-center justify-center text-primary-700 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <ImageIcon className="w-6 h-6 text-neutral-400 mb-1.5" />
-                <span className="text-sm font-medium text-ink">
-                  Chọn ảnh từ thiết bị
-                </span>
+                <Upload size={16} />
+                {isUploadingNew ? 'Đang tải ảnh lên…' : 'Tải ảnh lên'}
               </button>
             ) : (
-              <div className="space-y-3">
+              <div className="mt-3 space-y-3">
                 {fields.map((field, index) => {
                   const previewUrl =
                     watchedImages?.[index]?.imageUrl || field.imageUrl || ''
@@ -426,9 +407,9 @@ export const ServiceFormModal = ({
                   return (
                     <div
                       key={field.id}
-                      className="p-3 rounded-md bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center gap-3"
+                      className="p-2 sm:p-3 rounded-lg bg-neutral-50 border border-neutral-200 grid grid-cols-[minmax(0,1fr)_auto_auto] sm:flex items-center gap-2 sm:gap-3"
                     >
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="col-start-2 col-span-2 row-start-1 flex items-center gap-1 sm:gap-1.5 shrink-0">
                         <span className="px-2 py-0.5 rounded bg-white border border-neutral-200 text-xs font-semibold text-ink">
                           #{index + 1}
                         </span>
@@ -452,7 +433,7 @@ export const ServiceFormModal = ({
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="col-start-1 row-start-1 flex items-center gap-1.5 sm:gap-3 shrink-0">
                         {previewUrl ? (
                           <img
                             key={previewUrl}
@@ -461,10 +442,10 @@ export const ServiceFormModal = ({
                               watchedImages?.[index]?.altText ||
                               `Ảnh dịch vụ ${index + 1}`
                             }
-                            className="w-14 h-14 rounded-md object-cover border border-neutral-200 bg-white shrink-0"
+                            className="size-10 sm:size-14 rounded-md object-cover border border-neutral-200 bg-white shrink-0"
                           />
                         ) : (
-                          <div className="w-14 h-14 rounded-md border border-neutral-200 bg-white flex items-center justify-center text-neutral-400 shrink-0">
+                          <div className="size-10 sm:size-14 rounded-md border border-neutral-200 bg-white flex items-center justify-center text-neutral-400 shrink-0">
                             <ImageIcon className="w-5 h-5" />
                           </div>
                         )}
@@ -481,15 +462,22 @@ export const ServiceFormModal = ({
                         </Button>
                       </div>
 
-                      <div className="flex-1 w-full">
+                      <div className="col-span-2 flex-1 min-w-0">
                         <input
                           type="hidden"
                           {...register(`images.${index}.imageUrl`)}
                         />
                         <Input
                           placeholder="Mô tả ảnh"
+                          aria-label={`Mô tả ảnh ${index + 1}`}
+                          error={Boolean(errors.images?.[index]?.altText)}
                           {...register(`images.${index}.altText`)}
                         />
+                        {errors.images?.[index]?.altText && (
+                          <p role="alert" className="text-xs text-red-500 mt-1">
+                            {errors.images[index].altText.message}
+                          </p>
+                        )}
                         {errors.images?.[index]?.imageUrl && (
                           <p className="text-xs text-red-500 mt-1">
                             {errors.images[index].imageUrl.message}
@@ -512,27 +500,27 @@ export const ServiceFormModal = ({
               </div>
             )}
           </div>
-
-          <div className="pt-4 border-t border-neutral-200 flex items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-              disabled={isSubmitting || isBusyUploading}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSubmitting}
-              disabled={isBusyUploading}
-              leftIcon={<Save className="w-4 h-4" />}
-            >
-              {isEditing ? 'Lưu thay đổi' : 'Tạo gói dịch vụ'}
-            </Button>
-          </div>
         </form>
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-[#e5edf7] flex items-center justify-end gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={isSubmitting || isBusyUploading}
+          >
+            Hủy
+          </Button>
+          <Button
+            type="submit"
+            form="provider-service-form"
+            variant="primary"
+            isLoading={isSubmitting}
+            disabled={isBusyUploading}
+            leftIcon={<Save className="w-4 h-4" />}
+          >
+            {isEditing ? 'Lưu thay đổi' : 'Tạo gói dịch vụ'}
+          </Button>
+        </div>
       </div>
     </div>,
     document.body

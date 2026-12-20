@@ -1,0 +1,245 @@
+.np-main.pinc-page {
+  --gap: clamp(10px, 5dvh - 25px, 18px);
+  --inset-y: clamp(9px, 3dvh - 12px, 16px);
+  padding-block: var(--gap);
+}
+.pinc-history-button, .pinc-bank-row, .pinc-tabs, .pinc-tabs button, .pinc-total,
+.pinc-period p, .pinc-orders-header, .pinc-hold, .pinc-transfer-service {
+  display: flex;
+  align-items: center;
+}
+.pinc-history-button {
+  gap: 7px;
+  min-height: 40px;
+  padding-inline: 14px;
+  border-radius: 9px;
+  background: white;
+  border: 1px solid #cddff6;
+  color: var(--fg);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pinc-history-button:hover { border-color: #94bff9; color: var(--blue) }
+.pinc-bank, .pinc-overview { flex: none }
+.pinc-bank { padding: var(--inset-y) var(--pad) }
+.pinc-page > header { gap: 12px }
+.pinc-page > header > div { flex-shrink: 0 }
+.pinc-bank-row { margin-left: auto; gap: 12px; overflow-wrap: anywhere }
+.pinc-bank-icon { border-radius: 9px; background: #e7f0ff; color: var(--blue) }
+.pinc-bank-row > button { border-radius: 9px; font-size: 13px; height: 40px }
+.pinc-overview { overflow: visible }
+.pinc-tabs {
+  flex: none;
+  gap: clamp(16px, 2.3cqw, 32px);
+  padding-inline: var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.pinc-tabs button {
+  position: relative;
+  justify-content: center;
+  gap: 7px;
+  min-height: calc(34px + var(--inset-y));
+  font-weight: 500;
+  white-space: nowrap;
+  color: #506989;
+  font-size: 13px;
+}
+.pinc-tabs button:is(:hover, [aria-pressed=true], [aria-expanded=true]) { color: var(--blue) }
+.pinc-tabs button[aria-pressed=true] { font-weight: 600 }
+.pinc-tabs button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1163ed;
+}
+.pinc-custom { margin-left: auto }
+.pinc-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 184px)) auto;
+  gap: 12px;
+  align-items: end;
+  padding: var(--inset-y) var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.pinc-dates .nestify-modal-pop { max-width: min(288px, 100cqw - 2 * var(--pad)) }
+.pinc-total {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: var(--inset-y) var(--pad);
+  background: #f8fbff;
+  border-bottom: 1px solid var(--line);
+}
+.pinc-period { color: var(--muted); font-size: 12px; text-align: center }
+.pinc-period strong { color: var(--fg); font-weight: 600 }
+.pinc-period p { justify-content: center; flex-wrap: wrap }
+.pinc-period p + p { margin-top: 3px }
+.pinc-period svg { color: var(--blue) }
+.pinc-loading { min-height: calc(146px + 4 * var(--inset-y)); background: #f8fbff }
+.pinc-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.pinc-metric { padding: var(--inset-y) var(--pad); min-width: 0; overflow-wrap: anywhere }
+.pinc-metric + .pinc-metric { border-left: 1px solid var(--line) }
+.pinc-metric > p:first-child { color: var(--muted) }
+.pinc-metric > p:nth-child(2) { margin-block: 2px }
+.pinc-metric > div > p span { display: inline-block }
+
+/* Chỉ cuộn các dòng, giữ tiêu đề và phân trang trong tầm nhìn. */
+.pinc-orders-header {
+  flex: none;
+  justify-content: space-between;
+  gap: 6px 15px;
+  flex-wrap: wrap;
+  padding: var(--inset-y) var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.pinc-hold { gap: 7px; color: #995100; font-size: 12px }
+.pinc-hold a { margin-left: 6px; white-space: nowrap }
+.pinc-orders .pinc-table { flex: 1; display: flex; flex-direction: column; border: none; border-radius: 0; box-shadow: none }
+.pinc-table > .overflow-x-auto { overflow: auto; scrollbar-width: thin }
+.pinc-table table { table-layout: fixed }
+.pinc-table th, .pinc-table td { padding: 8px; font-size: 13px }
+.pinc-table th {
+  position: sticky;
+  top: 0;
+  color: var(--muted);
+  background: #f5f9fe;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pinc-table :is(th, td):first-child { width: 26%; padding-left: var(--pad); overflow-wrap: anywhere }
+.pinc-table :is(th, td):last-child { width: 22%; padding-right: var(--pad) }
+.pinc-table th:nth-child(2) { width: 16% }
+.pinc-table th:nth-child(3) { width: 17% }
+.pinc-mobile-label { display: none }
+@container workspace (min-width: 731px) {
+  .pinc-page { height: calc(100dvh - 4rem) }
+  /* Giữ vị trí bảng khi chuyển sang kỳ không có dữ liệu so sánh. */
+  .pinc-metrics { min-height: calc(94px + 2 * var(--inset-y)) }
+  .pinc-orders { flex: 1 0 174px }
+  .pinc-table > div:only-child:not(.overflow-x-auto) { margin-block: auto; padding-block: 12px; overflow-y: auto }
+}
+@container workspace (max-width: 910px) {
+  .pinc-bank-row { gap: 9px }
+  .pinc-bank-icon { display: none }
+  .pinc-bank-row > button, .pinc-history-button { font-size: 12px; padding-inline: 10px }
+}
+@container workspace (max-width: 790px) {
+  .pinc-page > header { flex-wrap: wrap }
+  .pinc-bank-row {
+    flex: 1 0 100%;
+    order: 1;
+    background: white;
+    border-radius: var(--radius);
+    border: 1px solid var(--edge);
+    padding: 11px var(--pad);
+  }
+  .pinc-bank-row > button { margin-left: auto; height: 36px }
+}
+@container workspace (max-width: 495px) {
+  .pinc-bank-row { flex-wrap: wrap }
+  .pinc-bank-row > button { margin-left: 0 }
+}
+
+/* Lịch sử nhận tiền */
+.pinc-drawer {
+  --pad: 24px;
+  --inset-y: 14px;
+  inset: 0 0 0 auto;
+  width: min(100%, 600px);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: white;
+  color: var(--fg);
+  box-shadow: -12px 0 40px #17345112;
+  container: transfers / inline-size;
+}
+.pinc-drawer::backdrop { background: #0a1b3359 }
+.pinc-drawer .pinc-tabs { justify-content: space-between }
+.pinc-transfer-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.pinc-transfer-list .np-empty { height: 100% }
+.pinc-transfer { padding: 17px var(--pad); overflow-wrap: anywhere }
+.pinc-transfer + .pinc-transfer { border-top: 1px solid var(--line) }
+.pinc-transfer strong { color: var(--ink); font-weight: 600 }
+.pinc-transfer strong + strong { text-align: right }
+.pinc-transfer-service { justify-content: space-between; gap: 8px; font-size: 13px; margin-block: 4px 10px }
+.pinc-transfer-service > :last-child { flex: none }
+.pinc-transfer-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.pinc-transfer-details .np-link { font-size: 12px }
+.pinc-transfer-details svg { width: 13px; height: 13px }
+
+@container panel (max-width: 920px) {
+  .pinc-tabs { gap: 15px }
+  .pinc-tabs button, .pinc-table td { font-size: 12px }
+  .pinc-period { flex: 1; min-width: 150px }
+  .pinc-metric { padding-inline: 12px }
+  .pinc-reference { display: none }
+  .pinc-table :is(th, td):first-child { width: 23% }
+  .pinc-table :is(th, td):last-child { width: 24% }
+  .pinc-table th:nth-child(2) { width: 18% }
+  .pinc-table td:last-child span { white-space: normal }
+}
+@container panel (max-width: 680px) {
+  .pinc-tabs { flex-wrap: wrap; justify-content: space-between; gap: 0 12px }
+  .pinc-tabs .pinc-custom { margin-inline: 0 }
+  .pinc-dates { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pinc-dates > div:last-child { grid-column: span 2 }
+  .pinc-period { order: -1; flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+  .pinc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pinc-metric:nth-child(odd) { border-left: none }
+  .pinc-metric:nth-child(n+3) { border-top: 1px solid var(--line) }
+}
+@container panel (max-width: 730px) {
+  .pinc-orders .pinc-table table, .pinc-orders .pinc-table tbody { display: block }
+  .pinc-table thead { display: none }
+  .pinc-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 14px var(--pad);
+  }
+  .pinc-table tr td, .pinc-table tr td:is(:first-child, :last-child) { padding: 0; width: auto; min-width: 0 }
+  .pinc-table tr td:first-child { grid-column: 1 / -1 }
+  .pinc-table td:nth-child(2) { grid-column: 1; grid-row: 3 }
+  .pinc-table td:nth-child(3) { text-align: left }
+  .pinc-table td:last-child { align-self: center }
+  .pinc-mobile-label { display: block; font-size: 11px; font-weight: 400; color: var(--muted) }
+}
+@container panel (max-width: 540px) {
+  .pinc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 6px }
+  .pinc-tabs button { min-height: 38px }
+  .pinc-tabs .pinc-custom { grid-column: span 3 }
+  .pinc-period { display: block; text-align: left }
+  .pinc-period p { justify-content: flex-start }
+  .pinc-hold { align-items: start; flex-wrap: wrap; gap: 5px }
+  .pinc-hold span { flex: 1 }
+  .pinc-metric > p:nth-child(2) { font-size: 18px }
+  .pinc-delta { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 11px }
+  .pinc-delta > div { margin: 0 }
+  .pinc-delta > div span { padding-inline: 7px }
+  .pinc-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pinc-table td:nth-child(2) span { white-space: normal }
+  .pinc-dates input { font-size: 12px; padding-left: 7px }
+  .pinc-dates button { padding-inline: 8px }
+}
+@container transfers (max-width: 540px) {
+  .pinc-drawer > section { --pad: 16px }
+  .pinc-drawer .pinc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px }
+  .pinc-drawer .pinc-tabs button { min-height: 40px; font-size: 12px }
+  .pinc-transfer-service { font-size: 12px; flex-wrap: wrap }
+  .pinc-transfer strong { font-size: 13px }
+}

@@ -46,18 +46,26 @@ export const ScrollToTop = () => {
         prev.search !== search ||
         prev.hash !== hash
 
-      if (routeChanged) {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-        document.documentElement.scrollTop = 0
-        document.body.scrollTop = 0
-      }
-
       prevRouteRef.current = {
         pathname,
         search,
         hash,
         key,
         isSamePage: false,
+      }
+
+      if (pathname === '/') {
+        // Bấm lại “Trang chủ” vẫn cuộn lên đầu sau khung cuộn của “Cách hoạt động”.
+        const frame = window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+        })
+        return () => window.cancelAnimationFrame(frame)
+      }
+
+      if (routeChanged) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+        document.documentElement.scrollTop = 0
+        document.body.scrollTop = 0
       }
       return undefined
     }

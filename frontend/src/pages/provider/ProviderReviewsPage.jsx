@@ -1,46 +1,175 @@
-import { useEffect, useState } from 'react'
-import { Star, AlertCircle } from 'lucide-react'
-
+import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, Check, ChevronDown, MessageSquare, Star } from 'lucide-react'
+import { getMyServicesPage } from '../../features/catalog/api'
+import { ProviderPageHeading } from '../../features/provider/components/ProviderPageHeading'
+import { ProviderPagination } from '../../features/provider/components/ProviderPagination'
+import { useMenu } from '../../features/provider/components/useMenu'
 import {
   getProviderReviews,
   getProviderReviewSummary,
 } from '../../features/review/providerReviewApi'
-import { getMyServicesPage } from '../../features/catalog/api'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { EmptyState } from '../../components/ui/EmptyState'
-import { Pagination } from '../../components/ui/Pagination'
 import { formatDateTimeVi } from '../../lib/date'
+import '../../features/provider/reviews.css'
 
 const PAGE_SIZE = 10
-
+const RATINGS = [5, 4, 3, 2, 1]
 const RATING_TABS = [
   { key: 'ALL', label: 'Tất cả' },
-  { key: '5', label: '5 sao' },
-  { key: '4', label: '4 sao' },
-  { key: '3', label: '3 sao' },
-  { key: '2', label: '2 sao' },
-  { key: '1', label: '1 sao' },
+  ...RATINGS.map(star => ({ key: String(star), label: star + ' sao' })),
 ]
+
+function ServiceFilter({ services, value, onChange }) {
+  const menu = useMenu()
+  const options = [
+    { id: 'ALL', title: 'Tất cả gói dịch vụ' },
+    ...services.map(service => ({ id: String(service.id), title: service.title })),
+  ]
+  const selected = options.find(option => option.id === value) ?? options[0]
+
+  function navigate(event) {
+    const items = event.currentTarget.children
+    const index = Array.from(items).indexOf(event.target)
+    const next = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index + items.length - 1) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key]
+    if (next == null) return
+    event.preventDefault()
+    items[next].focus()
+  }
+
+  return (
+    <div className="prv-filter" {...menu.root}>
+      <button type="button" {...menu.trigger} aria-haspopup="listbox"
+        aria-label={'Lọc theo dịch vụ, ' + selected.title} title={selected.title}
+        onKeyDown={event => {
+          if (!menu.open && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+            event.preventDefault()
+            menu.trigger.onClick()
+          }
+        }}>
+        <span className="truncate">{selected.title}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {menu.open && (
+        <div role="listbox" aria-label="Gói dịch vụ" onKeyDown={navigate}>
+          {options.map(({ id, title }) => (
+            <button type="button" key={id} role="option" tabIndex={-1} title={title}
+              autoFocus={id === value} aria-selected={id === value}
+              onClick={() => {
+                menu.close()
+                if (id !== value) onChange(id)
+              }}>
+              <span className="truncate">{title}</span>
+              {id === value && <Check size={16} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function StarRow({ rating }) {
   return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`${rating} sao`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star
-          key={star}
-          className={`w-4 h-4 ${
-            star <= rating
-              ? 'fill-amber-400 text-amber-400'
-              : 'text-neutral-300'
-          }`}
-        />
+    <span className="inline-flex gap-0.5" role="img" aria-label={rating + ' sao'}>
+      {[1, 2, 3, 4, 5].map(star => (
+        <Star key={star} size={16} aria-hidden="true"
+          className={star <= rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-300'} />
       ))}
     </span>
   )
 }
 
+function RatingSummary({ summary }) {
+  const total = Number(summary?.totalReviews || 0)
+  const average = Number(summary?.averageRating || 0)
+
+  return (
+    <section className="np-box prv-summary" aria-label="Tổng hợp đánh giá" aria-busy={!summary}>
+      {summary ? (
+        <>
+          <div className="prv-score">
+            <strong className="font-display text-4xl text-ink">{average.toFixed(1)}</strong>
+            <StarRow rating={Math.round(average)} />
+            <p>{total} lượt đánh giá</p>
+          </div>
+          <div className="prv-distribution">
+            {RATINGS.map(star => {
+              const count = Number(summary.ratingCounts?.[star] ?? 0)
+              const percent = total > 0 ? Math.round((count / total) * 100) : 0
+              return (
+                <div className="contents" key={star}>
+                  <span className="font-medium">{star} sao</span>
+                  <div className="h-2 rounded-full bg-[#edf4ff] overflow-hidden" aria-hidden="true">
+                    <div className="h-full rounded-full bg-primary-600" style={{ width: percent + '%' }} />
+                  </div>
+                  <span className="text-right">{count}</span>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        <div className="prv-placeholder col-span-full animate-pulse rounded-lg bg-[#f5f9fe]" />
+      )}
+    </section>
+  )
+}
+
+function ReviewItem({ review }) {
+  const service = useRef(null)
+  const comment = useRef(null)
+  const [expanded, setExpanded] = useState(false)
+  const [truncated, setTruncated] = useState(false)
+
+  useEffect(() => {
+    if (expanded) return
+    const title = service.current
+    const message = comment.current
+    const observer = new ResizeObserver(() => {
+      setTruncated(title.scrollWidth > title.clientWidth ||
+        (message !== null && message.scrollHeight > message.clientHeight))
+    })
+    observer.observe(title)
+    if (message) observer.observe(message)
+    return () => observer.disconnect()
+  }, [expanded, review.serviceTitle, review.comment])
+
+  return (
+    <article className="prv-entry">
+      <header className="flex items-start justify-between gap-2">
+        <div className="flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0">
+          <h2 className="font-semibold text-ink">{review.customerName || 'Khách hàng'}</h2>
+          <StarRow rating={review.rating} />
+        </div>
+        <time dateTime={review.createdAt}>{formatDateTimeVi(review.createdAt)}</time>
+      </header>
+      <p className="prv-service">
+        <span ref={service} className={expanded ? '' : 'truncate'} title={review.serviceTitle}>
+          {review.serviceTitle}
+        </span>
+        {review.bookingCode && <span className="prv-code">{review.bookingCode}</span>}
+      </p>
+      {review.comment && (
+        <p ref={comment} className={`mt-1.5 leading-relaxed whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`}>
+          {review.comment}
+        </p>
+      )}
+      {truncated && (
+        <button type="button" className="np-link mt-1" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Thu gọn' : 'Xem thêm'}
+        </button>
+      )}
+    </article>
+  )
+}
+
 export const ProviderReviewsPage = () => {
+  const [now, setNow] = useState(() => new Date())
   const [services, setServices] = useState([])
   const [selectedServiceId, setSelectedServiceId] = useState('ALL')
   const [ratingFilter, setRatingFilter] = useState('ALL')
@@ -57,6 +186,11 @@ export const ProviderReviewsPage = () => {
   })
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   const triggerReload = () => {
     setIsLoading(true)
@@ -112,188 +246,68 @@ export const ProviderReviewsPage = () => {
   }, [selectedServiceId, ratingFilter, currentPage, reloadTick])
 
   const reviews = pageData.items || []
-  const totalReviews = Number(summary?.totalReviews || 0)
+
+  const changeRating = (rating) => {
+    if (rating === ratingFilter && currentPage === 0) return
+    setIsLoading(true)
+    setRatingFilter(rating)
+    setCurrentPage(0)
+  }
+
+  const changePage = (page) => {
+    if (page === currentPage) return
+    setIsLoading(true)
+    setCurrentPage(page)
+  }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="nestify-section-enter">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-          Đánh giá từ khách hàng
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Tổng hợp điểm hài lòng và nhận xét thực tế từ các đơn dịch vụ đã hoàn thành.
-        </p>
-      </div>
+    <main className="np-main prv-page">
+      <ProviderPageHeading title="Đánh giá" now={now}>
+        <ServiceFilter services={services} value={selectedServiceId} onChange={id => {
+          setIsLoading(true)
+          setSummary(null)
+          setSelectedServiceId(id)
+          setCurrentPage(0)
+        }} />
+      </ProviderPageHeading>
 
-      {/* Thống kê tổng quan */}
-      {summary && !errorMessage && (
-        <section className="nestify-card nestify-section-enter p-6 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-4 text-center md:border-r md:border-[#edf3fc] md:pr-6 space-y-2">
-            <p className="text-4xl font-display font-bold text-ink tabular-nums">
-              {Number(summary.averageRating || 0).toFixed(1)}
-            </p>
-            <div className="flex justify-center">
-              <StarRow rating={Math.round(Number(summary.averageRating || 0))} />
+      {!errorMessage && <RatingSummary summary={summary} />}
+
+      <section className="np-box prv-reviews" aria-label="Đánh giá từ khách hàng">
+        <div className="prv-tabs" role="group" aria-label="Lọc theo số sao">
+          {RATING_TABS.map(tab => (
+            <button key={tab.key} type="button" aria-pressed={ratingFilter === tab.key}
+              onClick={() => changeRating(tab.key)}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="prv-list" role="region" aria-label="Danh sách đánh giá" tabIndex={0} aria-busy={isLoading}>
+          {isLoading ? (
+            <div className="np-empty" role="status">Đang tải đánh giá…</div>
+          ) : errorMessage ? (
+            <div className="np-empty" role="alert">
+              <AlertCircle className="text-red-500" />
+              {errorMessage}
+              <button className="np-link" onClick={triggerReload}>Thử lại</button>
             </div>
-            <p className="text-xs text-neutral-500 tabular-nums">
-              {totalReviews} lượt đánh giá
-            </p>
-          </div>
-
-          <div className="md:col-span-8 space-y-2.5">
-            {[5, 4, 3, 2, 1].map((star) => {
-              const count = Number(
-                summary.ratingCounts?.[star] ??
-                  summary.ratingCounts?.[String(star)] ??
-                  0
-              )
-              const percent =
-                totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0
-              return (
-                <div key={star} className="flex items-center gap-3 text-xs">
-                  <span className="w-12 text-neutral-600 font-semibold tabular-nums shrink-0">
-                    {star} sao
-                  </span>
-                  <div className="flex-1 h-2 bg-[#edf4ff] rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary-600 rounded-full transition-[width] duration-300"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                  <span className="w-10 text-right text-neutral-500 tabular-nums shrink-0">
-                    {count}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Bộ lọc */}
-      <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {RATING_TABS.map((tab) => {
-            const active = ratingFilter === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setIsLoading(true)
-                  setRatingFilter(tab.key)
-                  setCurrentPage(0)
-                }}
-                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
+          ) : reviews.length === 0 ? (
+            <div className="np-empty" role="status">
+              <MessageSquare />
+              {ratingFilter === 'ALL' ? 'Chưa có đánh giá nào' : 'Không có đánh giá ' + ratingFilter + ' sao'}
+            </div>
+          ) : (
+            reviews.map(review => <ReviewItem key={review.id} review={review} />)
+          )}
         </div>
 
-        <div className="w-full lg:w-72 shrink-0">
-          <Select
-            value={selectedServiceId}
-            onChange={(e) => {
-              setIsLoading(true)
-              setSelectedServiceId(e.target.value)
-              setCurrentPage(0)
-            }}
-            aria-label="Lọc theo dịch vụ"
-          >
-            <option value="ALL">Tất cả gói dịch vụ</option>
-            {services.map((svc) => (
-              <option key={svc.id} value={svc.id}>
-                {svc.title}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-
-      {errorMessage ? (
-        <div className="nestify-card p-10 text-center space-y-3">
-          <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
-          <p className="text-sm text-neutral-700">{errorMessage}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={triggerReload}
-          >
-            Thử lại
-          </Button>
-        </div>
-      ) : isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-28 nestify-card animate-pulse"
-            />
-          ))}
-        </div>
-      ) : reviews.length === 0 ? (
-        <div className="nestify-card nestify-section-enter">
-          <EmptyState
-            title="Chưa có đánh giá nào"
-            description="Đánh giá của khách hàng sau khi hoàn thành dịch vụ sẽ hiển thị tại đây."
-          />
-        </div>
-      ) : (
-        <div className="space-y-3.5 nestify-section-enter" style={{ animationDelay: '50ms' }}>
-          {reviews.map((review) => (
-            <article
-              key={review.id}
-              className="nestify-card p-5 sm:p-6 space-y-3"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-bold text-sm text-ink">
-                      {review.customerName || 'Khách hàng'}
-                    </span>
-                    <StarRow rating={review.rating} />
-                  </div>
-                  <p className="text-xs text-neutral-500">
-                    {review.serviceTitle}
-                    {review.bookingCode ? ` · ${review.bookingCode}` : ''}
-                  </p>
-                </div>
-
-                <span className="text-xs text-neutral-400 tabular-nums shrink-0">
-                  {formatDateTimeVi(review.createdAt)}
-                </span>
-              </div>
-
-              {review.comment && (
-                <p className="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
-                  {review.comment}
-                </p>
-              )}
-            </article>
-          ))}
-
-          <div className="nestify-card overflow-hidden">
-            <Pagination
-              page={pageData.page}
-              size={pageData.size}
-              totalElements={pageData.totalElements}
-              totalPages={pageData.totalPages}
-              onPageChange={(nextPage) => {
-                setIsLoading(true)
-                setCurrentPage(nextPage)
-              }}
-            />
-          </div>
-        </div>
-      )}
-    </div>
+        {!isLoading && !errorMessage && reviews.length > 0 && (
+          <ProviderPagination data={pageData} unit="đánh giá" label="Phân trang đánh giá"
+            onPageChange={changePage} scrollToTop={false} />
+        )}
+      </section>
+    </main>
   )
 }
 

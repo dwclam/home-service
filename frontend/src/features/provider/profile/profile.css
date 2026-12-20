@@ -1,0 +1,160 @@
+.np-main.prf-page {
+  --gap: 17px;
+  padding-block: 15px 18px;
+}
+.prf-page .np-empty { overflow-wrap: anywhere }
+.prf-work {
+  --space: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+  gap: clamp(16px, 2.2cqw, 30px);
+  align-items: start;
+}
+.prf-state, .prf-photo, .prf-tools, .prf-remove, .prf-actions,
+.prf-cap, .prf-identity, .prf-verified, .prf-location {
+  display: flex;
+  align-items: center;
+}
+.prf-state { gap: 7px; font-size: 13px; font-weight: 500 }
+.prf-page .prf-open, .prf-actions .prf-state { display: none }
+
+/* Chỉnh sửa hồ sơ */
+.prf-photo {
+  gap: 18px;
+  padding: 16px var(--space);
+  border-bottom: 1px solid var(--line);
+}
+.prf-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 82px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #2162ec;
+  color: white;
+  font: 700 30px 'Fira Sans', sans-serif;
+}
+.prf-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: white }
+.prf-tools { margin-top: 8px; gap: 15px; flex-wrap: wrap }
+.prf-tools button { height: 32px; font-size: 12.5px }
+.prf-tools button:first-child { padding-inline: 10px; border-radius: 8px }
+.prf-remove { gap: 7px; color: var(--muted); font-weight: 500 }
+.prf-remove:hover:enabled { color: #c3362c }
+.prf-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 14px 16px;
+  padding: 18px var(--space);
+}
+.prf-fields label { font-size: 13px }
+.prf-fields :is(input, textarea) {
+  width: 100%;
+  height: 44px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--fg);
+}
+.prf-fields textarea {
+  padding: 10px 12px;
+  height: 118px;
+  resize: none;
+  line-height: 1.55;
+  border: 1px solid var(--edge);
+  outline: none;
+  scrollbar-width: thin;
+}
+.prf-fields textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px #3b82f633 }
+.prf-fields textarea[aria-invalid=true] { border-color: #ef4444 }
+.prf-editor [role=alert] { overflow-wrap: anywhere }
+.prf-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px var(--space);
+  border-top: 1px solid var(--line);
+}
+.prf-dirty { margin-right: auto; color: var(--muted); font-size: 12px }
+.prf-actions button { border-radius: 9px; font-size: 13px }
+
+/* Bản thu gọn và hộp xem toàn bộ cùng dùng một nội dung. */
+.prf-cap {
+  min-height: 58px;
+  padding-inline: var(--space);
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.prf-cap h2 { color: var(--ink); font-size: 15px; font-weight: 600 }
+.prf-cap button { margin-right: -6px }
+.prf-details { padding: var(--space); overflow-wrap: anywhere }
+.prf-identity { gap: 14px }
+.prf-identity .prf-logo { width: 60px; border-radius: 11px }
+.prf-identity h3 { font-size: 22px; line-height: 1.25; letter-spacing: -.02em }
+.prf-verified { margin-top: 5px; gap: 5px; color: #087956; font-size: 12px; font-weight: 500 }
+.prf-location { gap: 7px; margin-top: 18px; align-items: flex-start; color: #425977; font-size: 13px; line-height: 1.65 }
+.prf-location svg { margin-top: 2px; color: var(--blue) }
+.prf-intro {
+  margin-top: 18px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+  white-space: pre-line;
+  line-height: 1.8;
+  font-size: 14px;
+  color: #425977;
+}
+.prf-preview :where(h3, .prf-location span, .prf-intro) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+.prf-preview h3 { -webkit-line-clamp: 2 }
+.prf-preview .prf-location span { -webkit-line-clamp: 3 }
+.prf-more { align-self: start; margin: -8px var(--space) var(--space) }
+.np-dialog.prf-dialog { --space: 24px; width: min(670px, 100% - 28px); scrollbar-width: thin }
+.prf-dialog .prf-cap { position: sticky; top: 0; background: white }
+.prf-dialog .prf-logo { width: 80px }
+.prf-dialog h3 { font-size: 26px }
+
+@container workspace (max-width: 960px) {
+  .prf-work { --space: 18px }
+  .prf-dirty { display: none }
+  .prf-state { font-size: 12px }
+  .prf-preview .prf-identity { gap: 10px }
+  .prf-preview .prf-logo { width: 50px }
+  .prf-preview h3 { font-size: 20px }
+  .prf-preview .prf-verified { font-size: 11px }
+  .prf-preview .prf-intro { font-size: 13px }
+}
+@container workspace (max-width: 750px) {
+  .prf-work { grid-template-columns: minmax(0, 1fr) }
+  .prf-page .prf-preview, .prf-page > header .prf-state { display: none }
+  .prf-page > header .prf-open { display: inline-flex; width: auto; white-space: nowrap; background: white; border-color: var(--edge) }
+  .prf-actions .prf-state { display: flex; margin-right: auto }
+}
+@container workspace (max-width: 600px) {
+  .prf-work { --space: 16px }
+  .prf-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 15px }
+  .prf-fields textarea { height: 150px }
+  .prf-photo { gap: 13px; padding-block: 13px }
+  .prf-photo .prf-logo { width: 60px }
+  .prf-tools { gap: 12px }
+  .prf-actions { gap: 8px; padding-block: 10px }
+  .prf-actions .prf-state { width: 100% }
+  .prf-actions button, .prf-page .prf-open { padding-inline: 11px }
+  .np-dialog.prf-dialog { --space: 17px }
+  .prf-dialog .prf-logo { width: 56px }
+  .prf-dialog h3 { font-size: 21px }
+}
+@container workspace (max-width: 390px) {
+  .prf-work { --space: 12px }
+  .prf-page > header p, .prf-photo p { font-size: 11px }
+  .prf-open svg, .prf-tools svg:not(.animate-spin) { display: none }
+  .prf-actions button, .prf-page .prf-open { padding-inline: 10px; font-size: 12px }
+}
+@media (pointer: coarse) {
+  .prf-fields :is(input, textarea) { font-size: 16px }
+  .prf-page :is(.prf-editor button, .prf-open, .prf-cap button, .prf-more) { min-height: 44px }
+}

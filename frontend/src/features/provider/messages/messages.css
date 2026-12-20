@@ -1,0 +1,120 @@
+.np-main.pm-page { height: calc(100dvh - 4rem); min-height: 420px }
+.np-box.pm-inbox {
+  --bar: 72px;
+  display: grid;
+  grid-template-columns: min(100%, clamp(306px, 33%, 398px)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.pm-list, .pm-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pm-list { border-right: 1px solid var(--line) }
+.pm-search-row, .pm-contact {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--pad);
+  min-height: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.pm-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #cfdef3;
+  border-radius: 9px;
+  color: #6c83a3;
+}
+.pm-search:focus-within { border-color: #76a7fa; box-shadow: 0 0 0 3px #2563eb0e }
+.pm-search input { min-width: 0; flex: 1; font-size: 13px; color: var(--ink); outline: none }
+.pm-search input::placeholder { color: #687f9e }
+.pm-search-row .np-icon { position: absolute; right: calc(var(--pad) + 4px) }
+.pm-search:has(+ button) { padding-right: 37px }
+.pm-tabs { display: flex; gap: 24px; padding-inline: var(--pad); border-bottom: 1px solid var(--line) }
+.pm-tabs button { position: relative; height: 46px; color: #506989; font-weight: 500 }
+.pm-tabs button:is(:hover, [aria-pressed=true]) { color: var(--blue) }
+.pm-tabs button[aria-pressed=true] { font-weight: 600 }
+.pm-tabs button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: #1163ed;
+  border-radius: 3px;
+}
+.pm-results, .pm-thread .pm-history { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.pm-results { flex: 1 }
+.pm-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 80px;
+  padding: 13px var(--pad);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.pm-preview:hover { background: #f7faff }
+.pm-preview[aria-current] { background: #eff6ff; box-shadow: inset 3px 0 var(--blue) }
+.pm-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: #eef3fa;
+  color: #456281;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pm-contact .pm-avatar, .pm-preview[aria-current] .pm-avatar { background: #dfeeff; color: var(--blue) }
+.pm-preview strong { font-weight: 600; color: var(--ink) }
+.pm-preview[aria-current] strong, .pm-preview[data-unread=true] time { color: var(--blue) }
+.pm-preview time { font-size: 12px; color: var(--muted); white-space: nowrap }
+.pm-snippet { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin-top: 5px; font-size: 13px; color: var(--muted) }
+.pm-preview[data-unread=true] :is(strong, .pm-snippet) { font-weight: 600; color: var(--ink) }
+.pm-count { background: var(--blue); color: white; min-width: 20px; padding-inline: 5px; border-radius: 10px; font-size: 11px; text-align: center }
+.pm-contact { gap: 12px; font-size: 16px }
+.pm-contact .pm-back { display: none }
+.pm-phone, .pm-locked { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted) }
+.pm-phone { margin-top: 3px }
+.pm-locked { margin-left: auto; white-space: nowrap }
+.pm-thread .pm-history { height: 100%; line-height: 16px; overflow-wrap: anywhere }
+.pm-history :is(.items-start, .items-end) > :has(img) { max-width: min(300px, 90%) }
+.pm-history img { object-fit: contain }
+.pm-thread .pm-composer { flex-shrink: 0; overflow-wrap: anywhere }
+.pm-composer textarea { field-sizing: content }
+
+@container panel (max-width: 700px) {
+  .pm-list, .pm-thread { grid-area: 1 / 1 / 2 / -1; border: 0 }
+  .pm-inbox[data-show-list=true] .pm-thread, .pm-inbox[data-show-list=false] .pm-list {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pm-contact { gap: 8px; padding-left: 8px }
+  .pm-contact .pm-back { display: inline-flex; flex: none }
+  .pm-contact .pm-avatar { height: 34px; width: 34px; font-size: 12px }
+  .pm-preview { min-height: 74px }
+}
+@container panel (max-width: 380px) {
+  .pm-contact { font-size: 14px }
+  .pm-contact .pm-avatar { display: none }
+  .pm-contact .pm-locked { font-size: 12px }
+}
+@media (max-height: 680px) {
+  .np-main.pm-page { --gap: 10px; padding-block: 10px }
+  .np-box.pm-inbox { --bar: 58px }
+  .pm-tabs button { height: 40px }
+  .pm-preview { min-height: 68px; padding-block: 10px }
+}

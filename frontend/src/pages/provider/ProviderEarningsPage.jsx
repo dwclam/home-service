@@ -6,7 +6,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Landmark,
-  ExternalLink,
+  History,
   Calendar,
   SlidersHorizontal,
   TrendingUp,
@@ -25,10 +25,12 @@ import {
   getProviderPayouts,
   providerBankAccountSchema,
 } from '../../features/provider/payoutAndBankApi'
-import {
-  BANK_VERIFICATION_CONFIG,
-  PAYOUT_STATUS_CONFIG,
-} from '../../constants/status'
+import { BANK_VERIFICATION_CONFIG } from '../../constants/status'
+import { ProviderPageHeading } from '../../features/provider/components/ProviderPageHeading'
+import { ProviderPagination } from '../../features/provider/components/ProviderPagination'
+import { PayoutHistoryDrawer } from '../../features/provider/earnings/PayoutHistoryDrawer'
+import { formatVndShort as formatVnd } from '../../features/provider/utils/availabilityTimeline'
+import '../../features/provider/earnings/earnings.css'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
@@ -47,16 +49,6 @@ import {
 
 const PAGE_SIZE = 15
 
-const PAYOUT_FILTER_TABS = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: 'PENDING', label: 'Chờ chuyển khoản' },
-  { key: 'SUCCEEDED', label: 'Đã chuyển tiền' },
-  { key: 'FAILED', label: 'Chuyển thất bại' },
-]
-
-const formatVnd = (amount) =>
-  `${new Intl.NumberFormat('vi-VN').format(Number(amount || 0))} đ`
-
 const formatSignedVnd = (amount) => {
   const num = Number(amount || 0)
   if (num > 0) return `+${formatVnd(num)}`
@@ -64,7 +56,7 @@ const formatSignedVnd = (amount) => {
   return formatVnd(0)
 }
 
-const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
+const PeriodDeltaBadge = ({ delta, shortRef }) => {
   if (!delta) return null
 
   const pillClass =
@@ -82,7 +74,7 @@ const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
       : Minus
 
   return (
-    <div className="space-y-1 pt-0.5">
+    <div className="pinc-delta space-y-1 pt-0.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${pillClass}`}
@@ -91,24 +83,22 @@ const PeriodDeltaBadge = ({ delta, shortRef, showPreviousLine = true }) => {
           <span>{delta.badgeText}</span>
         </span>
         {shortRef && (
-          <span className="text-[11px] text-neutral-500">{shortRef}</span>
+          <span className="pinc-reference text-[11px] text-neutral-500">{shortRef}</span>
         )}
       </div>
 
-      {showPreviousLine && (
-        <p className="text-[11px] text-neutral-400 tabular-nums">
-          Kỳ trước: {formatVnd(delta.previousVnd)}
-          {delta.diffVnd !== 0 && (
-            <span
-              className={`ml-1 font-medium ${
-                delta.diffVnd > 0 ? 'text-emerald-600' : 'text-rose-600'
-              }`}
-            >
-              ({formatSignedVnd(delta.diffVnd)})
-            </span>
-          )}
-        </p>
-      )}
+      <p className="text-[11px] text-[#617591] tabular-nums">
+        Kỳ trước: {formatVnd(delta.previousVnd)}
+        {delta.diffVnd !== 0 && (
+          <span
+            className={`ml-1 font-medium ${
+              delta.diffVnd > 0 ? 'text-emerald-600' : 'text-rose-600'
+            }`}
+          >
+            ({formatSignedVnd(delta.diffVnd)})
+          </span>
+        )}
+      </p>
     </div>
   )
 }
@@ -143,7 +133,7 @@ const ProviderBankAccountForm = ({ initialBank, onCancel, onSaved }) => {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="pt-4 mt-4 border-t border-[#e1ebf7] space-y-4"
+      className="space-y-3"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <FormField
@@ -218,7 +208,8 @@ const ProviderBankAccountForm = ({ initialBank, onCancel, onSaved }) => {
 }
 
 export const ProviderEarningsPage = () => {
-  const [activeTab, setActiveTab] = useState('bookings')
+  const [now, setNow] = useState(() => new Date())
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [activePeriod, setActivePeriod] = useState(() =>
     resolvePresetPeriod(EARNINGS_PERIOD_KEYS.THIS_MONTH)
   )
@@ -262,13 +253,18 @@ export const ProviderEarningsPage = () => {
   const triggerReload = () => {
     setSummaryLoading(true)
     setBankLoading(true)
-    if (activeTab === 'bookings') setBookingsLoading(true)
-    if (activeTab === 'payouts') setPayoutLoading(true)
+    setBookingsLoading(true)
+    if (historyOpen) setPayoutLoading(true)
     setSummaryError('')
     setBookingsError('')
     setPayoutError('')
     setReloadTick((prev) => prev + 1)
   }
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -359,7 +355,6 @@ export const ProviderEarningsPage = () => {
   }, [activePeriod.from, activePeriod.to, comparisonFrom, comparisonTo, reloadTick])
 
   useEffect(() => {
-    if (activeTab !== 'bookings') return
     const controller = new AbortController()
     let isMounted = true
 
@@ -398,10 +393,10 @@ export const ProviderEarningsPage = () => {
       isMounted = false
       controller.abort()
     }
-  }, [activeTab, activePeriod.from, activePeriod.to, currentPage, reloadTick])
+  }, [activePeriod.from, activePeriod.to, currentPage, reloadTick])
 
   useEffect(() => {
-    if (activeTab !== 'payouts') return
+    if (!historyOpen) return
     const controller = new AbortController()
     let isMounted = true
 
@@ -439,7 +434,7 @@ export const ProviderEarningsPage = () => {
       isMounted = false
       controller.abort()
     }
-  }, [activeTab, payoutStatus, payoutPage, reloadTick])
+  }, [historyOpen, payoutStatus, payoutPage, reloadTick])
 
   const handleSelectPreset = (presetKey) => {
     const nextPeriod = resolvePresetPeriod(presetKey)
@@ -471,11 +466,11 @@ export const ProviderEarningsPage = () => {
       key: 'booking',
       title: 'Đơn dịch vụ',
       render: (row) => (
-        <div className="min-w-[180px]">
+        <div className="min-w-0">
           <p className="font-semibold text-ink tabular-nums">
             {row.bookingCode}
           </p>
-          <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
+          <p title={row.serviceTitle} className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
             {row.serviceTitle || '—'}
           </p>
         </div>
@@ -496,6 +491,7 @@ export const ProviderEarningsPage = () => {
       align: 'right',
       render: (row) => (
         <span className="tabular-nums whitespace-nowrap text-neutral-600">
+          <span className="pinc-mobile-label">Khách thanh toán</span>
           {formatVnd(row.grossCollectedVnd)}
         </span>
       ),
@@ -506,6 +502,7 @@ export const ProviderEarningsPage = () => {
       align: 'right',
       render: (row) => (
         <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
+          <span className="pinc-mobile-label">Được hưởng</span>
           {formatVnd(row.providerDueVnd)}
         </span>
       ),
@@ -541,84 +538,6 @@ export const ProviderEarningsPage = () => {
     },
   ]
 
-  const payoutColumns = [
-    {
-      key: 'booking',
-      title: 'Đơn dịch vụ',
-      render: (row) => (
-        <div className="min-w-[170px]">
-          <p className="font-semibold text-ink tabular-nums">
-            {row.bookingCode}
-          </p>
-          <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
-            {row.serviceTitle || '—'}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'bank',
-      title: 'Tài khoản nhận',
-      render: (row) => (
-        <div className="min-w-[150px] text-xs">
-          <p className="font-semibold text-ink">
-            {row.bankCodeSnapshot || '—'} ·{' '}
-            <span className="font-mono tabular-nums">
-              {row.maskedAccountNumberSnapshot || '—'}
-            </span>
-          </p>
-          <p className="text-neutral-500 mt-0.5 uppercase">
-            {row.accountHolderNameSnapshot || '—'}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'amount',
-      title: 'Số tiền',
-      align: 'right',
-      render: (row) => (
-        <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
-          {formatVnd(row.settledAmountVnd ?? row.amountVnd)}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      title: 'Trạng thái',
-      render: (row) => (
-        <StatusBadge status={row.status} configMap={PAYOUT_STATUS_CONFIG} />
-      ),
-    },
-    {
-      key: 'timeAndReceipt',
-      title: 'Thời gian & Chứng từ',
-      align: 'right',
-      render: (row) => (
-        <div className="text-xs space-y-0.5 whitespace-nowrap">
-          <p className="text-neutral-600 tabular-nums">
-            {formatDateTimeVi(row.settledAt || row.requestedAt)}
-          </p>
-          {row.receiptUrl ? (
-            <a
-              href={row.receiptUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-primary-600 hover:underline"
-            >
-              Xem biên lai
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          ) : row.externalTransferReference ? (
-            <p className="font-mono text-neutral-500">
-              Mã GD: {row.externalTransferReference}
-            </p>
-          ) : null}
-        </div>
-      ),
-    },
-  ]
-
   const hasBankAccount =
     bankAccount &&
     bankAccount.bankVerificationStatus !== 'NOT_PROVIDED' &&
@@ -639,75 +558,48 @@ export const ProviderEarningsPage = () => {
     : null
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="nestify-section-enter">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-          Thu nhập & Chi trả
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Theo dõi thu nhập từng đơn đã chốt đối soát, tài khoản nhận tiền và lịch sử chuyển khoản.
-        </p>
-      </div>
-
-      {/* Tài khoản ngân hàng nhận tiền */}
-      <section
-        className={`nestify-section-enter p-5 sm:p-6 ${
-          !bankLoading && !hasBankAccount ? 'nestify-note' : 'nestify-card'
-        }`}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="nestify-icon-tile w-10 h-10 flex items-center justify-center shrink-0 mt-0.5">
-              <Landmark className="w-4 h-4" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-sm font-bold text-ink">
-                  Tài khoản ngân hàng nhận tiền
-                </h2>
-                {!bankLoading && bankAccount && (
-                  <StatusBadge
-                    status={bankAccount.bankVerificationStatus}
-                    configMap={BANK_VERIFICATION_CONFIG}
-                  />
-                )}
-              </div>
-
-              {bankLoading ? (
-                <div className="h-4 w-56 bg-[#eaf2fe] rounded-md animate-pulse" />
-              ) : hasBankAccount ? (
-                <p className="text-sm text-neutral-700">
-                  <strong className="text-ink">{bankAccount.bankCode}</strong> ·{' '}
-                  <span className="font-mono tabular-nums">
-                    {bankAccount.maskedAccountNumber}
-                  </span>{' '}
-                  ·{' '}
-                  <span className="uppercase">
-                    {bankAccount.accountHolderName}
-                  </span>
-                </p>
-              ) : (
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Khai báo tài khoản ngân hàng để nền tảng xác minh và chuyển khoản chi trả cho các đơn hoàn thành.
-                </p>
+    <main className="np-main pinc-page">
+      <ProviderPageHeading title="Thu nhập" now={now}>
+        <section className="pinc-bank-row" aria-label="Tài khoản nhận tiền">
+          <div className="pinc-bank-icon flex size-9 items-center justify-center shrink-0">
+            <Landmark size={17} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
+              <h2 className="font-semibold text-ink">Tài khoản nhận tiền</h2>
+              {!bankLoading && bankAccount && (
+                <StatusBadge status={bankAccount.bankVerificationStatus} configMap={BANK_VERIFICATION_CONFIG} />
               )}
             </div>
+            {bankLoading ? (
+              <div className="mt-1 h-4 w-48 max-w-full bg-[#eaf2fe] rounded-md animate-pulse" />
+            ) : hasBankAccount ? (
+              <p className="mt-0.5 text-[13px] text-[#425977]">
+                <strong>{bankAccount.bankCode}</strong> · {bankAccount.maskedAccountNumber} ·{' '}
+                <span className="uppercase">{bankAccount.accountHolderName}</span>
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-neutral-600">
+                Cần xác minh tài khoản trước khi nhận tiền.
+              </p>
+            )}
           </div>
-
-          {!isEditingBank && (
-            <Button
-              type="button"
-              variant={hasBankAccount ? 'secondary' : 'primary'}
-              size="sm"
-              className="shrink-0"
-              onClick={() => setIsEditingBank(true)}
-            >
+          {!bankLoading && !isEditingBank && (
+            <Button variant={hasBankAccount ? 'secondary' : 'primary'} size="sm"
+              className="shrink-0" onClick={() => setIsEditingBank(true)}>
               {hasBankAccount ? 'Đổi tài khoản' : 'Khai báo tài khoản'}
             </Button>
           )}
-        </div>
+        </section>
+        <button type="button" className="pinc-history-button" aria-label="Lịch sử nhận tiền"
+          aria-haspopup="dialog" onClick={() => { setPayoutLoading(true); setHistoryOpen(true) }}>
+          <History size={17} />
+          <span>Lịch sử<span className="hidden sm:inline"> nhận tiền</span></span>
+        </button>
+      </ProviderPageHeading>
 
-        {isEditingBank && (
+      {isEditingBank && (
+        <section className="np-box pinc-bank" aria-label="Cập nhật tài khoản nhận tiền">
           <ProviderBankAccountForm
             key={bankAccount?.updatedAt || 'new'}
             initialBank={bankAccount}
@@ -717,199 +609,118 @@ export const ProviderEarningsPage = () => {
               setIsEditingBank(false)
             }}
           />
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* Bộ lọc kỳ gọn nhẹ — bấm "Lọc theo thời gian" mới mở chọn Từ ngày / Đến ngày */}
-      <form
-        onSubmit={handleApplyFilter}
-        className="nestify-card nestify-section-enter px-4 py-3.5 sm:px-5 space-y-3"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {EARNINGS_PERIOD_PRESETS.map((preset) => {
-              const active =
-                activePeriod.presetKey === preset.key && !showCustomRange
-              return (
-                <button
-                  key={preset.key}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset.key)}
-                  className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-primary-600 text-white shadow-xs'
-                      : 'bg-[#f4f8ff] border border-[#dce7f5] text-neutral-700 hover:bg-[#e8f1ff] hover:text-primary-700'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              )
-            })}
-
-            <button
-              type="button"
-              onClick={() => setShowCustomRange((prev) => !prev)}
-              aria-expanded={showCustomRange}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                showCustomRange ||
-                activePeriod.presetKey === EARNINGS_PERIOD_KEYS.CUSTOM
-                  ? 'bg-primary-50 border border-primary-300 text-primary-700'
-                  : 'bg-white border border-[#dce7f5] text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span>Lọc theo thời gian</span>
+      <section className="np-box pinc-overview" aria-label="Thu nhập theo kỳ">
+        <form onSubmit={handleApplyFilter}>
+          <div className="pinc-tabs" role="group" aria-label="Kỳ thu nhập">
+            {EARNINGS_PERIOD_PRESETS.map(preset => (
+              <button type="button" key={preset.key} aria-pressed={activePeriod.presetKey === preset.key}
+                onClick={() => handleSelectPreset(preset.key)}>
+                {preset.label}
+              </button>
+            ))}
+            <button type="button" className="pinc-custom" aria-expanded={showCustomRange}
+              aria-pressed={activePeriod.presetKey === EARNINGS_PERIOD_KEYS.CUSTOM}
+              onClick={() => setShowCustomRange(prev => !prev)}>
+              <SlidersHorizontal size={15} /> Lọc theo thời gian
             </button>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
-            <Calendar className="w-3.5 h-3.5 text-primary-600 shrink-0" />
-            <span>
-              <strong className="text-ink font-semibold">
-                {activePeriod.currentLabel}
-              </strong>
-              {activePeriod.comparison && (
-                <>
-                  {' · '}so với{' '}
-                  <strong className="text-neutral-700 font-semibold">
-                    {activePeriod.comparison.periodLabel}
-                  </strong>
-                </>
-              )}
-            </span>
-          </div>
-        </div>
+          {showCustomRange && (
+            <div className="pinc-dates">
+              <div className="min-w-0">
+                <label
+                  htmlFor="earnings-from"
+                  className="block text-[11px] font-semibold text-neutral-600 mb-1"
+                >
+                  Từ ngày
+                </label>
+                <DateInputVi
+                  id="earnings-from"
+                  size="sm"
+                  max={toInput || undefined}
+                  value={fromInput}
+                  onChange={(nextIso) => setFromInput(nextIso)}
+                  placeholder="dd/mm/yyyy"
+                />
+              </div>
 
-        {showCustomRange && (
-          <div className="pt-3 border-t border-[#edf3fc] flex flex-col sm:flex-row sm:items-end gap-3">
-            <div className="w-full sm:w-48">
-              <label
-                htmlFor="earnings-from"
-                className="block text-[11px] font-semibold text-neutral-600 mb-1"
-              >
-                Từ ngày
-              </label>
-              <DateInputVi
-                id="earnings-from"
-                max={toInput || undefined}
-                value={fromInput}
-                onChange={(nextIso) => setFromInput(nextIso)}
-                placeholder="dd/mm/yyyy"
-              />
-            </div>
+              <div className="min-w-0">
+                <label
+                  htmlFor="earnings-to"
+                  className="block text-[11px] font-semibold text-neutral-600 mb-1"
+                >
+                  Đến ngày
+                </label>
+                <DateInputVi
+                  id="earnings-to"
+                  size="sm"
+                  popoverAlign="right"
+                  min={fromInput || undefined}
+                  value={toInput}
+                  onChange={(nextIso) => setToInput(nextIso)}
+                  placeholder="dd/mm/yyyy"
+                />
+              </div>
 
-            <div className="w-full sm:w-48">
-              <label
-                htmlFor="earnings-to"
-                className="block text-[11px] font-semibold text-neutral-600 mb-1"
-              >
-                Đến ngày
-              </label>
-              <DateInputVi
-                id="earnings-to"
-                min={fromInput || undefined}
-                value={toInput}
-                onChange={(nextIso) => setToInput(nextIso)}
-                placeholder="dd/mm/yyyy"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button type="submit" variant="primary" size="sm">
-                Áp dụng
-              </Button>
-              {activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.THIS_MONTH && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" variant="primary" size="sm">
+                  Áp dụng
+                </Button>
+                {activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.THIS_MONTH && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleResetToThisMonth}
+                  >
+                    Về tháng này
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={handleResetToThisMonth}
+                  onClick={() => setShowCustomRange(false)}
                 >
-                  Về tháng này
+                  Đóng
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowCustomRange(false)}
-              >
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </form>
-
-      {/* Tổng quan thu nhập + Chỉ số tăng/giảm so với kỳ trước */}
-      {summaryError ? (
-        <div className="nestify-card p-8 text-center space-y-3">
-          <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
-          <p className="text-sm text-neutral-700">{summaryError}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={triggerReload}
-          >
-            Thử lại
-          </Button>
-        </div>
-      ) : summaryLoading || !summary ? (
-        <div className="nestify-card h-44 animate-pulse" />
-      ) : (
-        <>
-          {summary.onHoldCount > 0 && (
-            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-sm text-amber-900">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                <span>
-                  Hiện có{' '}
-                  <strong className="tabular-nums">{summary.onHoldCount}</strong>{' '}
-                  đơn hàng đang tạm giữ đối soát để xử lý khiếu nại.
-                </span>
               </div>
-              <Link
-                to="/provider/bookings"
-                className="text-xs font-semibold text-amber-800 hover:underline shrink-0"
-              >
-                Xem đơn đặt lịch
-              </Link>
             </div>
           )}
+        </form>
 
-          <section className="nestify-card nestify-section-enter overflow-hidden">
-            {/* Dải tóm tắt đối chiếu kỳ hiện tại vs kỳ liền trước (Thu nhập đã chốt) */}
-            <div className="px-5 sm:px-6 py-4 bg-[#f8fbff] border-b border-[#edf3fc] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-neutral-500">
-                  Tổng thu nhập đã chốt đối soát ({activePeriod.currentLabel})
-                </p>
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-display text-2xl font-bold text-ink tabular-nums">
-                    {formatVnd(summary.dueVnd)}
-                  </span>
-                  {activePeriod.from && activePeriod.to && (
-                    <span className="text-xs text-neutral-400 tabular-nums">
-                      ({formatIsoToViDate(activePeriod.from)} –{' '}
-                      {formatIsoToViDate(activePeriod.to)})
-                    </span>
-                  )}
-                </div>
+        {summaryError ? (
+          <div role="alert" className="np-empty">
+            <AlertCircle className="text-red-500" />
+            {summaryError}
+            <button className="np-link" onClick={triggerReload}>Thử lại</button>
+          </div>
+        ) : summaryLoading || !summary ? (
+          <div className="pinc-loading animate-pulse" role="status" aria-label="Đang tải tổng quan thu nhập" />
+        ) : (
+          <>
+            <div className="pinc-total">
+              <div>
+                <h2 className="text-xs font-semibold text-neutral-600">Tổng thu nhập đã chốt đối soát</h2>
+                <strong className="font-display text-2xl font-bold text-ink">{formatVnd(summary.dueVnd)}</strong>
               </div>
-
-              {hasComparison && dueDelta && (
-                <div className="sm:text-right">
-                  <PeriodDeltaBadge
-                    delta={dueDelta}
-                    shortRef={activePeriod.comparison.shortRef}
-                  />
-                </div>
-              )}
+              <div className="pinc-period">
+                <p className="flex items-center gap-1.5">
+                  <Calendar size={14} />
+                  <strong>{activePeriod.currentLabel}</strong>
+                  {activePeriod.comparison && <span>so với {activePeriod.comparison.periodLabel}</span>}
+                </p>
+                {activePeriod.from && activePeriod.to && activePeriod.presetKey !== EARNINGS_PERIOD_KEYS.CUSTOM && (
+                  <p>{formatIsoToViDate(activePeriod.from)} – {formatIsoToViDate(activePeriod.to)}</p>
+                )}
+              </div>
+              {hasComparison && <PeriodDeltaBadge delta={dueDelta} shortRef={activePeriod.comparison.shortRef} />}
             </div>
 
-            {/* 4 cột chỉ số chi tiết kèm % tăng/giảm theo kỳ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#edf3fc]">
+            <div className="pinc-metrics">
               {[
                 {
                   label: 'Đã thực nhận',
@@ -941,12 +752,12 @@ export const ProviderEarningsPage = () => {
                   shortRef: activePeriod.comparison?.shortRef,
                 },
               ].map((card) => (
-                <div key={card.label} className="p-5 sm:p-6 space-y-2">
+                <div key={card.label} className="pinc-metric">
                   <p className="text-xs font-medium text-neutral-500">
                     {card.label}
                   </p>
                   <p
-                    className={`font-display text-2xl font-bold tabular-nums ${card.tone}`}
+                    className={`font-display text-[21px] font-bold tabular-nums ${card.tone}`}
                   >
                     {card.value}
                   </p>
@@ -957,117 +768,62 @@ export const ProviderEarningsPage = () => {
                       shortRef={card.shortRef}
                     />
                   ) : card.staticNote ? (
-                    <p className="text-[11px] text-neutral-400 pt-0.5">
+                    <p className="text-[11px] text-[#617591] pt-0.5">
                       {card.staticNote}
                     </p>
                   ) : (
-                    <p className="text-[11px] text-neutral-400 pt-0.5">
-                      Tổng hợp toàn thời gian
+                    <p className="text-[11px] text-[#617591] pt-0.5">
+                      {activePeriod.presetKey === EARNINGS_PERIOD_KEYS.ALL_TIME
+                        ? 'Tổng hợp toàn thời gian' : 'Chưa có dữ liệu so sánh'}
                     </p>
                   )}
                 </div>
               ))}
             </div>
-          </section>
-        </>
-      )}
-
-      {/* Tabs Đơn đã chốt & Lịch sử nhận tiền */}
-      <section className="space-y-4 nestify-section-enter" style={{ animationDelay: '60ms' }}>
-        <div className="flex items-center gap-1 border-b border-[#e1ebf7]">
-          <button
-            type="button"
-            onClick={() => setActiveTab('bookings')}
-            className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
-              activeTab === 'bookings'
-                ? 'border-primary-600 text-primary-700 font-bold'
-                : 'border-transparent text-neutral-600 font-medium hover:text-ink'
-            }`}
-          >
-            Đơn đã chốt
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('payouts')}
-            className={`px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
-              activeTab === 'payouts'
-                ? 'border-primary-600 text-primary-700 font-bold'
-                : 'border-transparent text-neutral-600 font-medium hover:text-ink'
-            }`}
-          >
-            Lịch sử nhận tiền
-          </button>
-        </div>
-
-        {activeTab === 'bookings' ? (
-          <DataTable
-            columns={bookingColumns}
-            data={bookingsPage.items}
-            rowKey="bookingId"
-            isLoading={bookingsLoading}
-            error={bookingsError}
-            onRetry={triggerReload}
-            emptyTitle="Chưa có đơn hàng nào đã chốt đối soát"
-            emptyDescription="Thu nhập của các đơn hoàn thành sau khi được chốt đối soát sẽ hiển thị tại đây."
-            pagination={
-              bookingsPage.totalElements > 0
-                ? {
-                    page: bookingsPage.page,
-                    size: bookingsPage.size,
-                    totalElements: bookingsPage.totalElements,
-                    totalPages: Math.max(1, bookingsPage.totalPages),
-                  }
-                : null
-            }
-            onPageChange={(nextPage) => setCurrentPage(nextPage)}
-          />
-        ) : (
-          <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PAYOUT_FILTER_TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    setPayoutStatus(tab.key)
-                    setPayoutPage(0)
-                  }}
-                  className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    payoutStatus === tab.key
-                      ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                      : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <DataTable
-              columns={payoutColumns}
-              data={payoutData.items}
-              rowKey="id"
-              isLoading={payoutLoading}
-              error={payoutError}
-              onRetry={triggerReload}
-              emptyTitle="Chưa có giao dịch nhận tiền nào"
-              emptyDescription="Các lần nền tảng chuyển khoản chi trả cho bạn sẽ hiển thị tại đây."
-              pagination={
-                payoutData.totalElements > 0
-                  ? {
-                      page: payoutData.page,
-                      size: payoutData.size,
-                      totalElements: payoutData.totalElements,
-                      totalPages: Math.max(1, payoutData.totalPages),
-                    }
-                  : null
-              }
-              onPageChange={(nextPage) => setPayoutPage(nextPage)}
-            />
-          </div>
+          </>
         )}
       </section>
-    </div>
+
+      <section className="np-box pinc-orders" aria-label="Đơn đã chốt">
+        <header className="pinc-orders-header">
+          <h2 className="font-semibold text-ink">Đơn đã chốt</h2>
+          {!summaryLoading && !summaryError && summary?.onHoldCount > 0 && (
+            <div className="pinc-hold">
+              <AlertTriangle size={15} />
+              <span>{summary.onHoldCount} đơn tạm giữ đối soát để xử lý khiếu nại</span>
+              <Link to="/provider/bookings" className="font-semibold hover:underline">Xem đơn đặt lịch</Link>
+            </div>
+          )}
+        </header>
+        <DataTable
+          className="pinc-table"
+          columns={bookingColumns}
+          data={bookingsPage.items}
+          rowKey="bookingId"
+          isLoading={bookingsLoading}
+          error={bookingsError}
+          onRetry={triggerReload}
+          emptyTitle="Chưa có đơn hàng nào đã chốt đối soát"
+        />
+        {!bookingsLoading && !bookingsError && bookingsPage.totalPages > 1 && (
+          <ProviderPagination data={bookingsPage} unit="đơn" label="Phân trang đơn đã chốt"
+            onPageChange={setCurrentPage} />
+        )}
+      </section>
+
+      {historyOpen && (
+        <PayoutHistoryDrawer
+          data={payoutData}
+          loading={payoutLoading}
+          error={payoutError}
+          status={payoutStatus}
+          onFilter={status => { setPayoutStatus(status); setPayoutPage(0) }}
+          onPageChange={setPayoutPage}
+          onRetry={triggerReload}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
+    </main>
   )
 }
 

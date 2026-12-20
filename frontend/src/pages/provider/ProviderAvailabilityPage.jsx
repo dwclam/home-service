@@ -10,9 +10,6 @@ import {
   Lock,
   Clock,
   CheckCircle2,
-  Briefcase,
-  CalendarCheck2,
-  Wallet,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -34,6 +31,7 @@ import {
   BOOKING_STATUS,
 } from '../../constants/status'
 import { Button } from '../../components/ui/Button'
+import { ProviderPageHeading } from '../../features/provider/components/ProviderPageHeading'
 import { AvailabilityFormModal } from '../../features/provider/components/AvailabilityFormModal'
 import {
   BookingHoverCard,
@@ -52,6 +50,7 @@ import {
   getBookingTimelineTheme,
   subtractBusyIntervals,
 } from '../../features/provider/utils/availabilityTimeline'
+import '../../features/provider/availability.css'
 
 const DAYS_IN_MATRIX = 7
 const DEFAULT_START_HOUR = 6
@@ -865,215 +864,99 @@ export const ProviderAvailabilityPage = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 font-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 nestify-section-enter">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-            Lịch làm việc
-          </h1>
-          <p className="text-sm text-neutral-500">
-            Ca đến làm đã cọc sẽ tự động chèn vào lịch rảnh để đánh dấu bận. Di chuột vào từng ca để xem nhanh thông tin đơn hoặc bấm để xử lý.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+    <main className="np-main pav-page">
+      <ProviderPageHeading title="Lịch làm việc" now={new Date(nowMs)}>
+        <div className="pav-actions">
           <Button
             variant="secondary"
-            size="md"
             isLoading={isBatchCreating}
             onClick={handleQuickBatchNext3Days}
-            leftIcon={<CalendarRange className="w-4 h-4" />}
+            leftIcon={<CalendarRange size={16} />}
           >
             Mở nhanh 3 ngày tới
           </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => handleOpenCreate()}
-            leftIcon={<Plus className="w-4 h-4" />}
-          >
+          <Button onClick={() => handleOpenCreate()} leftIcon={<Plus size={16} />}>
             Thêm khung lịch
           </Button>
         </div>
-      </div>
+      </ProviderPageHeading>
 
-      {/* Thanh thống kê nhanh 7 ngày đang xem */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 nestify-section-enter">
-        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
-            <CalendarCheck2 className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-neutral-500">
-              Giờ rảnh còn nhận việc
-            </p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="font-display text-lg font-bold text-ink tabular-nums">
-                {formatMinutesCompactVi(weekStats.totalRemainingFreeMinutes)}
-              </span>
-              <span className="text-xs text-neutral-400 tabular-nums truncate">
-                từ {weekStats.openSlotsCount} khung đã mở
-              </span>
-            </div>
-          </div>
+      <dl className="np-summary pav-summary" aria-label="Thống kê 7 ngày đang xem">
+        <div>
+          <dt>Giờ rảnh còn nhận việc</dt>
+          <dd>
+            <strong>{formatMinutesCompactVi(weekStats.totalRemainingFreeMinutes)}</strong>
+            <span>{weekStats.openSlotsCount} khung đã mở</span>
+          </dd>
         </div>
-
-        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center shrink-0">
-            <Briefcase className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-neutral-500">
-              Lịch đến làm trong tuần
-            </p>
-            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-              <span className="font-display text-lg font-bold text-ink tabular-nums">
-                {weekStats.totalBookingsCount} ca
-              </span>
-              {weekStats.totalBookedMinutes > 0 && (
-                <span className="text-xs text-neutral-500 tabular-nums">
-                  ({formatMinutesCompactVi(weekStats.totalBookedMinutes)})
-                </span>
-              )}
-              {weekStats.inProgressCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                  {weekStats.inProgressCount} đang làm
-                </span>
-              )}
-            </div>
-          </div>
+        <div>
+          <dt>Lịch đến làm trong tuần</dt>
+          <dd>
+            <strong>{weekStats.totalBookingsCount} ca</strong>
+            {weekStats.totalBookedMinutes > 0 && (
+              <span>{formatMinutesCompactVi(weekStats.totalBookedMinutes)}</span>
+            )}
+            {weekStats.inProgressCount > 0 && (
+              <span className="text-amber-700">· {weekStats.inProgressCount} đang làm</span>
+            )}
+          </dd>
         </div>
-
-        <div className="rounded-xl bg-white border border-[#dce7f5] px-4 py-3.5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-primary-50 border border-primary-200/80 text-primary-600 flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-neutral-500">
-              Giá trị đơn trong tuần
-            </p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="font-display text-lg font-bold text-ink tabular-nums">
-                {formatVndShort(weekStats.totalRevenueVnd)}
-              </span>
-              {weekStats.completedCount > 0 && (
-                <span className="text-xs text-neutral-400 tabular-nums">
-                  · {weekStats.completedCount} đã xong
-                </span>
-              )}
-            </div>
-          </div>
+        <div>
+          <dt>Giá trị đơn trong tuần</dt>
+          <dd>
+            <strong>{formatVndShort(weekStats.totalRevenueVnd)}</strong>
+            {weekStats.completedCount > 0 && <span>{weekStats.completedCount} đã xong</span>}
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      {/* Khung Ma trận Lịch Làm Việc 1 Làn Hợp Nhất */}
-      <section className="rounded-xl bg-white border border-[#dce7f5] shadow-sm nestify-section-enter overflow-hidden">
-        {/* Thanh công cụ điều hướng tuần & bộ lọc */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#edf3fc] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center rounded-lg border border-[#dce7f5] bg-white overflow-hidden shadow-2xs">
+      <section className="np-box grow" aria-label="Lịch làm việc 7 ngày">
+        <div className="pav-toolbar">
+          <div className="pav-filters" role="group" aria-label="Lọc lịch theo trạng thái">
+            {STATE_FILTERS.map(({ key, label }) => (
               <button
+                key={key}
                 type="button"
-                onClick={() => handleShiftWeek(-DAYS_IN_MATRIX)}
-                aria-label="7 ngày trước"
-                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer"
+                aria-pressed={stateFilter === key}
+                onClick={() => handleStateTabChange(key)}
               >
-                <ChevronLeft className="w-4 h-4" />
+                {label}
               </button>
-              <button
-                type="button"
-                onClick={handleGoToday}
-                className={`h-8 px-3 border-x border-[#dce7f5] text-xs font-semibold transition-colors cursor-pointer ${
-                  dayOffset === 0
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-neutral-700 hover:bg-[#f4f8ff] hover:text-primary-700'
-                }`}
-              >
+            ))}
+          </div>
+
+          <div className="pav-range">
+            <div className="np-period">
+              <button type="button" className="np-icon" aria-label="7 ngày trước"
+                onClick={() => handleShiftWeek(-DAYS_IN_MATRIX)}>
+                <ChevronLeft size={17} />
+              </button>
+              <button type="button" className="np-when" onClick={handleGoToday}
+                aria-current={dayOffset === 0 ? 'date' : undefined}>
                 Hôm nay
               </button>
-              <button
-                type="button"
-                onClick={() => handleShiftWeek(DAYS_IN_MATRIX)}
-                aria-label="7 ngày tới"
-                className="h-8 w-8 flex items-center justify-center text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
+              <button type="button" className="np-icon" aria-label="7 ngày tới"
+                onClick={() => handleShiftWeek(DAYS_IN_MATRIX)}>
+                <ChevronRight size={17} />
               </button>
             </div>
-
-            <span className="text-sm font-bold text-ink tabular-nums px-1">
-              {rangeLabel}
-            </span>
-
-            <button
-              type="button"
-              onClick={triggerReload}
-              disabled={isLoading}
-              aria-label="Tải lại lịch"
-              title="Tải lại dữ liệu"
-              className="h-8 w-8 rounded-lg border border-[#dce7f5] bg-white flex items-center justify-center text-neutral-500 hover:bg-[#f4f8ff] hover:text-primary-700 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
-              />
+            <span className="font-semibold text-ink" aria-live="polite">{rangeLabel}</span>
+            <button type="button" className="np-icon" onClick={triggerReload}
+              disabled={isLoading} aria-label="Tải lại lịch" title="Tải lại lịch">
+              <RefreshCw size={15} className={isLoading ? 'animate-spin' : ''} />
             </button>
-          </div>
-
-          {/* Bộ lọc trạng thái */}
-          <div className="inline-flex items-center gap-1 bg-[#f0f6ff] border border-[#dce7f5] p-1 rounded-lg self-start lg:self-auto">
-            {STATE_FILTERS.map((tab) => {
-              const active = stateFilter === tab.key
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => handleStateTabChange(tab.key)}
-                  className={`h-7 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-primary-600 text-white shadow-xs'
-                      : 'text-neutral-600 hover:text-primary-700 hover:bg-white/60'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
           </div>
         </div>
 
-        {/* Thanh chú giải màu sắc rõ ràng theo trạng thái */}
-        <div className="px-4 sm:px-5 py-2.5 border-b border-neutral-100 bg-neutral-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[4px] bg-emerald-100 border border-emerald-400" />
-              <span>Lịch rảnh còn trống</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-3 h-3 rounded-[4px] bg-neutral-100 border border-neutral-400"
-                style={BLOCKED_STRIPE_STYLE}
-              />
-              <span>Khóa lịch</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[4px] bg-rose-600" />
-              <span>Sắp đến làm (Đã cọc)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[4px] bg-amber-500" />
-              <span>Đang thực hiện</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[4px] bg-slate-600" />
-              <span>Đã hoàn thành</span>
-            </span>
-          </div>
-
-          <span className="hidden md:inline text-[11px] text-neutral-400">
-            Bấm vào ô giờ trống để thêm nhanh khung lịch
-          </span>
+        <div className="pav-legend">
+          <ul aria-label="Chú giải lịch">
+            <li><span className="bg-emerald-100 border border-emerald-400" />Lịch rảnh</li>
+            <li><span className="bg-neutral-100 border border-neutral-400" style={BLOCKED_STRIPE_STYLE} />Khóa lịch</li>
+            <li><span className="bg-rose-600" />Sắp đến làm (đã cọc)</li>
+            <li><span className="bg-amber-500" />Đang thực hiện</li>
+            <li><span className="bg-slate-600" />Đã hoàn thành</li>
+          </ul>
+          <p>Chọn ô trống để thêm lịch, chọn ca để xem chi tiết.</p>
         </div>
 
         {/* Trạng thái lỗi hoặc Ma trận Timeline */}
@@ -1086,11 +969,11 @@ export const ProviderAvailabilityPage = () => {
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[920px]">
+          <div className="flex flex-col grow overflow-x-auto">
+            <div className="flex flex-col grow min-w-[920px]">
               {/* Trục giờ (X-Axis Header) */}
-              <div className="flex border-b border-neutral-200 bg-neutral-50/95">
-                <div className="w-44 sm:w-48 shrink-0 sticky left-0 z-20 bg-neutral-50 border-r border-neutral-200 px-4 py-2.5 flex items-center">
+              <div className="pav-hours flex border-b border-neutral-200 bg-neutral-50/95">
+                <div className="pav-day-column sticky left-0 z-20 bg-neutral-50 border-r border-neutral-200 px-4 flex items-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
                     Ngày / Khung giờ
                   </span>
@@ -1105,7 +988,7 @@ export const ProviderAvailabilityPage = () => {
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className={`px-1.5 py-2.5 text-[11px] tabular-nums border-r last:border-r-0 ${
+                      className={`px-1.5 text-[11px] leading-4 tabular-nums border-r last:border-r-0 ${
                         hour === 12
                           ? 'border-neutral-200 bg-primary-50/35 text-primary-700 font-bold'
                           : 'border-neutral-100 text-neutral-500 font-medium'
@@ -1119,10 +1002,10 @@ export const ProviderAvailabilityPage = () => {
 
               {/* Các dòng ngày (Y-Axis Resource Rows) */}
               {isLoading ? (
-                <div className="divide-y divide-neutral-100">
+                <div className="pav-days divide-y divide-neutral-100">
                   {Array.from({ length: DAYS_IN_MATRIX }).map((_, idx) => (
-                    <div key={idx} className="flex h-[78px] animate-pulse">
-                      <div className="w-44 sm:w-48 shrink-0 border-r border-neutral-200 p-3.5 flex items-center gap-3">
+                    <div key={idx} className="flex animate-pulse">
+                      <div className="pav-day-column border-r border-neutral-200 px-3.5 flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-neutral-200/80 shrink-0" />
                         <div className="space-y-2 flex-1">
                           <div className="h-3.5 w-20 bg-neutral-200 rounded" />
@@ -1137,7 +1020,7 @@ export const ProviderAvailabilityPage = () => {
                   ))}
                 </div>
               ) : (
-                <div className="divide-y divide-neutral-200/75">
+                <div className="pav-days divide-y divide-neutral-200/75">
                   {rowsData.map(
                     ({
                       day,
@@ -1161,16 +1044,16 @@ export const ProviderAvailabilityPage = () => {
                         >
                           {/* Cột ngày cố định bên trái */}
                           <div
-                            className={`w-44 sm:w-48 shrink-0 sticky left-0 z-20 border-r border-neutral-200 px-3.5 py-2.5 flex items-center justify-between gap-2 ${
+                            className={`pav-day-column sticky left-0 z-20 border-r border-neutral-200 px-1.5 sm:px-2.5 flex items-center justify-between gap-1 ${
                               day.isToday
                                 ? 'bg-[#f4f8ff] border-l-[3px] border-l-primary-600'
                                 : 'bg-white'
                             }`}
                           >
-                            <div className="min-w-0 flex items-center gap-2.5">
+                            <div className="min-w-0 flex items-center gap-1.5 sm:gap-2">
                               {/* Ô số ngày nổi bật */}
                               <div
-                                className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 tabular-nums border ${
+                                className={`w-8 sm:w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 tabular-nums border ${
                                   day.isToday
                                     ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
                                     : isPastDay
@@ -1191,7 +1074,7 @@ export const ProviderAvailabilityPage = () => {
                               </div>
 
                               {/* Thứ & Tóm tắt giờ trống / ca làm */}
-                              <div className="min-w-0 space-y-0.5">
+                              <div className="pav-day-info min-w-0">
                                 <div className="flex items-center gap-1">
                                   <span
                                     className={`text-xs font-bold truncate ${
@@ -1217,7 +1100,7 @@ export const ProviderAvailabilityPage = () => {
                                 </p>
 
                                 {dayBookingsAllCount > 0 && (
-                                  <span className="inline-flex items-center gap-1 rounded bg-rose-50 border border-rose-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 tabular-nums">
+                                  <span className="flex w-fit items-center gap-1 rounded bg-rose-50 border border-rose-200/80 px-1 text-[10px] font-semibold text-rose-700 tabular-nums">
                                     <Clock className="w-2.5 h-2.5 shrink-0" />
                                     <span>
                                       {dayBookingsAllCount} ca ·{' '}
@@ -1249,7 +1132,7 @@ export const ProviderAvailabilityPage = () => {
                           </div>
 
                           {/* Làn thời gian hợp nhất 1 tầng (Single Unified Track) */}
-                          <div className="flex-1 min-w-0 relative h-[68px]">
+                          <div className="flex-1 min-w-0 relative">
                             {/* Lưới ô giờ nền có thể bấm để tạo ca nhanh */}
                             <div
                               className="absolute inset-0 grid"
@@ -1362,7 +1245,7 @@ export const ProviderAvailabilityPage = () => {
                                       width: `calc(${widthPct}% - 4px)`,
                                       ...(isAvailable ? {} : BLOCKED_STRIPE_STYLE),
                                     }}
-                                    className={`absolute top-2 bottom-2 z-10 rounded-lg border flex items-center justify-center overflow-hidden transition-all cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                                    className={`absolute inset-y-[10%] z-10 rounded-lg border flex items-center justify-center overflow-hidden transition-all cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                                       isAvailable
                                         ? 'bg-emerald-50/90 hover:bg-emerald-100/95 border-emerald-300/85 border-l-[3px] border-l-emerald-500 text-emerald-800 shadow-[0_1px_2px_rgba(16,185,129,0.06)]'
                                         : 'bg-neutral-100/95 hover:bg-neutral-200/80 border-neutral-300 border-l-[3px] border-l-neutral-400 text-neutral-600'
@@ -1436,7 +1319,7 @@ export const ProviderAvailabilityPage = () => {
                                       left: `calc(${leftPct}% + 2px)`,
                                       width: `calc(${widthPct}% - 4px)`,
                                     }}
-                                    className={`absolute top-2 bottom-2 z-20 hover:z-30 rounded-lg border overflow-hidden transition-all duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-500 flex items-center ${
+                                    className={`absolute inset-y-[10%] z-20 hover:z-30 rounded-lg border overflow-hidden transition-all duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary-500 flex items-center ${
                                       showServiceTitle
                                         ? 'px-2.5 justify-start text-left'
                                         : 'px-1 justify-center'
@@ -1492,7 +1375,7 @@ export const ProviderAvailabilityPage = () => {
                                 className="absolute top-0 bottom-0 z-30 pointer-events-none"
                                 style={{ left: `${nowIndicator.leftPct}%` }}
                               >
-                                <span className="absolute -top-0.5 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-primary-600 text-[9px] font-bold text-white tabular-nums shadow-xs">
+                                <span className="absolute -top-1 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-primary-600 text-[9px] leading-3 font-bold text-white tabular-nums shadow-xs">
                                   {nowIndicator.timeLabel}
                                 </span>
                                 <span className="block w-[2px] h-full bg-primary-600/85 -translate-x-[1px]" />
@@ -1567,7 +1450,7 @@ export const ProviderAvailabilityPage = () => {
           setServiceActionTarget({ booking: target, mode: 'COMPLETE' })
         }
       />
-    </div>
+    </main>
   )
 }
 

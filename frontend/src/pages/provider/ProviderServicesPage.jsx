@@ -1,17 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  Plus,
-  Search,
-  Edit3,
-  Archive,
-  Send,
-  Clock,
-  Image as ImageIcon,
-  Trash2,
-  AlertTriangle,
-  X,
-} from 'lucide-react'
+import { AlertTriangle, CircleAlert, Plus, Search, SearchX, Trash2, Wrench, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import {
@@ -24,28 +13,50 @@ import {
   deleteProviderService,
 } from '../../features/catalog/api'
 import { SERVICE_STATUS, SERVICE_STATUS_CONFIG } from '../../constants/status'
-import { DataTable } from '../../components/ui/DataTable'
-import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
 import { ServiceFormModal } from '../../features/catalog/components/ServiceFormModal'
+import { ProviderPageHeading } from '../../features/provider/components/ProviderPageHeading'
+import { ProviderPagination } from '../../features/provider/components/ProviderPagination'
+import { ServiceTable } from '../../features/provider/services/ServiceTable'
+import '../../features/provider/services/services.css'
 
-const STATUS_TABS = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: SERVICE_STATUS.PUBLISHED, label: 'Đang công khai' },
-  { key: SERVICE_STATUS.DRAFT, label: 'Bản nháp' },
-  { key: SERVICE_STATUS.ARCHIVED, label: 'Đã lưu trữ' },
-]
+const PAGE_SIZE = 6
+const STATUS_TABS = ['ALL', SERVICE_STATUS.PUBLISHED, SERVICE_STATUS.DRAFT, SERVICE_STATUS.ARCHIVED]
+const feedback = { id: 'provider-service-action', position: 'top-center' }
 
-const formatVnd = (amount) =>
-  new Intl.NumberFormat('vi-VN').format(Number(amount || 0)) + ' đ'
+function ServiceToolbar({ status, onStatusChange, keyword, onSearch }) {
+  return (
+    <div className="psv-toolbar">
+      <div className="psv-tabs" role="group" aria-label="Trạng thái gói dịch vụ">
+        {STATUS_TABS.map(key => (
+          <button key={key} aria-pressed={status === key} onClick={() => onStatusChange(key)}>
+            {key === 'ALL' ? 'Tất cả' : SERVICE_STATUS_CONFIG[key].label}
+          </button>
+        ))}
+      </div>
+      <div className="psv-search">
+        <Search size={17} />
+        <input
+          aria-label="Tìm theo tên gói hoặc danh mục trên trang này"
+          placeholder="Tìm tên gói, danh mục trên trang này"
+          value={keyword}
+          onChange={event => onSearch(event.target.value)}
+        />
+        {keyword && (
+          <button aria-label="Xóa từ khóa" onClick={() => onSearch('')}><X size={15} /></button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export const ProviderServicesPage = () => {
+  const [now, setNow] = useState(() => new Date())
   const [categories, setCategories] = useState([])
   const [pageData, setPageData] = useState({
     items: [],
     page: 0,
-    size: 6,
+    size: PAGE_SIZE,
     totalElements: 0,
     totalPages: 1,
   })
@@ -56,10 +67,14 @@ export const ProviderServicesPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingService, setEditingService] = useState(null)
+  const [form, setForm] = useState(null)
   const [deletingService, setDeletingService] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -86,7 +101,7 @@ export const ProviderServicesPage = () => {
       try {
         const res = await getMyServicesPage({
           page: currentPage,
-          size: 6,
+          size: PAGE_SIZE,
           status: statusFilter,
           keyword,
         })
@@ -121,29 +136,19 @@ export const ProviderServicesPage = () => {
     setReloadTick((prev) => prev + 1)
   }
 
-  const handleStatusTabChange = (nextStatus) => {
+  const changeFilters = (status, query) => {
+    if (status === statusFilter && query === keyword && currentPage === 0) return
     setIsLoading(true)
-    setStatusFilter(nextStatus)
+    setStatusFilter(status)
+    setKeyword(query)
     setCurrentPage(0)
   }
 
-  const handleKeywordChange = (e) => {
-    setIsLoading(true)
-    setKeyword(e.target.value)
-    setCurrentPage(0)
-  }
-
-  const handleOpenCreate = () => {
-    setEditingService(null)
-    setModalOpen(true)
-  }
-
-  const handleOpenEdit = (service) => {
-    setEditingService(service)
-    setModalOpen(true)
-  }
+  const handleOpenCreate = () => setForm({ service: null })
+  const handleOpenEdit = (service) => setForm({ service })
 
   const handleSaveService = async (formValues) => {
+    const editingService = form.service
     try {
       if (editingService?.id) {
         await updateProviderService(
@@ -151,19 +156,19 @@ export const ProviderServicesPage = () => {
           formValues,
           editingService.status
         )
-        toast.success('Đã cập nhật gói dịch vụ.')
+        toast.success('Đã cập nhật gói dịch vụ.', feedback)
       } else {
         await createProviderService(formValues)
-        toast.success('Đã tạo gói dịch vụ mới.')
+        toast.success('Đã tạo gói dịch vụ mới.', feedback)
       }
-      setModalOpen(false)
-      setEditingService(null)
+      setForm(null)
       triggerReload(currentPage)
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Lưu gói dịch vụ thất bại.'
+          'Lưu gói dịch vụ thất bại.',
+        feedback
       )
     }
   }
@@ -178,20 +183,18 @@ export const ProviderServicesPage = () => {
       toast.success(
         nextStatus === SERVICE_STATUS.PUBLISHED
           ? 'Đã đăng công khai gói dịch vụ.'
-          : 'Đã lưu trữ gói dịch vụ.'
+          : 'Đã lưu trữ gói dịch vụ.',
+        feedback
       )
       triggerReload(currentPage)
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Không thể chuyển trạng thái gói dịch vụ.'
+          'Không thể chuyển trạng thái gói dịch vụ.',
+        feedback
       )
     }
-  }
-
-  const handleOpenDelete = (service) => {
-    setDeletingService(service)
   }
 
   const handleCloseDelete = () => {
@@ -204,7 +207,7 @@ export const ProviderServicesPage = () => {
     setIsDeleting(true)
     try {
       await deleteProviderService(deletingService.id)
-      toast.success('Đã xóa gói dịch vụ.')
+      toast.success('Đã xóa gói dịch vụ.', feedback)
       const nextPage =
         pageData.items.length === 1 && currentPage > 0
           ? currentPage - 1
@@ -215,211 +218,90 @@ export const ProviderServicesPage = () => {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Không thể xóa gói dịch vụ.'
+          'Không thể xóa gói dịch vụ.',
+        feedback
       )
     } finally {
       setIsDeleting(false)
     }
   }
 
-  const columns = [
-    {
-      key: 'title',
-      title: 'Gói dịch vụ',
-      render: (row) => {
-        const coverImg = row.thumbnailUrl || row.images?.[0]?.imageUrl
-        return (
-          <div className="flex items-center gap-3 max-w-md">
-            {coverImg ? (
-              <img
-                src={coverImg}
-                alt={row.title}
-                className="w-11 h-11 rounded-xl object-cover border border-[#dce7f5] shrink-0 bg-white"
-              />
-            ) : (
-              <div className="nestify-icon-tile w-11 h-11 flex items-center justify-center shrink-0">
-                <ImageIcon className="w-5 h-5" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="font-semibold text-ink line-clamp-1">{row.title}</p>
-              <p className="text-xs font-medium text-primary-600 line-clamp-1 mt-0.5">
-                {row.categoryName || 'Danh mục dịch vụ'}
-              </p>
-            </div>
-          </div>
-        )
-      },
-    },
-    {
-      key: 'basePriceVnd',
-      title: 'Giá niêm yết',
-      align: 'right',
-      render: (row) => (
-        <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
-          {formatVnd(row.basePriceVnd)}
-        </span>
-      ),
-    },
-    {
-      key: 'durationMinutes',
-      title: 'Thời lượng',
-      align: 'center',
-      render: (row) => (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 tabular-nums">
-          <Clock className="w-3.5 h-3.5 text-primary-500/75" />
-          {row.durationMinutes} phút
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      title: 'Trạng thái',
-      render: (row) => (
-        <StatusBadge status={row.status} configMap={SERVICE_STATUS_CONFIG} />
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Thao tác',
-      align: 'right',
-      render: (row) => (
-        <div className="inline-flex items-center justify-end gap-1.5">
-          {row.status !== SERVICE_STATUS.PUBLISHED && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                handleQuickStatusChange(row, SERVICE_STATUS.PUBLISHED)
-              }
-              leftIcon={<Send className="w-3.5 h-3.5 text-primary-600" />}
-            >
-              Công khai
-            </Button>
-          )}
+  const search = keyword.trim()
+  const filtered = statusFilter !== 'ALL' || search
 
-          {row.status !== SERVICE_STATUS.ARCHIVED && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                handleQuickStatusChange(row, SERVICE_STATUS.ARCHIVED)
-              }
-              leftIcon={<Archive className="w-3.5 h-3.5 text-neutral-500" />}
-            >
-              Lưu trữ
-            </Button>
-          )}
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleOpenEdit(row)}
-            leftIcon={<Edit3 className="w-3.5 h-3.5" />}
-          >
-            Sửa
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleOpenDelete(row)}
-            className="!text-red-600 !border-red-200 hover:!bg-red-50 hover:!border-red-300 active:!bg-red-100"
-            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-          >
-            Xóa
-          </Button>
+  function renderResults() {
+    if (isLoading) return <div className="np-empty" role="status">Đang tải gói dịch vụ…</div>
+    if (error) {
+      return (
+        <div className="np-empty" role="alert">
+          <CircleAlert />
+          {error}
+          <button className="np-link" onClick={() => triggerReload()}>Thử lại</button>
         </div>
-      ),
-    },
-  ]
+      )
+    }
+    if (!pageData.items.length) {
+      return (
+        <div className="np-empty" role="status">
+          {filtered ? <SearchX /> : <Wrench />}
+          <strong>{search && pageData.totalPages > 1 ? 'Không tìm thấy gói trên trang này'
+            : filtered ? 'Không có gói dịch vụ phù hợp' : 'Chưa có gói dịch vụ nào'}</strong>
+          {filtered ? (
+            <button className="np-link" onClick={() => changeFilters('ALL', '')}>Đặt lại bộ lọc</button>
+          ) : (
+            <button className="np-link" onClick={handleOpenCreate}>Tạo gói dịch vụ</button>
+          )}
+        </div>
+      )
+    }
+    return (
+      <ServiceTable
+        items={pageData.items}
+        onEdit={handleOpenEdit}
+        onStatusChange={handleQuickStatusChange}
+        onDelete={setDeletingService}
+      />
+    )
+  }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 nestify-section-enter">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink">
-            Gói dịch vụ
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Tạo mới, chỉnh giá, cập nhật ảnh minh họa và bật công khai các gói dịch vụ của cơ sở.
-          </p>
-        </div>
+    <main className="np-main psv-page">
+      <ProviderPageHeading title="Gói dịch vụ" now={now}>
+        <button className="np-button bg-[#1163ed] text-white border-transparent hover:bg-[#0753cd]"
+          aria-label="Thêm gói dịch vụ" onClick={handleOpenCreate}>
+          <Plus size={17} /><span>Thêm gói dịch vụ</span>
+        </button>
+      </ProviderPageHeading>
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleOpenCreate}
-          leftIcon={<Plus className="w-4 h-4" />}
-        >
-          Thêm gói dịch vụ
-        </Button>
-      </div>
-
-      <div className="nestify-card nestify-section-enter p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const active = statusFilter === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleStatusTabChange(tab.key)}
-                className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors duration-150 shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-primary-600 text-white shadow-[0_6px_14px_-6px_rgba(17,99,237,0.45)]'
-                    : 'bg-white border border-[#dce7f5] text-neutral-600 hover:bg-[#f4f8ff] hover:text-primary-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="w-full md:w-72">
-          <Input
-            placeholder="Tìm theo tên gói hoặc danh mục..."
-            value={keyword}
-            onChange={handleKeywordChange}
-            leftIcon={<Search className="w-4 h-4" />}
-          />
-        </div>
-      </div>
-
-      <div className="nestify-section-enter" style={{ animationDelay: '50ms' }}>
-        <DataTable
-          columns={columns}
-          data={pageData.items}
-          isLoading={isLoading}
-          error={error}
-          onRetry={() => triggerReload(currentPage)}
-          emptyTitle="Chưa có gói dịch vụ nào"
-          emptyAction={
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenCreate}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Tạo gói dịch vụ
-            </Button>
-          }
-          pagination={pageData}
-          onPageChange={(nextPage) => triggerReload(nextPage)}
+      <section className="np-box" aria-label="Danh sách gói dịch vụ">
+        <ServiceToolbar
+          status={statusFilter}
+          keyword={keyword}
+          onStatusChange={status => changeFilters(status, keyword)}
+          onSearch={query => changeFilters(statusFilter, query)}
         />
-      </div>
+        <div className="psv-body" style={{ '--page-size': PAGE_SIZE }} aria-busy={isLoading}>
+          {renderResults()}
+        </div>
+        {!isLoading && !error && (
+          <ProviderPagination
+            data={pageData}
+            search={search}
+            unit="gói dịch vụ"
+            label="Phân trang gói dịch vụ"
+            onPageChange={triggerReload}
+          />
+        )}
+      </section>
 
-      <ServiceFormModal
-        isOpen={modalOpen}
-        onClose={() => {
-          setModalOpen(false)
-          setEditingService(null)
-        }}
-        onSubmitService={handleSaveService}
-        initialData={editingService}
-        categories={categories}
-      />
+      {form && (
+        <ServiceFormModal
+          onClose={() => setForm(null)}
+          onSubmitService={handleSaveService}
+          initialData={form.service}
+          categories={categories}
+        />
+      )}
 
       {deletingService &&
         createPortal(
@@ -431,7 +313,7 @@ export const ProviderServicesPage = () => {
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-service-modal-title"
-              className="w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-2xl overflow-hidden font-sans"
+              className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white border border-neutral-200 shadow-2xl font-sans"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
@@ -457,7 +339,7 @@ export const ProviderServicesPage = () => {
                 </button>
               </div>
 
-              <div className="px-6 py-5 space-y-3 text-sm text-neutral-600">
+              <div className="px-6 py-5 space-y-3 text-sm text-neutral-600 [overflow-wrap:anywhere]">
                 <p>
                   Bạn có chắc chắn muốn xóa vĩnh viễn gói dịch vụ{' '}
                   <span className="font-semibold text-ink">
@@ -499,7 +381,7 @@ export const ProviderServicesPage = () => {
           </div>,
           document.body
         )}
-    </div>
+    </main>
   )
 }
 

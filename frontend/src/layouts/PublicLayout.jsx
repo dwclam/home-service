@@ -35,6 +35,7 @@ import { NotificationBell } from '../features/notifications/NotificationBell'
 import { ScrollProgressBar } from '../components/motion/MotionPrimitives'
 
 const navLinks = [
+  { label: 'Trang chủ', to: '/' },
   { label: 'Dịch vụ', to: '/services' },
   { label: 'Cách hoạt động', to: '/#how-it-works' },
 ]
