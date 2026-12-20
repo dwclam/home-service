@@ -1,5 +1,6 @@
 package com.homeservice.admin.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.homeservice.account.entity.Account;
 import com.homeservice.account.enums.AccountStatus;
 import com.homeservice.account.enums.AccountType;
@@ -7,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.util.List;
 
 // Chi tiết một tài khoản: có thêm thông tin xác thực và khóa. Không có passwordHash.
 @Getter
@@ -26,7 +28,15 @@ public class AdminUserDetailResponse {
     private Instant createdAt;
     private Instant updatedAt;
 
+    // Chỉ GET chi tiết trả lịch sử, giữ nguyên phản hồi khi khóa và mở khóa.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<AdminUserSuspensionEvent> suspensionHistory;
+
     public static AdminUserDetailResponse from(Account a) {
+        return from(a, null);
+    }
+
+    public static AdminUserDetailResponse from(Account a, List<AdminUserSuspensionEvent> history) {
         return AdminUserDetailResponse.builder()
                 .id(a.getId())
                 .email(a.getEmail())
@@ -39,6 +49,7 @@ public class AdminUserDetailResponse {
                 .lastLoginAt(a.getLastLoginAt())
                 .suspendedAt(a.getSuspendedAt())
                 .suspensionReason(a.getSuspensionReason())
+                .suspensionHistory(history)
                 .createdAt(a.getCreatedAt())
                 .updatedAt(a.getUpdatedAt())
                 .build();

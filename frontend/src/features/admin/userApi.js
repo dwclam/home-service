@@ -39,6 +39,7 @@ export const getAdminUsers = async (
  */
 export const getAdminUserDetail = async (id, config = {}) => {
   const response = await http.get(`/v1/admin/users/${id}`, {
+    params: config.includeSuspensionHistory ? { includeSuspensionHistory: true } : undefined,
     signal: config.signal,
   })
   return unwrapResponse(response.data)

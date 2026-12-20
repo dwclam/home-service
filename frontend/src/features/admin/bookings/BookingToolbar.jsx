@@ -3,6 +3,7 @@ import {
   ArrowUpDown, Check, ChevronDown, Columns3, Search, SlidersHorizontal, X,
 } from 'lucide-react'
 import { rangeLabel, statuses, statusLabel } from '../dashboard/dashboard'
+import { usePicker } from '../usePicker'
 import { columns, defaultColumns, initialFilters, settlementLabel, sorts } from './bookingList'
 
 const tabs = ['ALL', ...statuses]
@@ -35,24 +36,6 @@ function StatusTabs({ selected, onSelect, counts }) {
       </ChoiceMenu>
     </div>
   )
-}
-
-function usePicker() {
-  const wrapper = useRef(null)
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (!open) return
-    function dismiss(event) {
-      if (!wrapper.current.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('focusin', dismiss)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('focusin', dismiss)
-    }
-  }, [open])
-  return { wrapper, open, setOpen }
 }
 
 export function ChoiceMenu({ className, buttonClassName, label, options, selected, onSelect, children }) {

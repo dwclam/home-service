@@ -54,8 +54,10 @@ public class AdminUserController {
     }
 
     @GetMapping("/{id}")
-    public StandardResponse<AdminUserDetailResponse> detail(@PathVariable Long id) {
-        return StandardResponse.success(users.detail(id));
+    public StandardResponse<AdminUserDetailResponse> detail(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean includeSuspensionHistory) {
+        return StandardResponse.success(users.detail(id, includeSuspensionHistory));
     }
 
     @PostMapping("/{id}/suspend")

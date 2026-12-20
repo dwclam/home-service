@@ -106,7 +106,7 @@ export function RefundList({ data, queue, onPreview, onChange }) {
   return (
     <>
       <div className="bk-table">
-        <table aria-label={queue ? 'Giao dịch chờ lập lệnh' : 'Lệnh hoàn tiền'}>
+        <table aria-label={queue ? 'Giao dịch chưa lập lệnh' : 'Lệnh hoàn tiền đã lập'}>
           <thead>
             <tr>
               {columns.map((name, i) => (

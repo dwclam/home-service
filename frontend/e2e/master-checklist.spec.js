@@ -1110,27 +1110,39 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await submitLoginHandlingRateLimit(page, 'Đăng nhập Quản trị')
     await expect(page).toHaveURL(/\/admin\/dashboard/)
 
-    await page.getByRole('link', { name: 'Quản lý Người dùng' }).click()
+    await page.getByRole('link', { name: /^Người dùng/ }).click()
     await expect(page).toHaveURL(/\/admin\/users/)
 
     // Kiểm tra dòng Admin không có nút Khóa
-    await page.getByLabel('Tìm theo email hoặc tên hiển thị').fill(ADMIN_EMAIL)
-    await page.getByRole('button', { name: 'Tìm', exact: true }).click()
+    const search = page.getByRole('textbox', { name: 'Tìm theo tên hoặc email' })
+    await search.fill(ADMIN_EMAIL)
+    await search.press('Enter')
     const adminRow = page.locator('tr', { hasText: ADMIN_EMAIL })
-    await expect(adminRow).toBeVisible()
-    await expect(adminRow.getByRole('button', { name: 'Khóa' })).toHaveCount(0)
+    await adminRow.getByRole('button', { name: `Thao tác với ${ADMIN_EMAIL}` }).click()
+    await expect(adminRow.getByRole('button', { name: 'Sao chép email' })).toBeVisible()
+    await expect(adminRow.getByRole('button', { name: 'Khóa tài khoản' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
 
     // Tìm khách hàng test để Khóa
-    await page.getByLabel('Tìm theo email hoặc tên hiển thị').fill(SUSPEND_TARGET_EMAIL)
-    await page.getByRole('button', { name: 'Tìm', exact: true }).click()
+    await search.fill(SUSPEND_TARGET_EMAIL)
+    await search.press('Enter')
     const targetRow = page.locator('tr', { hasText: SUSPEND_TARGET_EMAIL })
     await expect(targetRow).toBeVisible()
     await expect(targetRow.getByText('Hoạt động')).toBeVisible()
 
-    await targetRow.getByRole('button', { name: 'Khóa' }).click()
-    await page.locator('textarea').fill('Vi phạm chính sách kiểm thử E2E')
-    await page.locator('[role="dialog"]').getByRole('button', { name: 'Xác nhận khóa' }).click()
-    await expect(targetRow.getByText('Bị khóa')).toBeVisible()
+    await targetRow.getByRole('button', { name: 'Chi tiết', exact: true }).click()
+    const detail = page.getByRole('dialog', { name: 'Chi tiết tài khoản' })
+    await expect(detail).toContainText(SUSPEND_TARGET_EMAIL)
+    await expect(page).toHaveURL(/\/admin\/users\?/)
+    await detail.getByRole('button', { name: 'Khóa tài khoản' }).click()
+    const lockDialog = page.getByRole('dialog', { name: 'Khóa tài khoản' })
+    const reason = 'Vi phạm chính sách kiểm thử E2E'
+    await lockDialog.locator('textarea').fill(reason)
+    await lockDialog.getByRole('button', { name: 'Xác nhận khóa' }).click()
+    await expect(targetRow.getByText('Đã khóa')).toBeVisible()
+    await targetRow.getByRole('button', { name: 'Chi tiết', exact: true }).click()
+    await expect(detail.getByText(ADMIN_EMAIL, { exact: true }).filter({ visible: true })).toBeVisible()
+    await page.keyboard.press('Escape')
 
     // Thử đăng nhập tài khoản bị khóa ở phiên trình duyệt tách biệt -> bị chặn
     const blockedCtx = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1366, height: 860 } })
@@ -1145,9 +1157,20 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     }
 
     // Quay lại Admin -> Mở khóa
-    await targetRow.getByRole('button', { name: 'Mở khóa' }).click()
-    await page.locator('[role="dialog"]').getByRole('button', { name: 'Xác nhận mở khóa' }).click()
+    await targetRow.getByRole('button', { name: `Thao tác với ${SUSPEND_TARGET_EMAIL}` }).click()
+    await targetRow.getByRole('button', { name: 'Mở khóa tài khoản' }).click()
+    const unlockDialog = page.getByRole('dialog', { name: 'Mở khóa tài khoản' })
+    await expect(unlockDialog).toContainText(reason)
+    await expect(unlockDialog.getByText(ADMIN_EMAIL, { exact: true })).toBeVisible()
+    await unlockDialog.getByRole('button', { name: 'Xác nhận mở khóa' }).click()
     await expect(targetRow.getByText('Hoạt động')).toBeVisible()
+    await targetRow.getByRole('button', { name: 'Chi tiết', exact: true }).click()
+    await detail.getByText('Lịch sử khóa/mở khóa').click()
+    const history = detail.getByRole('listitem')
+    await expect(history.first()).toContainText('Mở khóa tài khoản')
+    await expect(history.nth(1)).toContainText(reason)
+    await expect(history.nth(1)).toContainText(ADMIN_EMAIL)
+    await page.keyboard.press('Escape')
 
     // Xác nhận khách đã mở khóa đăng nhập lại được ở phiên trình duyệt tách biệt
     const okCtx = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1366, height: 860 } })
@@ -1164,11 +1187,11 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
   test('[TC-52 + TC-53] Admin Quản lý Danh mục (UC30) & Đơn hàng (UC31)', async () => {
     // TC-52 Danh mục
-    await page.getByRole('link', { name: 'Quản lý Danh mục' }).click()
+    await page.getByRole('link', { name: /^(Quản lý )?Danh mục/ }).click()
     await expect(page).toHaveURL(/\/admin\/categories/)
 
     await page.getByRole('button', { name: 'Thêm danh mục' }).click()
-    const catDialog = page.locator('[role="dialog"]')
+    const catDialog = page.getByRole('dialog', { name: 'Thêm danh mục' })
     await catDialog.locator('input[name="name"]').fill(CATEGORY_NAME)
     await catDialog.locator('input[name="slug"]').fill(CATEGORY_SLUG)
     await catDialog.getByRole('button', { name: 'Tạo danh mục' }).click()
@@ -1176,16 +1199,19 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
     // Tạm ẩn rồi Kích hoạt lại
     const catRow = page.locator('tr', { hasText: CATEGORY_NAME })
+    const actions = catRow.getByRole('button', { name: `Thao tác với ${CATEGORY_NAME}` })
+    await actions.click()
     await catRow.getByRole('button', { name: `Tạm ẩn danh mục ${CATEGORY_NAME}` }).click()
     await expect(catRow.getByText('Tạm ẩn')).toBeVisible()
+    await actions.click()
     await catRow.getByRole('button', { name: `Kích hoạt danh mục ${CATEGORY_NAME}` }).click()
     await expect(catRow.getByText('Hoạt động')).toBeVisible()
 
     // TC-53 Admin Đơn hàng & Chi tiết
-    await page.getByRole('link', { name: 'Quản lý Đơn hàng' }).click()
+    await page.getByRole('link', { name: 'Đơn đặt lịch' }).click()
     await expect(page).toHaveURL(/\/admin\/bookings/)
-    await page.getByPlaceholder('Tìm theo mã đơn hàng...').fill(booking2Code)
-    await page.getByPlaceholder('Tìm theo mã đơn hàng...').press('Enter')
+    await page.getByPlaceholder('Tìm theo mã đơn hàng').fill(booking2Code)
+    await page.getByPlaceholder('Tìm theo mã đơn hàng').press('Enter')
 
     const bRow = page.locator('tr', { hasText: booking2Code })
     await expect(bRow).toBeVisible()

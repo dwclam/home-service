@@ -10,21 +10,24 @@ import { PaymentStatus } from './PaymentStatus'
 import { canReprocess, kindLabels, refundInfo } from './paymentList'
 import { extractReadableEvidence } from './gatewayEvidence'
 
-export function CopyField({ value }) {
+export function CopyField({ value, label, children }) {
   const [copied, setCopied] = useState(false)
-  if (!value) return '—'
+  if (value == null || value === '') return '—'
+  const text = String(value)
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
+      if (label) toast.success('Đã sao chép ' + label + '.')
     } catch {
       toast.error('Không thể sao chép tự động. Vui lòng chọn mã để sao chép.')
     }
   }
   return (
-    <button className={value.length > 18 ? 'copy long-code' : 'copy'} title={copied ? 'Đã sao chép' : 'Sao chép'}
-      aria-label={'Sao chép ' + value} onClick={copy} onBlur={() => setCopied(false)}>
-      {value}{copied ? <Check size={15} /> : <Copy size={14} />}
+    <button className={text.length > 18 ? 'copy long-code' : 'copy'} title={copied ? 'Đã sao chép' : 'Sao chép'}
+      aria-label={'Sao chép ' + (label || text)} aria-description={label ? text : undefined}
+      onClick={copy} onBlur={() => setCopied(false)}>
+      {children ?? value}{copied ? <Check size={15} /> : <Copy size={14} />}
     </button>
   )
 }
@@ -76,11 +79,10 @@ function PaymentDetails({ row, onViewEvents }) {
   )
 }
 
-function EventDetails({ row, busy, onReprocess }) {
+function EventDetails({ row, busy, onReprocess, detailState }) {
   const [error, setError] = useState('')
   const evidence = extractReadableEvidence(row.verifiedPayload)
   const { responseCode, transactionStatus, gatewayOutcome } = evidence
-  const differentStatus = responseCode === '00' && transactionStatus && transactionStatus !== '00'
 
   async function retry() {
     setError('')
@@ -96,7 +98,7 @@ function EventDetails({ row, busy, onReprocess }) {
       {row.processedAt && <Item label="Xử lý lúc">{formatDateTimeVi(row.processedAt)}</Item>}
       <Item label="Giao dịch">
         {row.paymentTransactionId ? (
-          <Link className="order" to={'/admin/payments/' + row.paymentTransactionId}>#{row.paymentTransactionId}</Link>
+          <Link className="order" to={'/admin/payments/' + row.paymentTransactionId} state={detailState}>#{row.paymentTransactionId}</Link>
         ) : row.refundId ? 'Phiếu hoàn tiền #' + row.refundId : 'Chưa khớp'}
       </Item>
       <h3>Bằng chứng từ VNPay</h3>
@@ -105,7 +107,7 @@ function EventDetails({ row, busy, onReprocess }) {
       {evidence.bankInfo && <Item label="Ngân hàng / Thẻ">{evidence.bankInfo}</Item>}
       {responseCode && <Item label="Mã phản hồi">{responseCode}</Item>}
       {transactionStatus && <Item label="Mã trạng thái">{transactionStatus}</Item>}
-      {gatewayOutcome && !differentStatus && <Item label="Kết quả">{gatewayOutcome}</Item>}
+      {gatewayOutcome && <Item label="Kết quả">{gatewayOutcome}</Item>}
       <details>
         <summary>Dữ liệu sự kiện</summary>
         <pre>{JSON.stringify({ eventKey: row.eventKey, verifiedPayload: evidence.payload ?? row.verifiedPayload }, null, 2)}</pre>
@@ -123,7 +125,7 @@ function EventDetails({ row, busy, onReprocess }) {
   )
 }
 
-export function PaymentPreview({ row, events, onClose, onViewEvents, onReprocess, busy }) {
+export function PaymentPreview({ row, events, onClose, onViewEvents, onReprocess, busy, detailState }) {
   const paymentId = events ? row.paymentTransactionId : row.id
   return (
     <PaymentDrawer title={events ? 'Sự kiện VNPay' : 'Xem nhanh giao dịch'} onClose={onClose} busy={busy}
@@ -131,14 +133,14 @@ export function PaymentPreview({ row, events, onClose, onViewEvents, onReprocess
         <>
           <button className="ov-btn" disabled={busy} onClick={onClose}>Đóng</button>
           {paymentId && (
-            <Link className="ov-btn ov-primary" to={'/admin/payments/' + paymentId}>
+            <Link className="ov-btn ov-primary" to={'/admin/payments/' + paymentId} state={detailState}>
               {events ? 'Xem giao dịch' : 'Mở chi tiết'}<ArrowRight size={16} />
             </Link>
           )}
         </>
       }>
       {events
-        ? <EventDetails row={row} busy={busy} onReprocess={onReprocess} />
+        ? <EventDetails row={row} busy={busy} onReprocess={onReprocess} detailState={detailState} />
         : <PaymentDetails row={row} onViewEvents={onViewEvents} />}
     </PaymentDrawer>
   )

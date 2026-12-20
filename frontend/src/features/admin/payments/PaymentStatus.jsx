@@ -16,8 +16,8 @@ const appearance = {
   CREATED: [CircleDashed, 'muted'],
 }
 
-export function PaymentStatus({ row }) {
-  const key = row.processingStatus || getPaymentDisplayStatus(row.status, row.allocationStatus)
+export function PaymentStatus({ row, collectionOnly = false }) {
+  const key = row.processingStatus || getPaymentDisplayStatus(row.status, collectionOnly ? null : row.allocationStatus)
   const [Icon, tone] = appearance[key] || [CircleDashed, 'muted']
   const label = eventLabels[key] || paymentLabels[key] || key || '—'
   const [main, sub] = label.split(' · ')

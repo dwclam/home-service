@@ -30,11 +30,18 @@ import { useAdminQueries } from '../features/admin/dashboard/useAdminDashboard'
 const NEW_SHELL_ROUTES = [
   '/admin/dashboard',
   '/admin/bookings',
+  '/admin/bookings/:bookingId',
   '/admin/provider-applications',
   '/admin/complaints/*',
   '/admin/reviews',
   '/admin/payments',
+  '/admin/payments/:paymentId',
   '/admin/refunds',
+  '/admin/refunds/:refundId',
+  '/admin/payouts/:payoutId?',
+  '/admin/reports',
+  '/admin/categories',
+  '/admin/users',
 ]
 
 export const AdminLayout = () => {

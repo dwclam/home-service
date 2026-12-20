@@ -1,0 +1,229 @@
+.bd-layout {
+  --bd-space: clamp(20px, 2.25cqi, 34px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.57fr) minmax(0, 1fr);
+  gap: clamp(28px, 4.2cqi, 64px);
+  align-items: start;
+  color: #102d52;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bd-line, .bd-place, .bd-actions, .bd-transaction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bd-line { justify-content: space-between; flex-wrap: wrap; }
+.bd-summary { padding-inline: var(--bd-space); }
+.bd-code { padding-block: 18px; border-bottom: 1px solid var(--ov-line); }
+.bd-code .copy { font-weight: 600; letter-spacing: .01em; }
+.bd-code .bk-status { font-size: 14px; }
+.bd-code .bk-active { color: var(--ov-blue); }
+.bd-appointment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px clamp(17px, 2.1cqi, 32px);
+  padding-block: var(--bd-space);
+  align-items: start;
+}
+.bd-appointment:not(:has(.bd-calendar)) { grid-template-columns: minmax(0, 1fr); }
+.bd-calendar { grid-row: 1 / 4; width: clamp(70px, 7.4cqi, 92px); color: #40597a; margin-top: -2px; }
+.bd-service h2 { font: 700 clamp(21px, 2cqi, 27px)/1.26 'Fira Sans', sans-serif; letter-spacing: -.02em; }
+.bd-service p { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-top: 8px; }
+.bd-service span, .bd-end, .bd-info, .bd-person p, .bd-timeline time { color: var(--ov-mute); }
+.bd-place { font-size: 13.5px; align-items: flex-start; color: #395471; }
+.bd-place svg { margin-top: 2px; color: #637f9e; }
+.bd-appointment > .pd-link { justify-self: start; gap: 4px; font-weight: 500; }
+.pd-modal .bd-notes > div { display: block; }
+.pd-modal .bd-notes dt { max-width: none; font-weight: 500; }
+.pd-modal .bd-notes dd { text-align: left; margin-top: 2px; font-weight: 400; white-space: pre-wrap; }
+.bd-end, .bd-bottom { padding-block: 15px; font-size: 13px; border-top: 1px solid var(--ov-line); }
+.bd-end strong { font-weight: 500; color: #102d52; }
+.bd-end .ov-btn { min-height: 35px; font-size: 13px; }
+
+/* Thanh toán và đối soát */
+.bd-finance .pd-tabs, .bd-bottom, .bd-actions { padding-inline: var(--bd-space); }
+.bd-content { padding: calc(var(--bd-space) * .82) var(--bd-space); }
+.bd-price { font-weight: 600; }
+.bd-price strong { color: #0b1437; font: 700 23px/1.25 'Fira Sans', sans-serif; letter-spacing: -.02em; }
+.bd-info { display: flex; gap: 3px 14px; flex-wrap: wrap; margin-top: 7px; font-size: 13px; }
+.bd-receipt, .bd-due {
+  border-top: 1px solid var(--ov-line);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.bd-receipt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 13px;
+  align-items: center;
+  font-size: 13.5px;
+}
+.bd-icon, .bd-avatar, .bd-dot {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ov-blue);
+  background: #ebf3ff;
+}
+.bd-icon { grid-row: 1 / 3; width: 36px; height: 36px; }
+.bd-icon.bd-green { color: #047955; background: #e2f7ee; }
+.bd-receipt p, .bd-transaction { font-weight: 600; }
+.bd-transaction { text-align: left; justify-self: start; gap: 4px; }
+.bd-transaction svg { color: var(--ov-mute); }
+.bd-transaction:hover { color: var(--ov-blue); }
+.bd-value { grid-area: 1 / 3 / 3 / 4; justify-self: end; max-width: 21cqi; }
+.bd-receipt strong { font-size: 15px; }
+.bd-receipt .pd-link { justify-self: start; font-size: 12.5px; font-weight: 500; gap: 3px; }
+.bd-due { color: #965406; font-size: 13px; }
+.bd-bank-state, .bd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.bd-actions:not(:empty) { padding-block: 12px; border-top: 1px solid var(--ov-line); }
+.bd-bottom { gap: 12px; }
+.bd-bottom > span { margin-right: auto; }
+
+/* Liên hệ và lịch sử */
+.bd-side { padding: 10px 5px 0 0; }
+.bd-side h2 { color: #0b1437; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.bd-people { display: grid; gap: 22px; margin-top: 21px; }
+.bd-person { display: flex; gap: 15px; font-size: 13px; }
+.bd-person > div { min-width: 0; }
+.bd-avatar { flex: none; width: 44px; height: 44px; background: #dfeeff; font-weight: 600; font-size: 16px; }
+.bd-avatar:has(svg) { background: #e7eef9; color: #405f8d; }
+.bd-person h3 { color: #0b1437; font-weight: 600; font-size: 15px; margin: 2px 0 5px; }
+.bd-person .copy { display: flex; font-weight: 400; text-align: left; line-height: 1.6; }
+.bd-person .copy:first-of-type { color: #4b6484; }
+.bd-person .copy + .copy { margin-top: 4px; }
+.bd-person .copy svg { flex: none; }
+.bd-history { margin-top: var(--bd-space); padding-top: var(--bd-space); border-top: 1px solid var(--ov-edge); }
+.bd-history > .bd-timeline { margin-top: 22px; }
+.bd-timeline li { position: relative; display: grid; grid-template-columns: 25px minmax(0, 1fr); gap: 12px; }
+.bd-timeline li:not(:last-child) { padding-bottom: 21px; }
+.bd-timeline li:not(:last-child)::before { content: ''; }
+.bd-timeline li::before {
+  position: absolute;
+  top: 25px;
+  bottom: 0;
+  left: 12px;
+  width: 1px;
+  background: var(--ov-edge);
+}
+.bd-dot { height: 25px; background: #e6efff; }
+.bd-timeline strong { font-size: 13.5px; font-weight: 600; }
+.bd-timeline time { font-size: 12px; font-variant-numeric: tabular-nums; }
+.bd-timeline p { margin-top: 4px; font-size: 12.5px; color: #546c8b; white-space: pre-wrap; }
+.bd-timeline .bd-line { row-gap: 2px; }
+.bd-history > .bd-timeline .bd-line { flex-wrap: nowrap; }
+.bd-history > .bd-timeline time { white-space: nowrap; }
+.bd-history > .bd-timeline :is(strong, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Giữ nguyên khung khi đổi tab. Chỉ cuộn phần nội dung dài trong từng khung. */
+@media (min-width: 781px) and (min-height: 600px) {
+  .admin-overview main:has(> .booking-detail) { height: calc(100dvh - 4rem); }
+  .booking-detail, .bd-summary, .bd-finance, .bd-side, .bd-history {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .booking-detail, .bd-layout, .bd-appointment, .bd-content, .bd-history { flex: 1; }
+  .bd-layout {
+    --bd-inset: clamp(8px, 6dvh - 34px, 32px);
+    --bd-gap: clamp(7px, 5dvh - 29px, 26px);
+    --bd-card-gap: clamp(12px, 2dvh, 20px);
+    --bd-tabs: clamp(42px, 6dvh, 58px);
+    min-height: 0;
+    max-height: 860px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .bd-layout .pd-stack {
+    grid-template-rows: 42% minmax(0, 1fr);
+    gap: var(--bd-card-gap);
+  }
+  .bd-summary, .bd-content, .bd-side {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .bd-appointment { align-content: safe center; padding-block: 5px; row-gap: min(10px, var(--bd-gap)); }
+  .bd-code { padding-block: min(20px, var(--bd-inset)); }
+  .bd-end, .bd-bottom { padding-block: min(16px, var(--bd-gap)); }
+  .bd-finance .pd-tabs button, .bd-history > .bd-line { min-height: var(--bd-tabs); }
+  .bd-content { padding-block: var(--bd-inset); }
+  .bd-payments { display: flex; flex-direction: column; padding-bottom: 0; }
+  .bd-info { margin-bottom: var(--bd-inset); }
+  .bd-receipt, .bd-due { margin-top: 0; padding-block: var(--bd-gap); }
+  .bd-receipt { flex: 1 0 auto; align-content: center; max-height: 120px; }
+  .bd-content dl { gap: min(13px, var(--bd-gap)); }
+  .bd-content > dl:only-child { align-content: space-between; min-height: min(100%, 290px); }
+  .bd-actions:not(:empty) { padding-block: min(12px, var(--bd-gap)); }
+  .bd-side { padding-top: clamp(0px, 4dvh - 29px, 10px); }
+  .bd-people { margin-top: min(18px, var(--bd-inset)); gap: var(--bd-card-gap); }
+  .bd-history { min-height: 160px; margin-top: var(--bd-card-gap); padding-top: 0; }
+  .bd-history > .bd-timeline {
+    container: booking-events / size;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    margin-top: 6px;
+  }
+  .bd-history > .bd-timeline li { flex: 1; max-height: 92px; padding: 0; align-content: start; }
+  .bd-history > .bd-timeline li::before { content: none; }
+  .bd-history > .bd-timeline li + li::before {
+    content: '';
+    top: auto;
+    bottom: 100%;
+    height: calc(100% - 25px);
+  }
+}
+
+/* Chỉ hiện các mốc vừa khung. Hộp thoại luôn có đủ lịch sử và ghi chú. */
+@container booking-events (height < 290px) {
+  li:nth-child(n+5) { display: none; }
+}
+@container booking-events (height < 224px) {
+  li:nth-child(n+4) { display: none; }
+}
+@container booking-events (height < 162px) {
+  li:nth-child(n+3) { display: none; }
+}
+
+@container payment (max-width: 900px) {
+  .bd-layout { gap: 24px; }
+  .bd-person { gap: 10px; }
+  .bd-avatar { width: 35px; height: 35px; }
+  .bd-calendar { width: 60px; }
+  .bd-appointment { column-gap: 12px; }
+  .bd-bottom { gap: 8px; }
+  .bd-bottom .pd-link { font-size: 12px; gap: 2px; }
+  .bd-bank svg { display: none; }
+  .bd-history > .bd-timeline .bd-previous { display: none; }
+  .bd-history > .bd-timeline { line-height: 1.35; }
+  .bd-history > .bd-timeline strong { font-size: 12.5px; }
+  .bd-history > .bd-timeline p { margin-top: 2px; }
+}
+@container payment (max-width: 720px) {
+  .bd-layout { grid-template-columns: minmax(0, 1fr); }
+  .bd-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-side { padding: 0 4px; }
+  .bd-value { max-width: 34cqi; }
+}
+@container payment (max-width: 560px) {
+  .bd-layout { --bd-space: 16px; }
+  .bd-people { grid-template-columns: minmax(0, 1fr); }
+  .bd-calendar { grid-row: 1; width: 56px; }
+  .bd-place, .bd-appointment > .pd-link { grid-column: 1 / -1; }
+  .bd-service h2 { font-size: 19px; }
+  .bd-service p, .bd-place, .bd-info, .bd-end, .bd-code .bk-status { font-size: 12px; }
+  .bd-code { font-size: 13px; padding-block: 14px; }
+  .bd-price strong { font-size: 20px; }
+  .bd-receipt { font-size: 12.5px; column-gap: 8px; }
+  .bd-receipt strong { font-size: 13px; }
+  .bd-receipt small { font-size: 12px; }
+  .bd-icon { width: 30px; height: 30px; }
+  .bd-end .ov-btn, .bd-actions .ov-btn { margin-left: auto; }
+  .bd-bank { order: 1; flex-basis: 100%; }
+}
+@container payment (max-width: 380px) {
+  .bd-receipt { grid-template-columns: minmax(0, 1fr) auto; }
+  .bd-value { grid-column: 2; }
+  .bd-icon { display: none; }
+}

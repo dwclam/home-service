@@ -59,8 +59,8 @@ export function RefundToolbar({ queue, onSwitch, filters, onChange, onReset }) {
     <>
       <div className="topline">
         <div className="bk-tabs" role="group" aria-label="Loại danh sách">
-          <button aria-pressed={!queue} onClick={() => onSwitch(false)}>Lệnh hoàn tiền</button>
-          <button aria-pressed={queue} onClick={() => onSwitch(true)}>Chờ lập lệnh</button>
+          <button aria-pressed={queue} onClick={() => onSwitch(true)}>Chưa lập lệnh</button>
+          <button aria-pressed={!queue} onClick={() => onSwitch(false)}>Đã lập lệnh</button>
         </div>
       </div>
       <PaymentFilterBar fields={[queue ? accountField : statusField]} filters={filters}

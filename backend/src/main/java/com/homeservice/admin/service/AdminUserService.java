@@ -55,8 +55,11 @@ public class AdminUserService {
     }
 
     @Transactional(readOnly = true)
-    public AdminUserDetailResponse detail(Long id) {
-        return AdminUserDetailResponse.from(findOrThrow(id));
+    public AdminUserDetailResponse detail(Long id, boolean includeSuspensionHistory) {
+        Account account = findOrThrow(id);
+        return includeSuspensionHistory
+                ? AdminUserDetailResponse.from(account, adminUsers.findSuspensionHistory(id.toString()))
+                : AdminUserDetailResponse.from(account);
     }
 
     // Khóa: chỉ ACTIVE, không khóa admin, không tự khóa mình, lý do bắt buộc.

@@ -1,0 +1,219 @@
+.usr-page .bk-list {
+  --bk-toolbar-height: clamp(68px, 8.5vh, 80px);
+  --bk-footer-height: clamp(50px, 6.5vh, 68px);
+}
+.usr-page .bk-tabs { justify-content: flex-start; gap: clamp(20px, 2.3cqi, 26px) }
+.usr-page .bk-tabs button { min-height: clamp(50px, 6.5vh, 60px) }
+.usr-page .bk-search { max-width: 438px }
+.usr-filters { display: flex; align-items: center; gap: 15px }
+.usr-filters .ov-link { font-weight: 500; white-space: nowrap }
+.usr-roles { position: relative }
+.usr-roles > button { min-width: 158px; justify-content: space-between; font-weight: 500 }
+.usr-roles [role=menu] { width: 178px }
+.usr-scroll {
+  container-type: size;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 48px 8px;
+}
+.usr-scroll table {
+  --visible: 5;
+  --heading: clamp(38px, 4.7vh, 44px);
+  width: 100%; table-layout: fixed; text-align: left;
+  border-collapse: separate; border-spacing: 0;
+  font-size: 12.5px; color: #4d6789;
+}
+.usr-scroll th, .usr-scroll td { padding: 2px 9px; vertical-align: middle }
+.usr-scroll th {
+  background: #f6f9fe; position: sticky; top: 0; z-index: 1;
+  font-weight: 600; height: var(--heading); border-bottom: 1px solid var(--ov-line);
+}
+.usr-scroll tbody tr { cursor: pointer }
+.usr-scroll td { height: clamp(49px, (100cqh - var(--heading)) / var(--visible), 70px) }
+.usr-scroll tr + tr td { border-top: 1px solid var(--ov-line) }
+.usr-scroll tr:is(:hover, :focus-within, [data-selected=true]) { background: #f4f8ff }
+.usr-scroll tr[data-selected=true] { box-shadow: inset 3px 0 var(--ov-blue) }
+.usr-scroll :is(td, th):first-child { padding-left: var(--bk-gap) }
+.usr-scroll td:first-child button { max-width: 100%; text-align: left }
+.usr-scroll td:first-child button:hover b { color: var(--ov-blue) }
+.usr-role, .usr-created { width: 13% }
+.usr-state { width: 14.5% }
+.usr-last { width: 18% }
+.usr-scroll .usr-options { width: 132px; text-align: right; padding-inline: 2px var(--bk-gap) }
+.usr-scroll th.usr-options { padding-right: calc(var(--bk-gap) + 9px) }
+
+.usr-person { display: flex; gap: 11px; align-items: center; line-height: 1.4 }
+.usr-person > span:last-child { min-width: 0; overflow-wrap: anywhere }
+.usr-person b { color: #0b1437; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em }
+.usr-person small { display: block; color: var(--ov-mute); font-size: 12px; margin-top: 2px }
+.usr-avatar {
+  flex: none; display: grid; place-items: center;
+  border-radius: 50%; width: 34px; height: 34px;
+  color: var(--ov-blue); background: #e6f1ff; font-size: 14px; font-weight: 600;
+}
+.usr-avatar[data-role=PROVIDER] { color: #3d5e85; background: #eef3fa }
+.usr-status { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; vertical-align: middle }
+.usr-status[data-status=ACTIVE] { color: #00835d }
+.usr-status[data-status=PENDING_EMAIL] { color: #a85906 }
+.usr-status[data-status=SUSPENDED], .usr-lock { color: #bf3434 }
+.usr-unlock { color: var(--ov-blue) }
+.usr-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px }
+.usr-more { position: relative }
+.usr-more > button { display: grid; place-items: center; height: 32px; width: 32px; border-radius: 7px }
+.usr-more > button:is(:hover, [aria-expanded=true]) { background: var(--ov-soft); color: var(--ov-blue) }
+.usr-menu {
+  position: absolute; z-index: 2; top: calc(100% + 4px); right: 0; padding: 5px;
+  width: 178px; border: 1px solid var(--ov-edge); border-radius: 10px; background: white;
+  box-shadow: 0 8px 26px #102d5221; font-size: 13px; color: #102d52;
+}
+.usr-menu button { width: 100%; padding-inline: 11px; border-radius: 7px; min-height: 39px; text-align: left }
+.usr-menu .usr-mobile { display: none }
+.usr-menu :is(.usr-lock, .usr-unlock) { border-top: 1px solid var(--ov-line); margin-top: 3px }
+.usr-menu button:hover { background: var(--ov-soft) }
+.usr-page .usr-lock:hover { background: #fff3f1; color: #a42726; border-color: #e59999 }
+
+/* Chi tiết và xác nhận dùng chung phần nhận diện tài khoản. */
+.usr-page .ov-drawer { width: min(435px, 100%); border-radius: 18px 0 0 18px }
+.usr-page .ov-drawer.pd-modal { width: min(492px, 100% - 28px); border-radius: 16px }
+.usr-page .ov-cap, .usr-page .ov-drawer footer { padding: 14px 24px }
+.usr-page .ov-cap h2, .usr-page .ov-details .usr-person b {
+  font: 700 20px/1.35 'Fira Sans', sans-serif; letter-spacing: -.015em; color: #0b1437;
+}
+.usr-page .ov-drawer footer { justify-content: flex-end }
+.usr-page .ov-drawer footer .ov-btn { flex: none; min-height: 40px; font-size: 13px; border-radius: 9px }
+.usr-page .ov-btn.usr-lock { border-color: #f1cdce }
+.usr-page .usr-destructive { background: #c23332; border-color: #c23332; color: white }
+.usr-page .usr-destructive:hover { background: #a42726; border-color: #a42726; color: white }
+.usr-page .ov-details { font-size: 13px; padding-block: 20px; scrollbar-width: thin; overflow-wrap: anywhere }
+.usr-page .ov-details .usr-person { margin-bottom: 17px; gap: 13px }
+.usr-page .ov-details .usr-avatar { width: 48px; height: 48px; font-size: 18px }
+.usr-page .ov-details .usr-avatar svg { width: 23px; height: 23px }
+.usr-page .ov-details small { font-size: 13px; color: var(--ov-mute) }
+.usr-page .ov-details dl { display: grid; gap: 13px }
+.usr-page .ov-details dl > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 26px }
+.usr-page .ov-details dt { color: var(--ov-mute); max-width: 49% }
+.usr-page .ov-details dd { display: flex; align-items: center; gap: 5px; font-weight: 500; font-size: 13px }
+.usr-detail dd button { width: 26px; height: 26px; display: grid; place-items: center; color: var(--ov-mute) }
+.usr-detail dd button:hover { color: var(--ov-blue) }
+.usr-detail .ov-details h3 {
+  margin: 20px 0 14px; padding-top: 19px; border-top: 1px solid var(--ov-line);
+  font-size: 14.5px; font-weight: 600; color: #0b1437;
+}
+.usr-note { display: flex; gap: 9px; padding: 11px; margin-top: 16px; background: var(--ov-soft); border-radius: 9px }
+.usr-note svg { flex: none; margin-top: 2px }
+.usr-reason { border-left: 3px solid #f0b5b4; padding-left: 12px; margin-top: 16px }
+.usr-reason p, .usr-history p { margin-top: 4px; white-space: pre-wrap }
+.usr-lock-info {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px;
+  margin-top: 10px; text-align: right;
+}
+.usr-lock-info > span { color: var(--ov-mute); text-align: left }
+.usr-page :is(.usr-reason, .usr-history) small { display: block; font-size: 12px }
+.usr-history { margin-top: 10px }
+.usr-history summary {
+  display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 34px;
+  cursor: pointer; color: var(--ov-blue); font-weight: 600;
+}
+.usr-history summary::-webkit-details-marker { display: none }
+.usr-history[open] summary svg { transform: rotate(180deg) }
+.usr-history li { padding-block: 11px; border-top: 1px solid var(--ov-line) }
+.usr-history li > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; justify-content: space-between; margin-bottom: 4px }
+.usr-history time { color: var(--ov-mute); font-size: 12px }
+.usr-page .usr-confirm dl { border-top: 1px solid var(--ov-line); padding-top: 10px; gap: 6px }
+.usr-impact { margin-top: 17px; line-height: 1.65; color: #4d6789 }
+.usr-confirm label { display: flex; gap: 5px; font-weight: 500; align-items: baseline; flex-wrap: wrap }
+.usr-confirm label span, .usr-confirm [role=alert] { color: #bf3434 }
+.usr-page .usr-confirm label small { font-size: 12px; font-weight: 400 }
+.usr-confirm label small:last-child { margin-left: auto }
+.usr-confirm textarea { display: block; margin: 6px 0; resize: vertical }
+.usr-confirm textarea[aria-invalid=true] { border-color: #bf3434 }
+
+/* Hiện trọn từng dòng trong vùng cuộn khi đủ chỗ. */
+@container (min-height: 345px) { .usr-scroll table { --visible: 6 } }
+@container (min-height: 398px) { .usr-scroll table { --visible: 7 } }
+@container (min-height: 450px) { .usr-scroll table { --visible: 8 } }
+@container (min-height: 500px) { .usr-scroll table { --visible: 9 } }
+@container (min-height: 551px) { .usr-scroll table { --visible: 10 } }
+@container (max-width: 997px) {
+  .usr-last { display: none }
+  .usr-role, .usr-created { width: 15% }
+  .usr-state { width: 17% }
+  .usr-scroll .usr-options { width: 124px }
+  .usr-actions { gap: 8px }
+}
+@container (max-width: 770px) {
+  .usr-role { width: 113px }
+  .usr-state { width: 137px }
+  .usr-created { width: 105px }
+  .usr-scroll .usr-options { width: 107px }
+  .usr-scroll :is(th,td) { padding-inline: 6px }
+  .usr-actions { gap: 5px }
+  .usr-scroll .usr-person { gap: 8px }
+}
+@container (max-width: 708px) {
+  .usr-created, .usr-actions .ov-link { display: none }
+  .usr-menu .usr-mobile { display: block }
+  .usr-scroll .usr-options { width: 53px }
+  .usr-scroll th.usr-options { font-size: 0 }
+  .usr-more > button { height: 38px; width: 36px }
+  .usr-page .bk-search { max-width: none }
+}
+@container (max-width: 545px) {
+  .usr-page .bk-tabs { gap: 6px; justify-content: space-between }
+  .usr-filters { width: 100%; justify-content: flex-end; flex-direction: row-reverse }
+  .usr-filters .ov-link { margin-left: auto }
+  .usr-roles [role=menu] { left: 0; right: auto }
+  .usr-roles > button { min-width: 138px }
+  .usr-scroll thead { display: none }
+  .usr-scroll tbody tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px 7px; padding: 12px var(--bk-gap) }
+  .usr-scroll tr + tr { border-top: 1px solid var(--ov-line) }
+  .usr-scroll tbody tr td, .usr-scroll tr td:first-child, .usr-scroll tr td.usr-options {
+    padding: 0; border: none; height: auto; width: auto; font-size: 11.5px;
+  }
+  .usr-scroll td:first-child { grid-column: 1 / 3 }
+  .usr-scroll .usr-options { grid-area: 1 / 3 / 3; align-self: start }
+  .usr-scroll .usr-person { gap: 10px; align-items: flex-start }
+  .usr-scroll .usr-role { margin-left: 44px }
+  .usr-scroll .usr-role::after { content: '·'; margin-left: 7px }
+  .usr-scroll .usr-status { gap: 4px }
+  .usr-page .bk-pages { gap: 5px }
+  .usr-page .bk-pages button:not([aria-label], [aria-current]) { display: none }
+}
+@container (max-width: 370px) {
+  .usr-page .bk-tabs { padding-inline: 10px; gap: 3px; font-size: 11.5px }
+  .usr-scroll .usr-avatar { display: none }
+  .usr-scroll .usr-role { margin: 0 }
+  .usr-page .ov-title p { margin-right: -20px }
+}
+@media (max-height: 895px) {
+  .usr-detail .ov-details:has(.usr-history) {
+    padding-block: 12px;
+    .usr-person { margin-bottom: 12px }
+    dl { gap: 6px }
+    dl > div { min-height: 22px }
+    h3 { margin: 12px 0 9px; padding-top: 11px }
+    .usr-reason { margin-top: 12px }
+    .usr-history { margin-top: 6px }
+  }
+}
+@media (max-height: 820px) {
+  .usr-page .ov-details dl { gap: 8px }
+  .usr-detail .ov-details h3 { margin: 15px 0 10px; padding-top: 14px }
+  .usr-detail .ov-details { padding-block: 16px }
+  .usr-detail .usr-reason { margin-top: 13px }
+}
+@media (max-width: 545px) {
+  .usr-page .ov-drawer { border-radius: 0 }
+  .usr-page .ov-cap, .usr-page .ov-drawer footer { padding: 12px 16px }
+  .usr-page .ov-cap h2, .usr-page .ov-details .usr-person b { font-size: 18px }
+  .usr-page .ov-drawer footer .ov-btn { padding-inline: 10px }
+  .usr-page .ov-details dl > div { flex-wrap: wrap; gap: 4px 9px }
+  .usr-page .ov-details dt { max-width: 100% }
+}
+@media (pointer: coarse) {
+  .usr-menu button, .usr-more > button, .usr-detail dd button, .usr-filters button { min-height: 44px }
+  .usr-more > button, .usr-detail dd button { min-width: 44px }
+  .usr-page textarea, .usr-page .bk-search input:focus { font-size: 16px }
+}

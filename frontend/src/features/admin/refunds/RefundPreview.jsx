@@ -21,7 +21,7 @@ function BankAccount({ bank, maskedNumber, holder }) {
   )
 }
 
-function RefundDetails({ row }) {
+function RefundDetails({ row, detailState }) {
   const failure = REFUND_FAILURE_CODE_LABELS[row.failureCode] || row.failureCode
   return (
     <>
@@ -58,7 +58,7 @@ function RefundDetails({ row }) {
         {row.status === 'UNKNOWN' && <li><strong>Đang đối soát với ngân hàng</strong></li>}
         <li><strong>Đã lập lệnh hoàn tiền</strong><small>{formatDateTimeVi(row.requestedAt)}</small></li>
       </ol>
-      <Link className="ov-link related" to={'/admin/payments/' + row.paymentTransactionId}>
+      <Link className="ov-link related" to={'/admin/payments/' + row.paymentTransactionId} state={detailState}>
         Xem giao dịch thu <ArrowRight />
       </Link>
     </>
@@ -111,14 +111,15 @@ function WaitingDetails({ row }) {
   )
 }
 
-export function RefundPreview({ queue, row, onClose }) {
+export function RefundPreview({ queue, row, onClose, detailState }) {
   const settled = !queue && row.status === 'SUCCEEDED'
   const amount = queue ? refundInfo(row).remaining : settled ? row.settledAmountVnd : row.amountVnd
   return (
-    <PaymentDrawer title={queue ? 'Khoản chờ lập lệnh' : 'Xem nhanh lệnh hoàn'} onClose={onClose} footer={
+    <PaymentDrawer title={queue ? 'Khoản chưa lập lệnh' : 'Xem nhanh lệnh hoàn'} onClose={onClose} footer={
       <>
         <button className="ov-btn" onClick={onClose}>Đóng</button>
-        <Link className="ov-btn ov-primary" to={(queue ? '/admin/payments/' : '/admin/refunds/') + row.id}>
+        <Link className="ov-btn ov-primary" to={(queue ? '/admin/payments/' : '/admin/refunds/') + row.id}
+          state={detailState}>
           {queue ? 'Mở giao dịch' : 'Mở chi tiết'} <ArrowRight size={16} />
         </Link>
       </>
@@ -134,7 +135,7 @@ export function RefundPreview({ queue, row, onClose }) {
         <Link className="order" to={'/admin/bookings/' + row.bookingId}>{row.bookingCode}</Link>
       </Item>
       <Item label="Khách hàng">{row.customerDisplayName || '—'}<small>{row.customerEmail}</small></Item>
-      {queue ? <WaitingDetails row={row} /> : <RefundDetails row={row} />}
+      {queue ? <WaitingDetails row={row} /> : <RefundDetails row={row} detailState={detailState} />}
     </PaymentDrawer>
   )
 }

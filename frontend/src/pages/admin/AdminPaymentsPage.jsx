@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Inbox, RefreshCw, SearchX } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
@@ -15,14 +15,17 @@ import '../../features/admin/bookings/bookings.css'
 import '../../features/admin/payments/payments.css'
 
 export function AdminPaymentsPage() {
+  const { search, state } = useLocation()
+  const saved = state?.paymentList
   const [params, setParams] = useSearchParams()
   const events = params.get('tab') === 'events'
   // Các link cũ có cả hai cờ từng lọc ra đúng nhóm còn phải hoàn.
   const pendingRefund = params.get('pendingRefundObligation') === 'true'
   const quickFilter = pendingRefund ? 'pendingRefundObligation'
     : params.get('needsAttention') === 'true' ? 'needsAttention' : null
-  const [payments, setPayments] = useState(initialFilters)
-  const [gateway, setGateway] = useState(initialFilters)
+  const [payments, setPayments] = useState(saved?.payments ?? initialFilters)
+  const [gateway, setGateway] = useState(saved?.gateway ?? initialFilters)
+  const detailState = { paymentList: { list: 'payments', search, events, payments, gateway } }
   const filters = events ? gateway : payments
   const setFilters = events ? setGateway : setPayments
   const [result, setResult] = useState(null)
@@ -152,7 +155,7 @@ export function AdminPaymentsPage() {
               <button className="ov-link" onClick={refresh}>Thử lại</button>
             </div>
           ) : current.data.items.length ? (
-            <PaymentList data={current.data} events={events} onPreview={setPreview} onChange={change} />
+            <PaymentList data={current.data} events={events} onPreview={setPreview} onChange={change} detailState={detailState} />
           ) : (
             <div className="ov-empty" role="status">
               {filtered ? <SearchX size={30} /> : <Inbox size={30} />}
@@ -162,7 +165,7 @@ export function AdminPaymentsPage() {
           )}
         </div>
         {preview && (
-          <PaymentPreview row={preview} events={events} onClose={() => setPreview(null)}
+          <PaymentPreview row={preview} events={events} detailState={detailState} onClose={() => setPreview(null)}
             onViewEvents={viewEvents} onReprocess={reprocess} busy={reprocessing} />
         )}
       </div>

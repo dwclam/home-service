@@ -1,0 +1,217 @@
+/* Phiếu chuyển khoản */
+.rd-layout {
+  --rd-pad: clamp(22px, 3cqi, 46px);
+  --rd-ink: #0b1437;
+  display: grid;
+  grid-template-columns: minmax(0, 1.46fr) minmax(0, 1fr);
+  gap: clamp(28px, 4.25cqi, 72px);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.rd-layout svg { flex: none; }
+.rd-slip {
+  position: relative;
+  background: white;
+  border-radius: 18px;
+  border: 1px solid var(--ov-edge);
+  box-shadow: 0 4px 11px #1c4f9005, 0 14px 29px #18396f06;
+}
+.rd-head, .rd-actions, .rd-layout dl > div, .rd-event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rd-head { margin: 0 var(--rd-pad); padding-block: 29px 28px; border-bottom: 1px solid var(--ov-line); }
+.rd-head > div { flex: none; max-width: calc(100% - 10px); }
+.rd-head img { min-width: 0; width: 28%; max-width: 150px; height: auto; }
+.rd-head .status { font-size: 13.5px; gap: 7px; }
+.rd-head .status.pending, .rd-head .status.pending svg, .rd-advice.rd-caution { color: #a24c0c; }
+.rd-head p, .rd-person p, .rd-reference { font-size: 13px; color: var(--ov-mute); margin-top: 5px; }
+.rd-amount {
+  font: 700 clamp(32px, 3.7cqi, 49px)/1.15 'Fira Sans', sans-serif;
+  letter-spacing: -.034em;
+  color: var(--rd-ink);
+  margin-top: 10px;
+}
+.rd-layout .copy { font: inherit; color: inherit; letter-spacing: inherit; gap: 10px; text-align: inherit; }
+.rd-amount .copy { gap: 15px; text-align: left; }
+.rd-amount .copy svg { width: 18px; height: 18px; }
+.rd-layout dl { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.rd-layout dt { color: var(--ov-mute); flex: none; max-width: 44%; }
+.rd-layout dd { min-width: 0; text-align: right; font-size: 15px; font-weight: 550; }
+.rd-account, .rd-result { padding: 26px var(--rd-pad) 30px; }
+.rd-account > div { min-height: 30px; }
+.rd-account .rd-number { font-size: 19px; font-weight: 600; letter-spacing: .02em; color: var(--rd-ink); }
+.rd-account > div:has(.rd-closed-number) { flex-wrap: wrap; row-gap: 2px; }
+.rd-number:has(.rd-closed-number) { margin-left: auto; }
+.rd-closed-number { display: flex; align-items: center; gap: 4px; }
+.rd-closed-number button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 30px;
+  border-radius: 8px;
+  color: #67809f;
+}
+.rd-closed-number button:is(:hover, :focus-visible) { background: var(--ov-soft); color: var(--ov-blue); }
+.rd-account:has(.copy) > div:first-child dd { margin-right: 24px; }
+.rd-perforation {
+  position: relative;
+  height: 1px;
+  margin-inline: -1px;
+  background: repeating-linear-gradient(90deg, #d3dfef 0 6px, transparent 6px 11px);
+}
+.rd-perforation::before, .rd-perforation::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 13px;
+  height: 25px;
+  border: 1px solid var(--ov-edge);
+  background: #f5f9ff;
+}
+.rd-perforation::before { left: 0; border-radius: 0 13px 13px 0; border-left: 0; }
+.rd-perforation::after { right: 0; border-radius: 13px 0 0 13px; border-right: 0; }
+.rd-result p { font-size: 13px; color: var(--ov-mute); line-height: 1.65; }
+.rd-result h3 { font-size: 15px; font-weight: 600; color: var(--pd-danger); margin-bottom: 6px; }
+.rd-result .pd-link { margin-top: 17px; }
+.rd-advice { display: flex; gap: 9px; }
+.rd-advice svg { margin-top: 2px; }
+.rd-actions { margin-top: 22px; }
+.rd-actions .ov-btn { min-height: 44px; font-size: 14px; padding-inline: 20px; gap: 8px; border-radius: 10px; }
+.rd-actions .rd-fail {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pd-danger);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding-inline: 10px;
+  margin-left: -10px;
+}
+.rd-actions .rd-fail:hover:enabled { background: #fff4f4; }
+
+/* Thông tin đối soát và nhật ký */
+.rd-info { padding: 8px 3px 0 0; }
+.rd-info h2 { font-size: 17px; font-weight: 600; color: var(--rd-ink); letter-spacing: -.02em; }
+.rd-person { display: flex; align-items: center; gap: 13px; margin: 24px 0; }
+.rd-person > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ov-blue);
+  background: #e0edff;
+  font-size: 17px;
+  font-weight: 600;
+}
+.rd-person strong { font-size: 14.5px; color: var(--rd-ink); font-weight: 600; }
+.rd-person p { margin-top: 3px; }
+.rd-info dl { gap: 14px; }
+.rd-info dt, .rd-info dd, .rd-info .pd-link { font-size: 13.5px; }
+.rd-info dd { font-weight: 500; }
+.rd-more, .rd-event button { display: inline-flex; gap: 4px; align-items: center; text-align: left; }
+.rd-more { margin-top: 15px; color: var(--ov-mute); font-size: 13px; font-weight: 500; }
+.rd-more:hover, .rd-event button:hover { color: var(--ov-blue); }
+.rd-info .rd-extra { padding-top: 17px; gap: 12px; }
+.rd-extra dt, .rd-extra dd { font-size: 12.5px; }
+.rd-history { border-top: 1px solid var(--ov-edge); padding-top: 23px; margin-top: 25px; }
+.rd-history ol { margin-top: 19px; }
+.rd-history li { position: relative; display: flex; gap: 12px; }
+.rd-history li:not(:last-child) { padding-bottom: 20px; }
+.rd-history li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: 0;
+  left: 11px;
+  border-left: 1px solid var(--ov-edge);
+}
+.rd-history li > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--ov-blue);
+  background: #e3eeff;
+}
+.rd-history li .rd-done { background: #def5eb; color: #087452; }
+.rd-history li .rd-failed { background: #fde9e8; color: var(--pd-danger); }
+.rd-history li > div { flex: 1; min-width: 0; }
+.rd-event { gap: 4px 10px; flex-wrap: wrap; min-height: 24px; }
+.rd-event button { font-weight: 600; font-size: 13.5px; }
+.rd-event svg, .rd-event time { color: var(--ov-mute); }
+.rd-event time { font-size: 12px; }
+.rd-history p { font-size: 12.5px; line-height: 1.65; color: var(--ov-mute); margin-top: 3px; }
+.rd-history .rd-note { color: #395675; margin-top: 8px; }
+
+/* Ghi nhận kết quả */
+.rd-receipt-fields { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-bottom: 12px; }
+.rd-receipt-fields > div { min-width: 0; }
+.rd-reasons { margin-bottom: 12px; }
+.rd-reasons legend { font-size: 13px; font-weight: 600; margin-bottom: 7px; }
+.rd-reasons label { display: flex; align-items: center; gap: 9px; min-height: 33px; font-size: 13px; cursor: pointer; }
+.rd-reasons input { accent-color: var(--ov-blue); width: 16px; height: 16px; }
+.rd-reasons label:has(:checked) { color: var(--ov-blue); font-weight: 500; }
+
+/* Chia khoảng trống theo chiều cao màn hình giữa các dòng của phiếu và nhật ký. */
+@container payment (width > 900px) {
+  .rd-layout {
+    --rd-row-gap: clamp(16px, 12dvh - 70px, 32px);
+    --rd-section-gap: calc(var(--rd-row-gap) + 10px);
+  }
+  .rd-layout dl { gap: var(--rd-row-gap); }
+  .rd-account, .rd-result { padding-block: var(--rd-section-gap); }
+  .rd-actions, .rd-result .pd-link, .rd-history ol { margin-top: var(--rd-row-gap); }
+  .rd-person { margin-block: var(--rd-section-gap); }
+  .rd-history { margin-top: var(--rd-section-gap); padding-top: var(--rd-row-gap); }
+  .rd-history li:not(:last-child) { padding-bottom: var(--rd-section-gap); }
+}
+@container payment (max-width: 900px) {
+  .rd-layout { --rd-pad: 21px; gap: 24px; }
+  .rd-head { padding-block: 22px; }
+  .rd-actions .ov-btn { font-size: 12.5px; padding-inline: 10px; }
+  .rd-account, .rd-result { padding-block: 20px; }
+  .rd-layout dt, .rd-info .pd-link, .rd-info dd { font-size: 13px; }
+  .rd-account dd, .rd-result dd { font-size: 14px; }
+  .rd-account .rd-number { font-size: 17px; }
+  .rd-info h2 { font-size: 16px; }
+  .rd-person > span { width: 38px; height: 38px; }
+}
+@container payment (max-width: 700px) {
+  .rd-layout { grid-template-columns: minmax(0, 1fr); --rd-pad: clamp(18px, 5cqi, 32px); }
+  .rd-head img { max-width: 108px; }
+  .rd-info { padding: 0 5px 8px; }
+  .rd-person { margin: 17px 0; }
+  .rd-history { margin-top: 22px; padding-top: 18px; }
+}
+@container payment (max-width: 560px) {
+  .refund-detail .ov-title { max-width: calc(100% - 46px); }
+  .rd-amount { font-size: 30px; }
+  .rd-amount .copy { gap: 10px; }
+  .rd-head .status { font-size: 12.5px; }
+  .rd-head p { font-size: 12px; }
+  .rd-layout .rd-account { gap: 11px; padding-block: 17px; }
+  .rd-result { padding-block: 18px; }
+  .rd-actions { margin-top: 14px; gap: 6px; }
+  .rd-actions .ov-primary svg { display: none; }
+  .rd-actions .ov-btn { padding-inline: 8px; }
+}
+@container payment (max-width: 360px) {
+  .refund-detail .ov-title h1 { font-size: clamp(21px, 7.4cqi, 24px); }
+  .rd-account .rd-number:has(.rd-closed-number) { font-size: 15px; letter-spacing: 0; }
+  .rd-layout { --rd-pad: 16px; }
+  .rd-amount { font-size: 27px; }
+  .rd-actions { flex-direction: column-reverse; align-items: stretch; }
+  .rd-actions .rd-fail { margin: 0; }
+  .rd-result dd { font-size: 13px; }
+}
+@media (max-width: 460px) {
+  .rd-receipt-fields { grid-template-columns: minmax(0, 1fr); }
+}

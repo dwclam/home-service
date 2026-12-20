@@ -43,14 +43,14 @@ function PaymentCells({ row }) {
   )
 }
 
-function EventCells({ row }) {
+function EventCells({ row, detailState }) {
   return (
     <>
       <td>
         <strong title={row.merchantReference}>{shortRef(row.merchantReference)}</strong>
         <small>
           {row.paymentTransactionId ? (
-            <Link className="order" onClick={stop} to={'/admin/payments/' + row.paymentTransactionId}>
+            <Link className="order" onClick={stop} to={'/admin/payments/' + row.paymentTransactionId} state={detailState}>
               Xem giao dịch
             </Link>
           ) : row.refundId ? 'Phiếu hoàn tiền' : 'Chưa khớp giao dịch'}
@@ -100,7 +100,7 @@ function MobileEvent({ row }) {
   )
 }
 
-export function PageControls({ data, itemName, onChange }) {
+export function PageControls({ data, itemName, onChange, sizeOptions = sizes }) {
   const { page, size, totalPages, totalElements, items } = data
   const first = Math.max(0, Math.min(page - 1, totalPages - 3))
   const pages = Array.from({ length: Math.min(3, totalPages) }, (_, index) => first + index)
@@ -109,12 +109,14 @@ export function PageControls({ data, itemName, onChange }) {
       <span aria-live="polite">
         {page * size + 1}–{page * size + items.length} trong {totalElements} {itemName}
       </span>
-      <div className="row-count">Số dòng
-        <ChoiceMenu className="bk-sort sizes" buttonClassName="ov-btn" label="Số dòng"
-          options={sizes} selected={size} onSelect={size => onChange({ size })}>
-          <span className="sr-only">Số dòng </span>{size}
-        </ChoiceMenu>
-      </div>
+      {sizeOptions && (
+        <div className="row-count">Số dòng
+          <ChoiceMenu className="bk-sort sizes" buttonClassName="ov-btn" label="Số dòng"
+            options={sizeOptions} selected={size} onSelect={size => onChange({ size })}>
+            <span className="sr-only">Số dòng </span>{size}
+          </ChoiceMenu>
+        </div>
+      )}
       <button disabled={!page} aria-label="Trang trước" onClick={() => onChange({ page: page - 1 })}><ChevronLeft /></button>
       {pages.map(index => (
         <button key={index} aria-current={index === page ? 'page' : undefined}
@@ -127,7 +129,7 @@ export function PageControls({ data, itemName, onChange }) {
   )
 }
 
-export function PaymentList({ data, events, onPreview, onChange }) {
+export function PaymentList({ data, events, onPreview, onChange, detailState }) {
   const columns = events
     ? ['Tham chiếu', 'Loại & mã cổng', 'Trạng thái', 'Ghi chú xử lý', 'Nhận lúc']
     : ['Đơn & giao dịch', 'Khách hàng', 'Thực thu', 'Trạng thái', 'Còn phải hoàn', 'Tạo lúc']
@@ -151,7 +153,7 @@ export function PaymentList({ data, events, onPreview, onChange }) {
               const title = events ? 'Xem bằng chứng ' + (row.merchantReference || row.id) : 'Xem giao dịch ' + row.bookingCode
               return (
                 <tr key={row.id} onClick={() => onPreview(row)}>
-                  {events ? <EventCells row={row} /> : <PaymentCells row={row} />}
+                  {events ? <EventCells row={row} detailState={detailState} /> : <PaymentCells row={row} />}
                   <td className="date">{formatDateVi(date)}<small>{formatTimeVi(date)}</small></td>
                   <td><button aria-label={title} aria-haspopup="dialog"><ChevronRight size={16} /></button></td>
                 </tr>

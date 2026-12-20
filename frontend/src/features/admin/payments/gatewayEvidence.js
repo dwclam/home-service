@@ -42,8 +42,9 @@ export const extractReadableEvidence = (verifiedPayload) => {
       : ''
 
     let gatewayOutcome = ''
-    if (rc === '00' && (!ts || ts === '00')) {
-      gatewayOutcome = VNPAY_RESPONSE_LABELS['00']
+    // Khi truy vấn, mã phản hồi 00 chưa đủ để kết luận giao dịch thành công.
+    if (rc === '00') {
+      if (!ts || ts === '00') gatewayOutcome = VNPAY_RESPONSE_LABELS['00']
     } else if (rc && VNPAY_RESPONSE_LABELS[rc]) {
       gatewayOutcome = VNPAY_RESPONSE_LABELS[rc]
     } else if (ts && VNPAY_RESPONSE_LABELS[ts]) {

@@ -1,0 +1,163 @@
+.cat-page .bk-toolbar {
+  min-height: clamp(68px, 8.5vh, 80px);
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.cat-page .bk-search { flex: 1; max-width: 438px }
+.cat-page .bk-toolbar .ov-link { font-weight: 500; font-size: 12.5px; white-space: nowrap }
+.cat-results { color: var(--ov-mute); font-size: 12.5px; margin-right: 6px }
+.cat-page .bk-tabs > button { min-height: clamp(50px, 6.5vh, 60px) }
+.cat-page .bk-tabs { justify-content: flex-start; gap: clamp(16px, 2.4cqi, 26px) }
+.cat-page .ov-empty strong { color: #23476a; font-weight: 550 }
+
+.cat-scroll {
+  flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin;
+  border-radius: 0 0 var(--ov-radius) var(--ov-radius);
+  scroll-padding-block: 46px 8px;
+  container-type: size;
+}
+.cat-scroll table { width: 100%; table-layout: fixed; text-align: left; font-size: 13px; border-collapse: separate; border-spacing: 0 }
+.cat-scroll th, .cat-scroll td { padding: 2px 9px; overflow-wrap: anywhere }
+.cat-scroll th {
+  position: sticky; top: 0; z-index: 1; background: #f6f9fe; color: #4d6789;
+  font-weight: 600; font-size: 12.5px; height: 39px; border-bottom: 1px solid var(--ov-line);
+}
+.cat-scroll td { height: clamp(38px, calc((100cqh - 39px) / 10), 60px) }
+.cat-scroll tbody tr + tr td { border-top: 1px solid var(--ov-line) }
+.cat-scroll tr:is(:hover, :focus-within) td { background: #f7faff }
+.cat-scroll :is(th, td):first-child { padding-left: var(--bk-gap) }
+.cat-scroll .cat-slug { width: 26%; font-size: 12.5px; color: #4d6789 }
+.cat-scroll .cat-status { width: 16%; padding-left: 2.4% }
+.cat-status span { display: flex; align-items: center; gap: 6px; color: #00835d; font-size: 12.5px; font-weight: 500 }
+.cat-scroll .cat-options { width: 152px; text-align: right; padding: 0 var(--bk-gap) 0 4px }
+.cat-scroll th.cat-options { padding-right: calc(var(--bk-gap) + 9px) }
+.cat-name {
+  position: relative; display: flex; text-align: left; align-items: center; gap: 11px;
+  min-height: 32px; font-size: 13.5px; line-height: 1.4; font-weight: 600; border-radius: 6px;
+}
+.cat-caret { flex: none; width: 16px; color: var(--ov-mute) }
+.cat-symbol {
+  flex: none; display: grid; place-items: center; color: var(--ov-blue);
+  background: var(--ov-soft); border-radius: 9px; width: 31px; height: 31px;
+}
+.cat-name[data-nested=true] {
+  margin-left: calc(32px + 28px * var(--depth)); gap: 9px;
+  font-size: 13px; font-weight: 450;
+}
+.cat-name[data-nested=true]::before {
+  content: ''; position: absolute; left: -19px; top: calc(50% - 14px); width: 11px; height: 14px;
+  border: solid #cfdeef; border-width: 0 0 1px 1px; border-bottom-left-radius: 5px;
+}
+.cat-name[data-nested=true] .cat-symbol { width: 20px; height: 20px; background: transparent; color: #4d6789 }
+.cat-name[data-nested=true] svg { width: 16px }
+.cat-count, .cat-name small { color: var(--ov-mute); font-size: 11.5px; font-weight: 400 }
+.cat-count { margin-left: 9px; white-space: nowrap }
+.cat-name small { display: block; margin-block: 1px }
+.cat-name .cat-slug-inline, .cat-menu .cat-mobile { display: none }
+.cat-scroll [data-active=false] :is(.cat-name, .cat-symbol, .cat-status span) { color: var(--ov-mute) }
+.cat-scroll [data-active=false] .cat-name[data-nested=false] .cat-symbol { background: #f6f9fe }
+.cat-scroll .cat-name:hover:enabled, .cat-name:hover .cat-caret { color: var(--ov-blue) }
+
+.cat-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px }
+.cat-more { position: relative }
+.cat-more > button { display: grid; place-items: center; height: 32px; width: 32px; color: #4d6789; border-radius: 7px }
+.cat-more > button:is(:hover, [aria-expanded=true]) { color: var(--ov-blue); box-shadow: inset 0 0 0 1px var(--ov-edge); background: white }
+.cat-menu {
+  position: absolute; right: 0; top: calc(100% + 3px); padding: 5px; z-index: 2;
+  width: 170px; font-size: 13px; background: white; border: 1px solid var(--ov-edge);
+  box-shadow: 0 8px 26px #102d5221; border-radius: 10px;
+}
+.cat-menu[data-above=true] { top: auto; bottom: calc(100% + 3px) }
+.cat-menu button { display: block; min-height: 39px; width: 100%; padding-inline: 11px; border-radius: 7px; text-align: left }
+.cat-menu button:last-child { border-top: 1px solid var(--ov-line); margin-top: 3px }
+.cat-menu button:hover { background: var(--ov-soft); color: var(--ov-blue) }
+
+.ov-dialog.cat-dialog {
+  margin: auto; inset: 0; width: min(516px, 100% - 24px); height: fit-content;
+  border-radius: var(--ov-radius); box-shadow: 0 16px 60px #11295226; overflow-wrap: anywhere;
+}
+.cat-dialog > div { display: flex; flex-direction: column; max-height: calc(100dvh - 28px) }
+.cat-dialog .ov-cap, .cat-dialog footer { padding: 14px 24px; flex: none }
+.cat-dialog .ov-cap { border-bottom: 1px solid var(--ov-line) }
+.cat-dialog .ov-cap h2 { font-size: 20px; letter-spacing: -.015em }
+.cat-dialog footer { display: flex; justify-content: flex-end; gap: 9px; border-top: 1px solid var(--ov-line) }
+.cat-dialog .ov-btn { font-size: 13px; min-height: 40px; border-radius: 9px }
+.cat-body { overflow-y: auto; scrollbar-width: thin; padding: 20px 24px; font-size: 13px }
+.cat-body :is(label, input, textarea) { font-size: 13px }
+.cat-body :is(input, textarea) { border-radius: 8px; color: inherit }
+.cat-body textarea { width: 100%; border: 1px solid var(--ov-edge); padding: 10px 12px; resize: vertical; display: block }
+.cat-regen { color: var(--ov-blue); font-size: 12px }
+.cat-parent { position: relative }
+.cat-parent > button { width: 100%; justify-content: space-between; text-align: left; font-weight: 400; padding-inline: 12px }
+.cat-parent [role=menu] { width: 100%; max-height: min(190px, 40dvh); scrollbar-width: thin }
+.cat-parent [role=menuitemradio] { gap: 10px; text-align: left; font-weight: 400 }
+.cat-body svg { flex: none }
+.cat-warning { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px; font-size: 12px; color: #365d8e; background: var(--ov-soft); border-radius: 8px }
+.cat-icons legend { width: 100%; font-weight: 500 }
+.cat-icons legend span { float: right; color: var(--ov-mute); font-weight: 400; font-size: 12px }
+.cat-icons > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; margin-top: 7px }
+.cat-icons button { display: grid; place-items: center; height: 37px; color: #4d6789; border: 1px solid var(--ov-edge); border-radius: 8px }
+.cat-icons button:is(:hover, [aria-pressed=true]) { color: var(--ov-blue); background: var(--ov-soft) }
+.cat-icons button[aria-pressed=true] { border-color: currentColor }
+.cat-blocked { margin-top: 14px }
+.cat-blocked li { display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--ov-line); padding: 10px 0; font-weight: 500 }
+
+@container (max-width: 880px) {
+  .cat-scroll .cat-slug { width: 23% }
+  .cat-scroll .cat-status { width: 119px; padding-left: 14px }
+  .cat-scroll .cat-options { width: 130px }
+  .cat-actions { gap: 6px }
+  .cat-name { gap: 8px }
+  .cat-name[data-nested=true] { margin-left: calc(25px + 22px * var(--depth)) }
+}
+@container (max-width: 700px) {
+  .cat-scroll .cat-slug { display: none }
+  .cat-scroll .cat-status { width: 25% }
+  .cat-name .cat-slug-inline { display: block }
+  .cat-name { padding-block: 4px }
+}
+@container (max-width: 615px) {
+  .cat-scroll .cat-options { width: 54px }
+  .cat-scroll th.cat-options { font-size: 0 }
+  .cat-actions .ov-link, .cat-results { display: none }
+  .cat-menu .cat-mobile { display: block }
+  .cat-more > button { width: 36px; height: 40px }
+}
+@container (max-width: 505px) {
+  .cat-page .cat-long, .cat-scroll thead, .cat-page .bk-toolbar .ov-link svg { display: none }
+  .cat-page .bk-tabs { justify-content: space-between; gap: 4px; font-size: 12px }
+  .cat-page .ov-head .ov-btn { font-size: 12px; padding-inline: 10px; gap: 5px }
+  .cat-page .bk-toolbar .ov-link, .cat-page .bk-search { font-size: 11.5px }
+  .cat-page .bk-search { padding-inline: 9px; gap: 6px }
+  .cat-scroll tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 12px 0; gap: 5px }
+  .cat-scroll td { height: auto; padding: 0 }
+  .cat-scroll tbody tr + tr { border-top: 1px solid var(--ov-line) }
+  .cat-scroll tbody tr + tr td { border: none }
+  .cat-scroll .cat-options { grid-column: 2; grid-row: 1 / 3 }
+  .cat-scroll tr { --indent: calc(17px + 16px * var(--depth)); --offset: 30px }
+  .cat-scroll tr:has(.cat-caret) { --offset: 53px }
+  .cat-scroll tr:has(.cat-name[data-nested=true]) { --offset: calc(var(--indent) + 29px) }
+  .cat-scroll tr:has(.cat-name[data-nested=true][aria-expanded]) { --offset: calc(var(--indent) + 54px) }
+  .cat-scroll .cat-status { width: auto; padding-left: calc(var(--bk-gap) + var(--offset)) }
+  .cat-status span { font-size: 11.5px }
+  .cat-name { font-size: 13px; padding-block: 0; gap: 7px }
+  .cat-symbol { width: 23px; height: 26px; background: transparent }
+  .cat-name[data-nested=true] { margin-left: var(--indent) }
+  .cat-count { margin-left: 5px }
+}
+@container (max-width: 340px) {
+  .cat-page .ov-title h1 { font-size: 20px }
+  .cat-page .ov-title p { margin-right: -20px; text-wrap: balance }
+  .cat-page .ov-title p, .cat-page .bk-tabs { font-size: 11px }
+  .cat-page .bk-search > button:first-child { display: none }
+  .cat-page .bk-tabs { padding-inline: 9px }
+}
+@media (max-width: 540px) {
+  .cat-dialog .ov-cap, .cat-body, .cat-dialog footer { padding: 14px 16px }
+  .cat-dialog .ov-cap h2 { font-size: 18px }
+  .cat-icons > div { gap: 5px }
+}
+@media (pointer: coarse) {
+  .cat-icons button, .cat-menu button { min-height: 44px }
+  .cat-body :is(input, textarea), .cat-page .bk-search input:focus { font-size: 16px }
+}

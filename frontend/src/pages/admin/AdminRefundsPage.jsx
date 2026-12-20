@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Inbox, RefreshCw, SearchX } from 'lucide-react'
 import { AdminPageHeading, DashboardLayout } from '../../features/admin/dashboard/DashboardNav'
@@ -13,9 +14,10 @@ import '../../features/admin/payments/payments.css'
 import '../../features/admin/refunds/refunds.css'
 
 export function AdminRefundsPage() {
-  const [queue, setQueue] = useState(false)
-  const [orders, setOrders] = useState(initialFilters)
-  const [waiting, setWaiting] = useState(initialFilters)
+  const saved = useLocation().state?.paymentList
+  const [queue, setQueue] = useState(saved?.queue ?? false)
+  const [orders, setOrders] = useState(saved?.orders ?? initialFilters)
+  const [waiting, setWaiting] = useState(saved?.waiting ?? initialFilters)
   const [view, setView] = useState(null)
   const [preview, setPreview] = useState(null)
   const filters = queue ? waiting : orders
@@ -36,7 +38,7 @@ export function AdminRefundsPage() {
 
   const filtered = filters.keyword || filters.bookingId || filters.paymentTransactionId ||
     filters.status !== 'ALL' || filters.range.preset !== 'ALL'
-  const item = queue ? 'giao dịch chờ lập lệnh' : 'lệnh hoàn tiền'
+  const item = queue ? 'giao dịch chưa lập lệnh' : 'lệnh hoàn tiền'
   return (
     <DashboardLayout show={key => setView({ key })}>
       <div className="bk-page pay-page refund-page">
@@ -69,7 +71,8 @@ export function AdminRefundsPage() {
             </div>
           )}
         </div>
-        {preview && <RefundPreview row={preview} queue={queue} onClose={() => setPreview(null)} />}
+        {preview && <RefundPreview row={preview} queue={queue} onClose={() => setPreview(null)}
+          detailState={{ paymentList: { list: 'refunds', queue, orders, waiting } }} />}
       </div>
       {view && <DashboardDrawer view={view} range={allTime} onClose={() => setView(null)} />}
     </DashboardLayout>

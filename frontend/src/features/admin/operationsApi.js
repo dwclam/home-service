@@ -137,6 +137,9 @@ export const getAdminDashboard = async ({ from, to } = {}) => {
  * UC34 — BÁO CÁO & XUẤT CSV ADMIN
  * ========================================================================== */
 
+export const reportCsvFilename = (report, { from, to }) =>
+  `${report}_${from || 'all'}_${to || 'all'}.csv`
+
 export const getCompletedBookingsReport = async ({
   from,
   to,
@@ -144,7 +147,7 @@ export const getCompletedBookingsReport = async ({
   providerId,
   page = 0,
   size = 15,
-} = {}) => {
+} = {}, { signal } = {}) => {
   const params = cleanParams({
     from,
     to,
@@ -155,6 +158,7 @@ export const getCompletedBookingsReport = async ({
   })
   const response = await http.get('/v1/admin/reports/completed-bookings', {
     params,
+    signal,
   })
   return unwrapResponse(response.data)
 }
@@ -170,7 +174,7 @@ export const exportCompletedBookingsCsv = async ({
     params,
     responseType: 'blob',
   })
-  const filename = `completed-bookings_${from || 'all'}_${to || 'all'}.csv`
+  const filename = reportCsvFilename('completed-bookings', { from, to })
   return { blob: response.data, filename }
 }
 
@@ -180,10 +184,11 @@ export const getMoneyTransactionsReport = async ({
   type,
   page = 0,
   size = 15,
-} = {}) => {
+} = {}, { signal } = {}) => {
   const params = cleanParams({ from, to, type, page, size })
   const response = await http.get('/v1/admin/reports/money-transactions', {
     params,
+    signal,
   })
   return unwrapResponse(response.data)
 }
@@ -194,6 +199,6 @@ export const exportMoneyTransactionsCsv = async ({ from, to, type } = {}) => {
     params,
     responseType: 'blob',
   })
-  const filename = `money-transactions_${from || 'all'}_${to || 'all'}.csv`
+  const filename = reportCsvFilename('money-transactions', { from, to })
   return { blob: response.data, filename }
 }

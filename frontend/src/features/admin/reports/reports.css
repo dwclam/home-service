@@ -1,0 +1,167 @@
+.report-actions, .report-help { display: flex; align-items: center; gap: 10px; }
+.report-help {
+  flex: none;
+  gap: 6px;
+  min-height: 40px;
+  padding-right: var(--bk-gap);
+  color: var(--ov-mute);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.report-help:hover { color: var(--ov-blue); }
+.report-page .bk-list {
+  --bk-toolbar-height: clamp(62px, 8vh, 78px);
+  --bk-footer-height: clamp(54px, 6.8vh, 70px);
+}
+.report-page .bk-toolbar { padding-block: 10px; border-bottom: 1px solid var(--ov-line); }
+.report-page .bk-toolbar .ov-btn { min-width: 160px; justify-content: space-between; }
+.report-page .bk-toolbar .report-range .ov-btn { min-width: 240px; }
+.report-page .report-range span { margin-right: auto; }
+.report-page .bk-toolbar [role=menu] { left: 0; right: auto; min-width: 100%; width: max-content; }
+.report-page .bk-toolbar [role=menuitemradio] { gap: 10px; }
+.report-reset { margin-left: auto; white-space: nowrap; }
+
+.report-provider { position: relative; min-width: 0; max-width: 24%; }
+.report-provider > button { width: 100%; }
+.report-options { right: auto; left: 0; width: min(310px, 100cqi - 32px); max-height: min(400px, 49dvh); overflow: auto; }
+.report-options .bk-search { height: 38px; margin: 4px 4px 8px; width: auto; }
+.report-options button { gap: 8px; text-align: left; font-weight: 500; }
+.report-options button span { min-width: 0; overflow-wrap: anywhere; }
+.report-options button svg { flex: none; }
+.report-options small { display: block; font-size: 12px; font-weight: 400; color: var(--ov-mute); }
+.report-options p { padding: 10px 12px; font-size: 13px; color: var(--ov-mute); }
+
+.report-totals {
+  display: grid;
+  flex: none;
+  grid-template-columns: 19fr 27fr 27fr 27fr;
+  align-items: center;
+  min-height: clamp(68px, 9vh, 92px);
+  border-bottom: 1px solid var(--ov-line);
+}
+.report-totals > div { min-width: 0; padding-inline: var(--bk-gap); }
+.report-totals > div + div { border-left: 1px solid var(--ov-line); }
+.report-totals dt { font-size: 13px; color: #4d6789; }
+.report-totals dd {
+  margin-top: 4px;
+  font-size: clamp(20px, 2.35cqi, 28px);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.report-page .bk-table table:has(tbody tr:nth-child(7)) { height: 100%; }
+.report-page .bk-table th.code { width: max(156px, 19cqi); }
+.report-page .bk-table th.num { width: 12.5%; }
+.report-page .bk-table th.settlement { width: max(116px, 16cqi); }
+.report-page .bk-table .settlement { padding-left: clamp(10px, 2cqi, 30px); }
+.report-page .bk-table th.kind { width: 22%; }
+.report-page .bk-table th.time { width: 21%; }
+.report-page .bk-table th.booking { width: 13%; }
+.report-page .bk-table th.booking + .amount { width: 16%; }
+.report-page .bk-table td { padding-block: 4px; line-height: 1.35; }
+.report-page .bk-table tbody tr { height: 46px; }
+.report-page .bk-table .service span { font-weight: 500; }
+.report-page .bk-table .num { overflow-wrap: anywhere; }
+.report-page .bk-table .amount { font-weight: 600; }
+.report-page .DRAFT { color: var(--ov-mute); }
+.report-page .FINALIZED, .report-page .inflow { color: #00835d; }
+.report-page .ON_HOLD { color: #a85906; }
+
+.report-page .ov-dialog.pd-modal { width: min(492px, calc(100% - 28px)); }
+.report-page .pd-modal .ov-cap h2 { font: 700 20px/1.35 'Fira Sans', sans-serif; }
+.report-page .pd-modal .ov-details, .report-page .pd-modal dd { font-size: 13px; }
+.report-page .pd-modal dl > div { min-height: 24px; align-items: center; }
+.report-summary { border-bottom: 1px solid var(--ov-line); padding-bottom: 16px; margin-bottom: 16px; }
+#report-dates { position: relative; }
+#report-dates > div > .relative { position: static; margin-top: 6px; }
+#report-dates [role=dialog] { max-width: 100%; }
+#report-dates > div:last-of-type [role=dialog] { left: auto; right: 0; }
+#report-dates .relative:not(:focus-within) > [role=dialog] { display: none; }
+/* Chừa chỗ cho lịch mở xuống dưới mà không đẩy hai ô ngày lên. */
+.report-page .pd-modal:has(#report-dates) {
+  margin-block: max(16px, 50dvh - 250px) auto;
+  overflow: visible;
+}
+.report-page .ov-details:has(#report-dates) { overflow: visible; }
+@media (max-height: 600px) {
+  .report-page .ov-details:has(#report-dates) { overflow: auto; }
+  #report-dates:has([role=dialog]) { margin-bottom: 340px; }
+}
+
+@container (max-width: 960px) {
+  .report-page .bk-toolbar .ov-btn { min-width: 145px; }
+  .report-page .bk-toolbar .report-range .ov-btn { min-width: 222px; }
+  .report-totals dt { font-size: 12px; }
+  .report-totals > div { padding-inline: 13px; }
+  .report-page .bk-table .settlement { padding-left: 9px; }
+  .report-options { left: auto; right: 0; }
+}
+@container (width < 740px) {
+  .report-page .bk-list > .topline { display: flex; }
+  .report-page .bk-tabs { gap: 16px; border-bottom: 0; }
+  .report-page .bk-table { display: block; }
+}
+@container (width < 706px) {
+  .report-help span, .report-reset { display: none; }
+  .report-page .bk-table :is(table, tbody) { display: block; }
+  .report-page .bk-table table:has(tbody tr:nth-child(7)) { height: auto; }
+  .report-page .bk-table :is(thead, .share) { display: none; }
+  .report-page .bk-table tbody tr {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0,1fr) auto 16px;
+    grid-template-areas: 'code amount open' 'service settlement open';
+    height: auto;
+    gap: 8px;
+    padding: 13px var(--bk-gap);
+    font-size: 12.5px;
+  }
+  .report-page .bk-table tr:has(.kind) {
+    grid-template-areas: 'kind amount open' 'ref ref open' 'time booking open';
+  }
+  .report-page .bk-list .bk-table tr td { padding: 0; min-width: 0; width: auto; }
+  .report-page .code { grid-area: code; }
+  .report-page .service { grid-area: service; }
+  .report-page .amount { grid-area: amount; max-width: 41cqi; }
+  .report-page .settlement { grid-area: settlement; text-align: right; }
+  .report-page .open { grid-area: open; }
+  .report-page .kind { grid-area: kind; }
+  .report-page .time { grid-area: time; }
+  .report-page .ref { grid-area: ref; }
+  .report-page .booking { grid-area: booking; text-align: right; }
+  .report-page .bk-table .status { font-size: 12px; gap: 4px; }
+}
+@container (width < 646px) {
+  .report-page .ov-head { align-items: flex-start; position: relative; padding-bottom: 24px; }
+  .report-page .ov-title p { position: absolute; bottom: 0; left: 0; }
+  .report-actions { gap: 6px; }
+  .report-actions span { display: none; }
+  .report-page .report-actions .ov-btn { font-size: 12px; padding-inline: 9px; }
+  .report-page .bk-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-page .bk-toolbar .bk-sort { margin: 0; }
+  .report-page .bk-toolbar .ov-btn, .report-page .bk-toolbar .report-range .ov-btn {
+    min-width: 0; width: 100%; padding-inline: 8px; font-size: 12px;
+  }
+  .report-page .report-range, .report-page .bk-sort:last-of-type { grid-column: 1 / -1; }
+  .report-provider { max-width: none; }
+  .report-totals { grid-template-columns: 1fr 1fr; row-gap: 12px; padding-block: 14px; }
+  .report-totals > div:nth-child(odd) { border: none; }
+  .report-totals dt { font-size: 11.5px; }
+  .report-totals dd { font-size: clamp(17px, 5cqi, 21px); }
+}
+@container (width < 430px) {
+  .report-page .bk-table tbody tr {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas: 'code amount' 'service settlement';
+    position: relative;
+    font-size: 12px;
+  }
+  .report-page .bk-table tr:has(.kind) { grid-template-areas: 'kind amount' 'ref ref' 'time booking'; }
+  .report-page .bk-table td.open { position: absolute; inset: 0; pointer-events: none; }
+  .report-page .open button { height: 100%; }
+  .report-page .open svg { display: none; }
+  .report-page .bk-table .status { font-size: 11.5px; }
+  .report-totals > div { padding-inline: 9px; }
+  .report-totals dt { font-size: 11px; }
+}
