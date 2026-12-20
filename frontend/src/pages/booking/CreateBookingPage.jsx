@@ -1281,7 +1281,7 @@ export const CreateBookingPage = () => {
                   </div>
                   {!isLoadingAddresses && savedAddresses.length === 0 && (
                     <Link
-                      to="/customer/addresses"
+                      to="/customer/profile#addresses"
                       className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
                     >
                       Lưu địa chỉ trong sổ địa chỉ
@@ -1362,7 +1362,7 @@ export const CreateBookingPage = () => {
                         Chọn từ sổ địa chỉ
                       </span>
                       <Link
-                        to="/customer/addresses"
+                        to="/customer/profile#addresses"
                         className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
                       >
                         Quản lý sổ địa chỉ

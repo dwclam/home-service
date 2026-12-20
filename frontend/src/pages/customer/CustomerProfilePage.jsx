@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -18,6 +18,7 @@ import {
   updateCustomerProfile,
 } from '../../features/customer/profileApi'
 import { updateCustomerProfileSchema } from '../../features/customer/profileSchemas'
+import { AddressBookSection } from '../../features/customer/components/AddressBookSection'
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
@@ -28,6 +29,8 @@ import { formatDateVi } from '../../lib/date'
 const formatJoinedDate = (isoString) => formatDateVi(isoString)
 
 export const CustomerProfilePage = () => {
+  const location = useLocation()
+  const account = useAuthStore((state) => state.account)
   const updateAccount = useAuthStore((state) => state.updateAccount)
 
   const [profile, setProfile] = useState(null)
@@ -82,6 +85,14 @@ export const CustomerProfilePage = () => {
       isMounted = false
     }
   }, [reloadTick, reset])
+
+  useEffect(() => {
+    if (location.hash !== '#addresses') return
+    const target = document.getElementById('addresses')
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [location.hash, isLoading])
 
   const handleRetry = () => {
     setIsLoading(true)
@@ -142,13 +153,13 @@ export const CustomerProfilePage = () => {
 
   return (
     <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         <div className="nestify-section-enter">
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
             Hồ sơ cá nhân
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Cập nhật họ tên hiển thị và số điện thoại liên hệ cho các đơn đặt dịch vụ.
+            Quản lý thông tin liên hệ và sổ địa chỉ nhận dịch vụ của bạn.
           </p>
         </div>
 
@@ -251,35 +262,37 @@ export const CustomerProfilePage = () => {
                 className="space-y-5"
                 noValidate
               >
-                <FormField
-                  label="Họ và tên hiển thị"
-                  htmlFor="displayName"
-                  required
-                  error={errors.displayName?.message}
-                >
-                  <Input
-                    {...register('displayName')}
-                    id="displayName"
-                    type="text"
-                    autoComplete="name"
-                    leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
-                  />
-                </FormField>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label="Họ và tên hiển thị"
+                    htmlFor="displayName"
+                    required
+                    error={errors.displayName?.message}
+                  >
+                    <Input
+                      {...register('displayName')}
+                      id="displayName"
+                      type="text"
+                      autoComplete="name"
+                      leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
+                    />
+                  </FormField>
 
-                <FormField
-                  label="Số điện thoại"
-                  htmlFor="phone"
-                  error={errors.phone?.message}
-                >
-                  <Input
-                    {...register('phone')}
-                    id="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="Ví dụ: 0912345678"
-                    leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
-                  />
-                </FormField>
+                  <FormField
+                    label="Số điện thoại"
+                    htmlFor="phone"
+                    error={errors.phone?.message}
+                  >
+                    <Input
+                      {...register('phone')}
+                      id="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      placeholder="Ví dụ: 0912345678"
+                      leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
+                    />
+                  </FormField>
+                </div>
 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#edf3fc]">
                   <Button
@@ -301,21 +314,13 @@ export const CustomerProfilePage = () => {
                 </div>
               </form>
             </section>
-
-            {/* Phần 3 — Liên kết nhanh Sổ địa chỉ */}
-            <div className="px-6 sm:px-7 py-4 flex items-center justify-between gap-4 bg-[#f8fbff]/70 rounded-b-[8px]">
-              <span className="text-sm font-medium text-ink">
-                Sổ địa chỉ nhận dịch vụ
-              </span>
-              <Link
-                to="/customer/addresses"
-                className="text-sm font-semibold text-primary-600 hover:text-primary-700 hover:underline shrink-0"
-              >
-                Quản lý sổ địa chỉ
-              </Link>
-            </div>
           </SpotlightCard>
         )}
+
+        <AddressBookSection
+          defaultRecipientName={profile?.displayName || account?.displayName || ''}
+          defaultRecipientPhone={profile?.phone || account?.phone || ''}
+        />
       </div>
     </div>
   )

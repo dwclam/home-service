@@ -56,7 +56,7 @@ const customerAccountFooterGroup = {
     { label: 'Đơn đặt của tôi', to: '/customer/bookings' },
     { label: 'Đã lưu & Thợ quen', to: '/customer/favorites' },
     { label: 'Lịch sử thanh toán', to: '/customer/payments' },
-    { label: 'Sổ địa chỉ', to: '/customer/addresses' },
+    { label: 'Hồ sơ cá nhân', to: '/customer/profile' },
   ],
 }
 
@@ -132,11 +132,6 @@ function CustomerHeader() {
       label: 'Hồ sơ cá nhân',
       to: '/customer/profile',
       icon: User,
-    },
-    {
-      label: 'Sổ địa chỉ',
-      to: '/customer/addresses',
-      icon: MapPin,
     },
     {
       label: 'Đơn đặt của tôi',
