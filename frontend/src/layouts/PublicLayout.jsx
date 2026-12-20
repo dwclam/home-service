@@ -14,8 +14,6 @@ import {
   LifeBuoy,
   Phone,
   Mail,
-  ShieldCheck,
-  CreditCard,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -492,17 +490,6 @@ function Footer() {
                 </li>
               ))}
             </ul>
-
-            <div className="rounded-xl border border-[#e1ebf7] bg-[#f7faff] p-3.5 space-y-2 text-xs text-neutral-600">
-              <div className="flex items-center gap-2 font-semibold text-ink">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                <span>100% Đối tác được thẩm định hồ sơ</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
-                <span>Đặt cọc giữ lịch bảo mật qua cổng VNPay</span>
-              </div>
-            </div>
           </div>
         </div>
 
