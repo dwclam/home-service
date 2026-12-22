@@ -38,7 +38,7 @@ public interface BookingViewRepository extends Repository<Booking, Long> {
             """ + PAYMENT_DUE)
     List<BookingPaymentDue> findCustomerPaymentsDue(@Param("customerId") Long customerId, @Param("now") Instant now);
 
-    // Sắp ngày theo giờ Việt Nam trước khi phân trang, trong ngày luôn xếp giờ sớm trước.
+    // Nhóm theo đầu ngày tại Việt Nam trước khi phân trang. Ép sang DATE trên H2 sẽ dùng lại múi giờ phiên.
     @EntityGraph(attributePaths = {"provider"})
     @Query("""
             select b from Booking b
@@ -55,7 +55,7 @@ public interface BookingViewRepository extends Repository<Booking, Long> {
             """ + PAYMENT_DUE + """
               )
             order by case when :upcoming = false then
-                sql('cast(? at time zone ''Asia/Ho_Chi_Minh'' as date)', b.startsAt) end desc,
+                sql('date_trunc(''day'', ? at time zone ''Asia/Ho_Chi_Minh'')', b.startsAt) end desc,
               b.startsAt asc, b.id asc
             """)
     Page<Booking> findCustomerAgenda(@Param("customerId") Long customerId,
