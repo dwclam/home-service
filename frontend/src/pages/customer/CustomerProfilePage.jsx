@@ -18,6 +18,8 @@ import {
 } from '../../features/customer/profileApi'
 import { updateCustomerProfileSchema } from '../../features/customer/profileSchemas'
 import { AddressBookSection } from '../../features/customer/components/AddressBookSection'
+import { HistoryHeader } from '../../components/customer/HistoryLayout'
+import profileCard from '../../assets/profile-card.svg'
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
@@ -28,11 +30,11 @@ const formatJoinedDate = (isoString) => formatDateVi(isoString)
 
 const ProfileCardSkeleton = () => (
   <div
-    className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden"
+    className="ph-sheet overflow-hidden"
     aria-busy="true"
     aria-label="Đang tải hồ sơ cá nhân"
   >
-    <div className="bg-[#f8fbff] px-6 py-5 border-b border-[#eaf0f9] space-y-4 animate-pulse">
+    <div className="bg-[var(--wash)] p-4 sm:px-5 border-b border-[var(--line)] space-y-3 animate-pulse">
       <div className="flex items-center gap-3.5">
         <div className="w-12 h-12 rounded-[10px] bg-[#e6eef9] shrink-0" />
         <div className="flex-1 space-y-2">
@@ -45,7 +47,7 @@ const ProfileCardSkeleton = () => (
         <div className="h-3 w-24 rounded bg-[#edf3fc]" />
       </div>
     </div>
-    <div className="p-6 space-y-4 animate-pulse">
+    <div className="p-4 sm:p-5 space-y-4 animate-pulse">
       <div className="h-4 w-32 rounded bg-[#edf3fc]" />
       <div className="space-y-2">
         <div className="h-3 w-28 rounded bg-[#edf3fc]" />
@@ -187,21 +189,17 @@ export const CustomerProfilePage = () => {
     .toUpperCase()
 
   return (
-    <div className="flex-1 py-8 sm:py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <header>
-          <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-[-0.025em] text-ink">
-            Hồ sơ cá nhân
-          </h1>
-        </header>
+    <div className="ph-history">
+      <div className="nestify-section-enter">
+        <HistoryHeader title="Hồ sơ cá nhân" artwork={profileCard} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 lg:gap-7 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(360px,1fr)_minmax(0,2fr)] gap-5 items-start">
           {/* Cột trái — Thông tin định danh & Liên hệ */}
           <aside className="lg:sticky lg:top-24 min-w-0">
             {isLoading ? (
               <ProfileCardSkeleton />
             ) : loadError || !profile ? (
-              <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] p-8 text-center space-y-4">
+              <div className="ph-sheet p-8 text-center space-y-4">
                 <AlertCircle
                   className="w-7 h-7 text-red-500 mx-auto"
                   aria-hidden="true"
@@ -221,26 +219,26 @@ export const CustomerProfilePage = () => {
                 </div>
               </div>
             ) : (
-              <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden">
-                <div className="bg-[#f8fbff] px-6 py-5 border-b border-[#eaf0f9]">
+              <div className="ph-sheet overflow-hidden">
+                <div className="bg-[var(--wash)] p-4 sm:px-5 border-b border-[var(--line)]">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div
-                      className="w-12 h-12 rounded-[10px] bg-[#1163ed] text-white font-display font-bold text-lg flex items-center justify-center shrink-0"
+                      className="w-12 h-12 rounded-[10px] bg-[var(--brand)] text-white font-display font-bold text-lg flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
                       {initialLetter}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-[17px] font-bold text-ink truncate leading-snug">
+                      <h2 className="text-[17px] font-bold text-ink truncate leading-snug" title={profile.displayName}>
                         {profile.displayName}
                       </h2>
-                      <p className="text-[13px] text-neutral-500 truncate mt-0.5">
+                      <p className="text-[13px] text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
                         {profile.email}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3.5 border-t border-[#e6eef9] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="mt-3 pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs">
                     {profile.emailVerifiedAt ? (
                       <StatusText
                         icon={CheckCircle2}
@@ -262,10 +260,10 @@ export const CustomerProfilePage = () => {
 
                 <form
                   onSubmit={handleSubmit(onSubmit)}
-                  className="p-6 space-y-4"
+                  className="p-4 sm:p-5 space-y-4"
                   noValidate
                 >
-                  <h2 className="font-display text-[15px] font-bold text-ink">
+                  <h2 className="font-display text-lg font-bold text-ink">
                     Thông tin liên hệ
                   </h2>
 
@@ -301,7 +299,7 @@ export const CustomerProfilePage = () => {
                     </FormField>
                   </div>
 
-                  <div className="pt-4 border-t border-[#edf3fc] flex items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
                     {isDirty ? (
                       <span className="text-xs font-medium text-amber-700">
                         Chưa lưu thay đổi
@@ -310,7 +308,7 @@ export const CustomerProfilePage = () => {
                       <span className="text-xs text-neutral-400">Đã lưu</span>
                     )}
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="ml-auto flex items-center gap-2 shrink-0">
                       {isDirty && (
                         <Button
                           type="button"

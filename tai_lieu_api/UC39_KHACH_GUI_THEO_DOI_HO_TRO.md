@@ -238,6 +238,7 @@ curl -X POST "http://localhost:8080/api/v1/customer/complaints" \
 | :--- | :--- | :---: | :---: | :--- |
 | `status` | `ComplaintStatus` | Không | `null` | Lọc theo trạng thái (`OPEN`, `IN_REVIEW`, `RESOLVED`, `REJECTED`) |
 | `category` | `ComplaintCategory` | Không | `null` | Lọc theo danh mục (`PAYMENT`, `SERVICE`, `OTHER`) |
+| `keyword` | `String` | Không | `null` | Tối đa 200 ký tự. Tìm trong tiêu đề, mã đơn, tên danh mục, mô tả và tin nhắn của yêu cầu. |
 | `bookingId` | `Long` | Không | `null` | Lọc các yêu cầu gắn với 1 đơn cụ thể |
 | `page` | `Integer` | Không | `0` | Chỉ số trang 0-based |
 | `size` | `Integer` | Không | `20` | Kích thước trang (`1..50`) |
@@ -299,7 +300,7 @@ Mỗi phần tử trong `data.items`:
 
 #### Luồng xử lý
 1. Ép cứng điều kiện lọc `customer.id == currentCustomerId` (cô lập hoàn toàn dữ liệu giữa các khách hàng).
-2. Lọc theo `status`, `category`, `bookingId`, sắp xếp theo `updatedAt DESC, id DESC`.
+2. Kết hợp `status`, `category`, `bookingId` và `keyword` trước khi phân trang. Tìm kiếm không phân biệt chữ hoa, chữ thường. Mỗi yêu cầu chỉ xuất hiện một lần, sắp xếp theo `updatedAt DESC, id DESC`.
 3. Nạp batch `conversations` và tin nhắn mới nhất của từng cuộc trò chuyện để điền `lastMessagePreview` & `lastMessageAt`.
 
 #### Ví dụ cURL

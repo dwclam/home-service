@@ -47,15 +47,17 @@ export const getMyComplaints = async ({
   status = 'ALL',
   category = 'ALL',
   bookingId,
+  keyword = '',
   page = 0,
   size = 10,
-} = {}) => {
+} = {}, signal) => {
   const params = { page, size }
   if (status && status !== 'ALL') params.status = status
   if (category && category !== 'ALL') params.category = category
   if (bookingId) params.bookingId = bookingId
+  if (keyword.trim()) params.keyword = keyword.trim()
 
-  const response = await http.get('/v1/customer/complaints', { params })
+  const response = await http.get('/v1/customer/complaints', { params, signal })
   const unwrapped = unwrapResponse(response.data)
   const items = Array.isArray(unwrapped)
     ? unwrapped

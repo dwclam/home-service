@@ -356,6 +356,7 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     expect(paths['/api/auth/forgot-password']?.post).toBeTruthy()
     expect(paths['/api/auth/reset-password']?.post).toBeTruthy()
     expect(paths['/api/v1/customer/payments']?.get).toBeTruthy()
+    expect(paths['/api/v1/customer/payments/by-booking']?.get).toBeTruthy()
     expect(paths['/api/v1/customer/bookings/{bookingId}/payments']?.get).toBeTruthy()
     expect(paths['/api/v1/customer/bookings/{bookingId}/payments']?.post).toBeTruthy()
     expect(paths['/api/v1/customer/payments/{paymentId}']?.get).toBeTruthy()
@@ -771,6 +772,7 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     await expect(page.getByText('Đã thanh toán đủ 100%')).toBeVisible()
 
     // Kiểm tra BookingPaymentsPanel trong BookingDetailPage
+    await page.getByRole('button', { name: 'Xem giao dịch' }).click()
     const panel = page.locator('section[aria-labelledby="booking-payments-panel-heading"]')
     await expect(panel).toBeVisible()
     await expect(panel.getByText('1.000.000 đ').first()).toBeVisible() // Tổng thực thu 300k + 700k
@@ -822,41 +824,48 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
     await expect(page).toHaveURL(/\/customer\/payments$/)
     await expect(page.getByRole('heading', { name: 'Lịch sử thanh toán' })).toBeVisible()
 
-    const listCard = page
-      .locator('main div.bg-white')
-      .filter({ hasText: 'Danh sách giao dịch' })
-      .last()
+    const listCard = page.getByRole('region', { name: 'Danh sách thanh toán' })
+    const order = listCard.getByRole('button').filter({ hasText: bookingACode })
+    const filter = listCard.getByRole('button', { name: 'Bộ lọc', exact: true })
+    const apply = listCard.getByRole('button', { name: 'Áp dụng' })
+    await order.click()
+    const balances = listCard.getByRole('button', { name: /Phần còn lại 70%/ })
+    await expect(balances).toHaveCount(2)
+    for (const [index, ref] of [balancePayment2Ref, balancePayment1Ref].entries()) {
+      await balances.nth(index).click()
+      await expect(page.getByRole('dialog').getByText(ref)).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
 
-    // Phải hiển thị các giao dịch thật vừa tạo ở Đơn A
-    await expect(listCard.getByText(balancePayment2Ref)).toBeVisible()
-    await expect(listCard.getByText(balancePayment1Ref)).toBeVisible()
-
-    // Lọc theo kind = BALANCE -> URL cập nhật & chỉ còn BALANCE trong danh sách giao dịch
+    // Lọc để chọn đơn có BALANCE, khi mở đơn vẫn phải thấy cả lần đặt cọc.
+    await filter.click()
     await page.locator('#filter-payment-kind').selectOption('BALANCE')
+    await apply.click()
     await expect(page).toHaveURL(/kind=BALANCE/)
-    await expect(listCard.getByText(balancePayment2Ref)).toBeVisible()
-    await expect(listCard.getByText('Tiền cọc (30%)')).toHaveCount(0)
+    await order.click()
+    await expect(balances).toHaveCount(2)
+    await expect(listCard.getByText('Đặt cọc 30%')).toBeVisible()
 
     // Lọc theo ngày hôm nay (dd/MM/yyyy) -> chứng minh createdTo exclusive đầu ngày mai không làm mất giao dịch hôm nay
+    await filter.click()
     await page.locator('#filter-from-date').fill(TODAY.vi)
-    await page.locator('#filter-from-date').blur()
     await page.locator('#filter-to-date').fill(TODAY.vi)
-    await page.locator('#filter-to-date').blur()
+    await page.keyboard.press('Escape')
+    await apply.click()
     await expect(page).toHaveURL(new RegExp(`fromDate=${TODAY.iso}`))
     await expect(page).toHaveURL(new RegExp(`toDate=${TODAY.iso}`))
-    await expect(listCard.getByText(balancePayment2Ref)).toBeVisible()
+    await expect(order).toBeVisible()
 
     // Thử nhập mã đơn không hợp lệ (abc) -> báo lỗi inline
-    await page.locator('#filter-booking-id').fill('abc')
-    await page.getByRole('button', { name: 'Lọc', exact: true }).click()
+    await page.goto('/customer/payments?bookingId=abc')
     await expect(page.getByText('Mã số đơn phải là số nguyên dương.')).toBeVisible()
 
     // Đặt lại bộ lọc -> về sạch
     await page.getByRole('button', { name: 'Đặt lại bộ lọc' }).click()
     await expect(page).toHaveURL(/\/customer\/payments$/)
 
-    // Bấm "Lọc theo đơn" trên dòng giao dịch -> URL có bookingId & hiện BookingPaymentsPanel tổng hợp ở trên
-    await page.getByRole('button', { name: 'Lọc theo đơn' }).first().click()
+    await order.click()
+    await listCard.getByRole('button', { name: 'Lọc theo đơn' }).click()
     await expect(page).toHaveURL(new RegExp(`bookingId=${bookingAId}`))
     await expect(page.locator('section[aria-labelledby="booking-payments-panel-heading"]')).toBeVisible()
 
@@ -867,7 +876,7 @@ test.describe.serial('Nestify FE — Full Automated E2E Checklist (UC04 + UC43 +
       if (req.url().includes('/payments/') && req.url().endsWith('/sync') && req.method() === 'POST') {
         syncPostCalls += 1
       }
-      if (req.url().includes('/api/v1/customer/payments') && req.method() === 'GET') {
+      if (req.url().endsWith(`/api/v1/customer/bookings/${bookingAId}/payments`) && req.method() === 'GET') {
         getHistoryCalls += 1
       }
     }

@@ -469,6 +469,91 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
     }
 
     @Test
+    void paymentHistoryPagesByBookingAndIncludesAttemptsOutsideTheMatchingFilter() throws Exception {
+        Long first = pendingBooking(customer, 4).getId();
+        Long second = pendingBooking(customer, 8).getId();
+        PaymentTransaction deposit = seedPayment(first, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 300_000L, 150_000L, RefundReason.CANCEL_POLICY);
+        seedRefund(deposit, RefundStatus.SUCCEEDED, 150_000L);
+        PaymentTransaction pending = seedPayment(second, PaymentKind.DEPOSIT, PaymentStatus.UNKNOWN, null, null, null, null);
+        PaymentTransaction retry = seedPayment(first, PaymentKind.BALANCE, PaymentStatus.FAILED, null, null, null, null);
+        setPaymentCreatedAt(deposit.getId(), now);
+        setPaymentCreatedAt(pending.getId(), now.plusSeconds(60));
+        setPaymentCreatedAt(retry.getId(), now.plusSeconds(120));
+
+        mvc.perform(paymentOrders(customer).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.totalPages").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].bookingId").value(first))
+                .andExpect(jsonPath("$.data.items[0].payments[0].id").value(retry.getId()))
+                .andExpect(jsonPath("$.data.items[0].payments[1].id").value(deposit.getId()));
+        mvc.perform(paymentOrders(customer).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].bookingId").value(second))
+                .andExpect(jsonPath("$.data.items[0].totalPaidVnd").value(0))
+                .andExpect(jsonPath("$.data.items[0].payments[0].status").value("UNKNOWN"));
+
+        clearInvocations(refunds);
+        mvc.perform(paymentOrders(customer).param("keyword", retry.getMerchantReference())
+                        .param("kind", "BALANCE").param("status", "FAILED")
+                        .param("createdFrom", now.plusSeconds(120).toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].payments.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].depositPaid").value(true))
+                .andExpect(jsonPath("$.data.items[0].balancePaid").value(false))
+                .andExpect(jsonPath("$.data.items[0].totalPaidVnd").value(300000))
+                .andExpect(jsonPath("$.data.items[0].payments[1].refundedAmountVnd").value(150000))
+                .andExpect(jsonPath("$.data.items[0].payments[1].refunds[0].status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.data.items[0].payments[1].clientRequestKey").doesNotExist());
+        verify(refunds).findByPaymentTransactionIdInOrderByCreatedAtAsc(any());
+        assertThat(queryCalls.get()).isZero();
+    }
+
+    @Test
+    void paymentOrdersBreakTimeTiesAndOnlyCountAppliedPaymentsAsPaidPhases() throws Exception {
+        Long first = pendingBooking(customer, 4).getId();
+        Long second = pendingBooking(customer, 8).getId();
+        PaymentTransaction other = seedPayment(first, PaymentKind.DEPOSIT, PaymentStatus.PENDING, null, null, null, null);
+        PaymentTransaction deposit = seedPayment(second, PaymentKind.DEPOSIT, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.APPLIED, 300_000L, 0L, null);
+        PaymentTransaction balance = seedPayment(second, PaymentKind.BALANCE, PaymentStatus.SUCCEEDED,
+                PaymentAllocationStatus.RETURN_REQUIRED, 650_000L, 650_000L, RefundReason.AMOUNT_MISMATCH);
+        setPaymentCreatedAt(other.getId(), now);
+        setPaymentCreatedAt(deposit.getId(), now);
+        setPaymentCreatedAt(balance.getId(), now);
+
+        mvc.perform(paymentOrders(customer).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].bookingId").value(second))
+                .andExpect(jsonPath("$.data.items[0].payments[0].id").value(balance.getId()))
+                .andExpect(jsonPath("$.data.items[0].payments[0].remainingRefundVnd").value(650000))
+                .andExpect(jsonPath("$.data.items[0].totalPaidVnd").value(950000))
+                .andExpect(jsonPath("$.data.items[0].depositPaid").value(true))
+                .andExpect(jsonPath("$.data.items[0].balancePaid").value(false));
+        mvc.perform(paymentOrders(customer).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].bookingId").value(first));
+        mvc.perform(paymentOrders(customer).param("createdTo", now.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+        assertThat(queryCalls.get()).isZero();
+    }
+
+    @Test
+    void paymentOrdersAreRestrictedToTheAuthenticatedCustomer() throws Exception {
+        Long foreign = pendingBooking(otherCustomer, 4).getId();
+        seedPayment(foreign, PaymentKind.DEPOSIT, PaymentStatus.UNKNOWN, null, null, null, null);
+        mvc.perform(get("/api/v1/customer/payments/by-booking")).andExpect(status().isUnauthorized());
+        mvc.perform(paymentOrders(providerAccount)).andExpect(status().isForbidden());
+        mvc.perform(paymentOrders(admin)).andExpect(status().isForbidden());
+        clearInvocations(refunds);
+        mvc.perform(paymentOrders(customer).param("bookingId", foreign.toString())
+                        .param("customerId", otherCustomer.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(0))
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+        verify(refunds, never()).findByPaymentTransactionIdInOrderByCreatedAtAsc(any());
+        assertThat(queryCalls.get()).isZero();
+    }
+
+    @Test
     void customerPaymentListReturnsEmptyPagesWithoutLoadingRefundsOrExposingForeignBooking() throws Exception {
         clearInvocations(refunds);
         mvc.perform(customerPaymentList(customer)).andExpect(status().isOk())
@@ -1354,6 +1439,10 @@ class CustomerPaymentHistoryAndAdminReconciliationIntegrationTests {
 
     private MockHttpServletRequestBuilder customerPaymentList(Account account) {
         return get("/api/v1/customer/payments").header(HttpHeaders.AUTHORIZATION, bearer(account));
+    }
+
+    private MockHttpServletRequestBuilder paymentOrders(Account account) {
+        return get("/api/v1/customer/payments/by-booking").header(HttpHeaders.AUTHORIZATION, bearer(account));
     }
 
     private void setPaymentCreatedAt(Long paymentId, Instant createdAt) {

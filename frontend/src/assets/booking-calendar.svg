@@ -1,0 +1,41 @@
+<svg viewBox="0 0 240 146" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @keyframes twinkle { 0%, 100% { transform: scale(.85) } 48% { transform: scale(1.12) } }
+    @media (prefers-reduced-motion: no-preference) {
+      .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 3.6s ease-in-out infinite }
+      .spark.alt { animation-delay: -1.8s }
+    }
+  </style>
+  <ellipse cx="122" cy="135" rx="103" ry="5" fill="#86b6eb" opacity=".24"/>
+  <g fill="#ffb82c">
+    <path class="spark" d="M32 35q1 12 11 13-10 2-11 14-2-12-11-14 9-1 11-13"/>
+    <path class="spark alt" d="M57 12q1 7 7 8-6 1-7 9-1-8-7-9 6-1 7-8M229 31q1 10 9 11-8 1-9 10-1-9-8-10 7-1 8-11"/>
+  </g>
+  <g fill="none" stroke="#153c68" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M188 123c31-2 40-23 30-37-7-10-17-1-11 7 7 10-7 19-23 15" fill="#ffae43"/>
+    <path d="M208 101l9 4m-19 4 5 7" stroke="#d77520"/>
+    <path d="M130 116q-7-26 14-52l41-2q35 26 17 61-6 10-24 8h-45Z" fill="#ffb450"/>
+    <path d="M179 129q12-10 2-22m14 5-8-1" />
+    <g transform="translate(14 -4)">
+    <path d="M131 37l3-25 19 13q11-3 23 0l19-12-1 25q12 12 3 25c-10 16-52 17-65 3q-12-13-1-29Z" fill="#ffbb54"/>
+    <path d="M137 31l1-10 9 7m36 0 8-7-1 11" fill="#ff8467" stroke="none"/>
+    <path d="M156 25l2 8m6-9 1 6m8-5-1 8m-41 10 6 1m58-2-5 2" stroke="#cf7622"/>
+    <path d="M144 48q4 5 9 0m21 0q4 5 9 0m-23 6h6l-3 3Zm3 3q-4 6-8 2m8-2q5 6 9 1" stroke-width="2.5"/>
+    <path d="M137 54l-15-3m15 8-15 2m68-7 15-3m-15 8 15 2" stroke-width="2.4"/>
+    </g>
+    <rect x="45" y="45" width="107" height="87" rx="11" fill="#aed4ff"/>
+    <rect x="45" y="37" width="107" height="89" rx="10" fill="#fff"/>
+    <path d="M45 64V48q0-11 11-11h85q11 0 11 11v16Z" fill="#408ffc"/>
+    <path d="M55 47h6m20 0h34" stroke="#94c8ff" stroke-width="3"/>
+    <rect x="66" y="29" width="9" height="19" rx="4.5" fill="#ffbc42"/>
+    <rect x="121" y="29" width="9" height="19" rx="4.5" fill="#ffbc42"/>
+    <path d="M61 79h7m12 0h7m12 0h7m12 0h7M75 94h10m-6 15h6" stroke="#96c3f9" stroke-width="5"/>
+    <path d="m99 100 9 9 21-21" stroke="#226aec" stroke-width="7"/>
+    <path d="M171 82c-10-3-23 3-22 9 1 7 7 10 14 6l11-7" fill="#ffbd54"/>
+    <path d="M155 96l1-4m5 3 1-4" stroke-width="2"/>
+    <circle cx="49" cy="107" r="26" fill="#ffc149"/>
+    <circle cx="49" cy="107" r="19.5" fill="#fffaeb" stroke-width="2.4"/>
+    <path d="M49 95v12l9 5"/>
+    <path d="M14 83h9M8 94h7m202 32h10m-16 6h6" stroke="#438efa" stroke-width="2.6"/>
+  </g>
+</svg>

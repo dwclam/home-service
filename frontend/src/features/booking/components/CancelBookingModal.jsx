@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { X, AlertTriangle, ShieldAlert, Ban } from 'lucide-react'
@@ -32,7 +32,8 @@ export const CancelBookingModal = ({
     },
   })
 
-  useEffect(() => {
+  // Reset before the first paint so a fast keystroke cannot be cleared after opening.
+  useLayoutEffect(() => {
     if (isOpen && booking) {
       reset({
         version: booking.version ?? 0,

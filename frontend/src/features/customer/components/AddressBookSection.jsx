@@ -28,13 +28,13 @@ const AddressListSkeleton = () => (
     aria-label="Đang tải sổ địa chỉ"
   >
     {[0, 1].map((idx) => (
-      <div key={idx} className="px-6 py-5 space-y-2.5 animate-pulse">
+      <div key={idx} className="p-5 max-sm:p-4 space-y-2.5 animate-pulse">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-4 h-4 rounded bg-[#e6eef9]" />
             <div className="h-4 w-28 rounded bg-[#e6eef9]" />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <div className="h-8 w-16 rounded-[6px] bg-[#f4f7fb]" />
             <div className="h-8 w-16 rounded-[6px] bg-[#f4f7fb]" />
           </div>
@@ -175,27 +175,25 @@ export const AddressBookSection = ({
   return (
     <>
       <section id="addresses" className="scroll-mt-24">
-        <div className="bg-white border border-[#dfe8f6] rounded-[12px] shadow-[0_1px_3px_rgba(11,20,55,0.04)] overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#eaf0f9] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <h2 className="font-display text-[16px] font-bold text-ink">
+        <div className="ph-sheet overflow-hidden">
+          <div className="px-4 sm:px-5 py-3 border-b border-[var(--line)] flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2.5">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Sổ địa chỉ
               </h2>
               {!isLoading && !loadError && addresses.length > 0 && (
-                <span className="text-xs font-medium text-neutral-500 tabular-nums">
+                <span className="text-xs text-[var(--muted)] tabular-nums">
                   {addresses.length} địa chỉ
                 </span>
               )}
             </div>
-            <Button
+            <button
               type="button"
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+              className="ph-btn ph-primary shrink-0"
               onClick={handleOpenCreate}
             >
-              Thêm địa chỉ
-            </Button>
+              <Plus size={17} aria-hidden="true" /> Thêm địa chỉ
+            </button>
           </div>
 
           {isLoading ? (
@@ -242,7 +240,7 @@ export const AddressBookSection = ({
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-[#edf3fc]">
+            <div className="divide-y divide-[var(--line)]">
               {addresses.map((item) => {
                 const isRowBusy = busyId === item.id
                 const isAnyBusy = Boolean(busyId)
@@ -253,12 +251,12 @@ export const AddressBookSection = ({
                 return (
                   <div
                     key={item.id}
-                    className={`px-6 py-5 transition-colors duration-150 hover:bg-[#fafcff] ${
-                      item.isDefault ? 'bg-[#f8fbff]/45' : ''
+                    className={`p-5 max-sm:p-4 [overflow-wrap:anywhere] transition-colors hover:bg-[var(--wash)] ${
+                      item.isDefault ? 'bg-[#f8fbff]' : ''
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                      <div className="min-w-0 flex-1 space-y-2">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                           <MapPin
                             className={`w-4 h-4 shrink-0 ${
@@ -266,7 +264,7 @@ export const AddressBookSection = ({
                             }`}
                             aria-hidden="true"
                           />
-                          <h3 className="text-[15px] font-bold text-ink truncate">
+                          <h3 className="ph-service">
                             {item.label}
                           </h3>
                           {item.isDefault && (
@@ -278,7 +276,7 @@ export const AddressBookSection = ({
                           )}
                         </div>
 
-                        <div className="pl-[26px] space-y-1.5">
+                        <div className="pl-[26px] space-y-1">
                           <p className="text-[14px] text-ink leading-relaxed">
                             {fullAddress}
                           </p>
@@ -297,7 +295,7 @@ export const AddressBookSection = ({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 pl-[26px] sm:pl-0 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 min-[365px]:pl-[26px] sm:pl-0 shrink-0">
                         {!item.isDefault && (
                           <button
                             type="button"

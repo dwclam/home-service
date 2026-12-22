@@ -782,10 +782,11 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
 
   test('[TC-29 + TC-30] Khách xem danh sách đơn (UC10) & Hủy Đơn #1 (UC11 + Escape + Fix CancelBookingModal)', async () => {
     await page.goto('/customer/bookings')
-    await expect(page.getByText(booking1Code)).toBeVisible()
-    await expect(page.getByText(booking2Code)).toBeVisible()
-
     const card1 = page.locator('article', { hasText: booking1Code })
+    await expect(card1).toBeVisible()
+    await expect(page.locator('article', { hasText: booking2Code })).toBeVisible()
+    await card1.getByRole('button', { name: new RegExp(booking1Code) }).click()
+    await expect(page.getByRole('dialog', { name: 'Thông tin lịch hẹn' })).toContainText(booking1Code)
     await card1.getByRole('button', { name: 'Hủy đơn' }).click()
 
     const cancelDialog = page.locator('[role="dialog"]')
@@ -795,6 +796,7 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.keyboard.press('Escape')
     await expect(cancelDialog).toHaveCount(0)
 
+    await card1.getByRole('button', { name: new RegExp(booking1Code) }).click()
     await card1.getByRole('button', { name: 'Hủy đơn' }).click()
     await cancelDialog.locator('textarea').fill('Thay đổi kế hoạch cá nhân E2E')
     await cancelDialog.getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
@@ -1075,14 +1077,12 @@ test.describe.serial('Nestify FE — Full Checklist Verification (Tuần 3–4 +
     await page.getByRole('button', { name: 'Gửi yêu cầu hỗ trợ' }).click()
     await expect(page).toHaveURL(new RegExp(`/customer/complaints\\?bookingId=${booking2Id}`))
 
-    const compDialog = page.locator('[role="dialog"]')
-    await expect(compDialog).toBeVisible()
-    await expect(compDialog.locator('#complaint-booking-id')).toHaveValue(String(booking2Id))
-
-    await compDialog.locator('#complaint-category').selectOption('PAYMENT')
-    await compDialog.locator('#complaint-subject').fill(`Hỗ trợ đối soát E2E ${booking2Code}`)
-    await compDialog.locator('#complaint-description').fill('Kiểm tra đối soát giao dịch tiền cọc cho đơn thử nghiệm hoàn tất.')
-    await compDialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
+    const supportForm = page.getByRole('form', { name: 'Gửi yêu cầu hỗ trợ' })
+    await expect(supportForm.locator('#complaint-booking-id')).toHaveValue(String(booking2Id))
+    await supportForm.locator('#complaint-category').selectOption('PAYMENT')
+    await supportForm.locator('#complaint-subject').fill(`Hỗ trợ đối soát E2E ${booking2Code}`)
+    await supportForm.locator('#complaint-description').fill('Kiểm tra đối soát giao dịch tiền cọc cho đơn thử nghiệm hoàn tất.')
+    await supportForm.getByRole('button', { name: 'Gửi yêu cầu' }).click()
 
     await expect(page).toHaveURL(/\/customer\/complaints\/\d+/)
     complaintUrl = page.url()

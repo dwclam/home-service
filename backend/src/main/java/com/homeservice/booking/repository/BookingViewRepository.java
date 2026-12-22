@@ -1,5 +1,6 @@
 package com.homeservice.booking.repository;
 
+import com.homeservice.booking.dto.response.BookingPaymentDue;
 import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.enums.BookingStatus;
 import org.springframework.data.domain.Page;
@@ -10,12 +11,61 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 // Repository chỉ để ĐỌC đơn (UC10 cho khách, UC40 cho NCC)
 public interface BookingViewRepository extends Repository<Booking, Long> {
 
     // ----- Khách hàng -----
+
+    // MD09: chỉ khoản BALANCE thành công đã phân bổ mới tất toán đơn.
+    String PAYMENT_DUE = """
+            ((b.status = 'PENDING_DEPOSIT' and b.depositDueAt > :now)
+              or (b.status = 'COMPLETED' and not exists (
+                select 1 from PaymentTransaction p where p.booking = b
+                and p.kind = 'BALANCE' and p.status = 'SUCCEEDED' and p.allocationStatus = 'APPLIED'
+              )))
+            """;
+
+    @Query("""
+            select new com.homeservice.booking.dto.response.BookingPaymentDue(
+              b.id, b.bookingCode, b.status,
+              case when b.status = 'COMPLETED' then b.balanceAmountVnd else b.depositAmountVnd end,
+              case when b.status = 'COMPLETED' then b.balanceDueAt else b.depositDueAt end)
+            from Booking b where b.customer.id = :customerId and
+            """ + PAYMENT_DUE)
+    List<BookingPaymentDue> findCustomerPaymentsDue(@Param("customerId") Long customerId, @Param("now") Instant now);
+
+    // Sắp ngày theo giờ Việt Nam trước khi phân trang, trong ngày luôn xếp giờ sớm trước.
+    @EntityGraph(attributePaths = {"provider"})
+    @Query("""
+            select b from Booking b
+            where b.customer.id = :customerId
+              and (:upcoming = false or b.startsAt > :now)
+              and (case when (b.status = 'PENDING_DEPOSIT' and b.depositDueAt <= :now)
+                          or (b.status = 'PENDING_PROVIDER' and b.requestExpiresAt <= :now)
+                        then :includeExpired
+                        when b.status in :statuses then true else false end) = true
+              and (:keyword = '' or locate(lower(:keyword), lower(concat(
+                b.bookingCode, ' ', b.serviceTitleSnapshot, ' ', b.provider.businessName, ' ',
+                b.addressLine, ' ', coalesce(b.ward, ''), ' ', b.city))) > 0)
+              and (:dueOnly = false or
+            """ + PAYMENT_DUE + """
+              )
+            order by case when :upcoming = false then
+                sql('cast(? at time zone ''Asia/Ho_Chi_Minh'' as date)', b.startsAt) end desc,
+              b.startsAt asc, b.id asc
+            """)
+    Page<Booking> findCustomerAgenda(@Param("customerId") Long customerId,
+                                     @Param("statuses") Set<BookingStatus> statuses,
+                                     @Param("includeExpired") boolean includeExpired,
+                                     @Param("keyword") String keyword,
+                                     @Param("dueOnly") boolean dueOnly,
+                                     @Param("upcoming") boolean upcoming,
+                                     @Param("now") Instant now,
+                                     Pageable pageable);
 
     // Danh sách đơn của một khách; nạp sẵn NCC vì danh sách hiển thị tên NCC
     @EntityGraph(attributePaths = {"provider"})

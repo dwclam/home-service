@@ -19,6 +19,7 @@ export const FavoriteButton = ({
   variant = 'overlay',
   className = '',
   onToggled,
+  notifyOnRemove = true,
 }) => {
   const navigate = useNavigate()
   const location = useLocation()
@@ -74,7 +75,7 @@ export const FavoriteButton = ({
             ? 'Đã lưu vào danh sách thợ quen.'
             : 'Đã lưu vào Dịch vụ yêu thích.'
         )
-      } else {
+      } else if (notifyOnRemove) {
         toast(
           type === 'provider'
             ? 'Đã bỏ lưu khỏi danh sách thợ quen.'

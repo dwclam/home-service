@@ -1,0 +1,122 @@
+.favorites-page {
+  --pad: clamp(14px, 2.25vw, 22px);
+  --icon: 48px;
+  --tile-height: clamp(142px, 19dvh, 166px);
+}
+.favorites-page .ph-tools { justify-content: space-between }
+.favorite-tabs { display: flex; gap: 26px; align-self: stretch }
+.favorite-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 48px;
+}
+.favorite-tabs span {
+  background: var(--wash);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 22px;
+  min-width: 22px;
+  padding-inline: 5px;
+}
+.favorite-tabs button:is(:hover, [aria-pressed=true]) { color: var(--brand) }
+.favorite-tabs button[aria-pressed=true] span { background: #edf5ff }
+.favorite-tabs button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.favorite-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--tile-height), auto);
+  align-content: start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--wash);
+}
+.favorites-page :is(.favorite-grid, .ph-empty) { min-height: calc(2 * var(--tile-height) + 40px) }
+.favorite-card {
+  padding: 0 18px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+}
+.favorite-card:focus-within, .favorite-card:hover { border-color: #bed6f8 }
+.favorite-info {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--icon) minmax(0, 1fr) auto;
+  gap: 16px;
+  margin-right: -9px;
+  padding-block: 12px 9px;
+}
+.favorite-icon, .favorite-title::before { width: var(--icon); height: var(--icon) }
+.favorite-icon, .favorite-icon .ph-service-icon { color: #1c4878 }
+.favorite-icon .ph-service-icon svg { width: 100%; height: 100% }
+.favorite-title:hover { color: var(--brand) }
+.favorite-title::before { content: ""; position: absolute; left: 0; top: 12px }
+.favorite-meta { display: flex; gap: 6px; align-items: center; margin-block: 4px; min-height: 19px }
+.favorite-info .favorite-heart {
+  margin-top: -4px;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  color: #ec5168;
+  border: none;
+  box-shadow: none;
+}
+.favorite-info .favorite-heart svg { width: 20px; height: 20px; color: inherit }
+.favorite-info .favorite-heart[aria-pressed=true] svg { fill: currentColor }
+.favorite-info .favorite-heart:hover { background: #fff2f5 }
+.favorite-actions {
+  min-height: 49px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+.favorite-actions :is(a, button) { min-height: 36px; white-space: nowrap }
+.favorite-actions .ph-link { font-weight: 600 }
+.favorite-actions .ph-amount { font-size: 16px }
+.favorites-page .ph-foot { justify-content: space-between; min-height: 49px }
+
+@media (max-width: 940px) {
+  .favorites-page { --icon: 42px }
+  .favorites-page .ph-search { width: 290px }
+  .favorite-info { gap: 10px }
+  .favorite-actions { gap: 0 10px; font-size: 12px }
+  .favorite-actions button svg:not(.animate-spin) { display: none }
+  .favorite-card { padding-inline: 12px }
+}
+@media (max-width: 740px) {
+  .favorites-page { --icon: 38px }
+  .favorites-page .ph-tools { flex-direction: column; align-items: stretch; padding-bottom: 12px }
+  .favorites-page .ph-search { flex: none; width: 100% }
+  .favorite-tabs button { font-size: 14px }
+  .favorite-grid { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; grid-auto-rows: auto }
+  .favorites-page .favorite-grid { min-height: auto }
+  .favorite-info h2 { white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box }
+  .favorite-actions { justify-content: space-between }
+  .favorite-actions .ph-amount { font-size: 15px }
+  .favorite-actions :is(a, button) { min-height: 40px }
+}
+@media (max-width: 420px) {
+  .favorites-page .ph-hero h1 { font-size: clamp(21px, 6.4vw, 25px) }
+  .favorites-page .ph-hero h1 svg { width: 17px; right: -17px }
+  .favorite-actions > .ph-meta:first-child { width: 100%; margin-top: 5px }
+  .favorites-page .ph-foot { justify-content: center }
+}

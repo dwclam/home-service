@@ -175,6 +175,11 @@ export const getMyCustomerBookings = async ({
   }
 }
 
+export async function getCustomerAgenda(params, signal) {
+  const response = await http.get('/v1/customer/bookings/agenda', { params, signal })
+  return unwrapResponse(response.data)
+}
+
 /**
  * Lấy chi tiết đơn đặt lịch của khách hàng (UC10).
  * Endpoint: GET /api/v1/customer/bookings/{bookingId}

@@ -256,6 +256,49 @@ class BalancePaymentIntegrationTests {
         serviceOffering = serviceOfferingRepository.saveAndFlush(offering);
     }
 
+    @Test
+    void customerAgendaPagesByLocalDayAndIncludesDuesOutsideTheFilter() throws Exception {
+        String path = "/api/v1/customer/bookings/agenda";
+        var completed = createCompletedBookingWithAppliedDeposit(customer1.getId(), now.plus(Duration.ofHours(2)));
+        var later = createBookingRequest(customer1.getId(), Instant.parse("2026-12-07T07:00:00Z"));
+        var earlier = createBookingRequest(customer1.getId(), Instant.parse("2026-12-06T23:00:00Z"));
+        bookingService.acceptBookingByProvider(providerAccount.getId(), earlier.getId(), new AcceptBookingRequest());
+
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1)).param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.items[0].id").value(earlier.getId()))
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(3))
+                .andExpect(jsonPath("$.data.paymentsDue.length()").value(2));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1))
+                        .param("view", "UPCOMING").param("keyword", "DIEN LANH").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(2))
+                .andExpect(jsonPath("$.data.bookings.items[0].id").value(later.getId()));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(0))
+                .andExpect(jsonPath("$.data.paymentsDue").isEmpty());
+
+        now = completed.getBalanceDueAt().plusSeconds(1);
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1)).param("status", "PENDING_DEPOSIT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(0));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1)).param("view", "ENDED").param("status", "EXPIRED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(2));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1)).param("keyword", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(0))
+                .andExpect(jsonPath("$.data.paymentsDue.length()").value(1))
+                .andExpect(jsonPath("$.data.paymentsDue[0].bookingId").value(completed.getId()))
+                .andExpect(jsonPath("$.data.paymentsDue[0].amountVnd").value(700000))
+                .andExpect(jsonPath("$.data.paymentsDue[0].dueAt").value(completed.getBalanceDueAt().toString()));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(customer1)).param("view", "DUE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(1))
+                .andExpect(jsonPath("$.data.bookings.items[0].id").value(completed.getId()));
+    }
+
     // =========================================================================
     // 1. Eligibility & security guards for kind = BALANCE
     // =========================================================================
@@ -544,6 +587,11 @@ class BalancePaymentIntegrationTests {
 
         // Overdue debt cleared -> MD09 block lifted immediately -> customer can book a new service!
         assertThat(bookingRepository.hasOverdueBalance(customer1.getId(), now)).isFalse();
+        mvc.perform(get("/api/v1/customer/bookings/agenda").header(HttpHeaders.AUTHORIZATION, bearer(customer1))
+                        .param("view", "DUE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentsDue").isEmpty())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(0));
         assertThat(adminDashboardRepository.sumCustomerOwedOverdue(now)).isEqualTo(0L);
         BookingDetailResponse nextBooking = createBookingRequest(customer1.getId(), nextSlotStart);
         assertThat(nextBooking.getStatus()).isEqualTo(BookingStatus.PENDING_PROVIDER);

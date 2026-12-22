@@ -1,12 +1,15 @@
 package com.homeservice.booking.service;
 
+import com.homeservice.booking.dto.request.BookingAgendaRequest;
 import com.homeservice.booking.dto.request.BookingListRequest;
+import com.homeservice.booking.dto.response.BookingAgendaResponse;
 import com.homeservice.booking.dto.response.BookingPaymentSummaryResponse;
 import com.homeservice.booking.dto.response.BookingResponse;
 import com.homeservice.booking.dto.response.BookingViewDetailResponse;
 import com.homeservice.booking.dto.response.ProviderBookingListItemResponse;
 import com.homeservice.booking.entity.Booking;
 import com.homeservice.booking.entity.BookingStatusHistory;
+import com.homeservice.booking.enums.BookingStatus;
 import com.homeservice.booking.mapper.BookingMapper;
 import com.homeservice.booking.mapper.BookingViewMapper;
 import com.homeservice.booking.repository.BookingStatusHistoryRepository;
@@ -25,6 +28,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 
 // UC10 (khách xem đơn của mình) và UC40 (NCC xem đơn được giao). Chỉ đọc, không sửa đơn
@@ -40,6 +45,26 @@ public class BookingViewService {
     private final ProviderAccountGuard providerAccountGuard;
 
     // ===== UC10: khách =====
+
+    @Transactional(readOnly = true)
+    public BookingAgendaResponse customerAgenda(Long customerId, BookingAgendaRequest req, Instant now) {
+        var statuses = switch (req.getView()) {
+            case UPCOMING -> EnumSet.of(BookingStatus.PENDING_PROVIDER, BookingStatus.PENDING_DEPOSIT, BookingStatus.CONFIRMED);
+            case ENDED -> EnumSet.of(BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.REJECTED, BookingStatus.EXPIRED);
+            default -> EnumSet.allOf(BookingStatus.class);
+        };
+        if (req.getStatus() != null) {
+            statuses.retainAll(EnumSet.of(req.getStatus()));
+        }
+        var pageable = PageRequest.of(req.getPage(), req.getSize());
+        var page = statuses.isEmpty() ? Page.<Booking>empty(pageable) : bookingViewRepository.findCustomerAgenda(
+                customerId, statuses, statuses.contains(BookingStatus.EXPIRED), req.getKeyword().strip(),
+                req.getView() == BookingAgendaRequest.View.DUE,
+                req.getView() == BookingAgendaRequest.View.UPCOMING, now, pageable);
+        // Cảnh báo phải còn hiển thị ngay cả khi đơn quá hạn nằm ngoài trang hoặc bộ lọc.
+        return new BookingAgendaResponse(toPageResponse(page.map(bookingMapper::toSummaryResponse)),
+                bookingViewRepository.findCustomerPaymentsDue(customerId, now), now);
+    }
 
     // Danh sách đơn của khách, dùng BookingResponse của Thuỷ
     @Transactional(readOnly = true)

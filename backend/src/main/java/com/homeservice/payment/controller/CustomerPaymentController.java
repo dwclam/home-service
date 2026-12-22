@@ -8,6 +8,7 @@ import com.homeservice.payment.dto.request.CustomerPaymentSearchFilter;
 import com.homeservice.payment.dto.request.UpsertRefundBankAccountRequest;
 import com.homeservice.payment.dto.response.CustomerBookingPaymentsResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentListItemResponse;
+import com.homeservice.payment.dto.response.CustomerPaymentOrderResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentSummaryResponse;
 import com.homeservice.payment.dto.response.CustomerRefundBankAccountResponse;
 import com.homeservice.payment.dto.response.PaymentDetailResponse;
@@ -111,6 +112,16 @@ public class CustomerPaymentController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(StandardResponse.success("Lấy danh sách lịch sử thanh toán và hoàn tiền thành công", history));
+    }
+
+    @GetMapping("/payments/by-booking")
+    public ResponseEntity<StandardResponse<PageResponse<CustomerPaymentOrderResponse>>> getPaymentsByBooking(
+            @AuthenticationPrincipal CurrentAccount currentAccount,
+            @Valid @ModelAttribute CustomerPaymentSearchFilter filter
+    ) {
+        var history = customerPaymentService.getPaymentsByBooking(
+                currentAccount != null ? currentAccount.getId() : null, filter);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(StandardResponse.success(history));
     }
 
     @GetMapping("/payments/summary")

@@ -1,531 +1,179 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import {
-  AlertCircle,
-  ArrowRight,
-  Calendar,
-  Clock,
-  CreditCard,
-  HelpCircle,
-  Image as ImageIcon,
-  MessageSquare,
-  Plus,
-  Search,
-  ShieldCheck,
-  Wrench,
-  X,
-} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import { AlertCircle, ChevronLeft, ChevronRight, Headset, Loader2, Plus, Search, SearchX, SlidersHorizontal } from 'lucide-react'
 import toast from 'react-hot-toast'
-
-import {
-  getMyComplaints,
-  createCustomerComplaint,
-} from '../../features/support/api'
-import { subscribeChatEvents } from '../../lib/chatSocket'
-import {
-  COMPLAINT_STATUS,
-  COMPLAINT_STATUS_CONFIG,
-  COMPLAINT_CATEGORY,
-  COMPLAINT_CATEGORY_LABELS,
-} from '../../constants/status'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { EmptyState } from '../../components/ui/EmptyState'
-import { Pagination } from '../../components/ui/Pagination'
-import { CreateComplaintModal } from '../../features/support/components/CreateComplaintModal'
-import {
-  SlidingTabs,
-  SpotlightCard,
-  StaggerItem,
-} from '../../components/motion/MotionPrimitives'
-import { formatDateTimeVi } from '../../lib/date'
+import { COMPLAINT_CATEGORY_LABELS, COMPLAINT_STATUS_CONFIG } from '../../constants/status'
+import { useAuthStore } from '../../features/auth/authStore'
+import { createCustomerComplaint, getMyComplaints } from '../../features/support/api'
+import { CreateComplaintForm } from '../../features/support/components/CreateComplaintForm'
+import { CategoryIcon, CategoryOptions, SupportLayout, SupportSelect } from '../../features/support/components/SupportLayout'
+import { subscribeChatEvents } from '../../lib/chatSocket'
+import { formatDateVi, formatTimeVi } from '../../lib/date'
 
-const PAGE_SIZE = 10
+const initial = { status: 'ALL', category: 'ALL', keyword: '', page: 0 }
+const statuses = Object.entries({ ALL: { label: 'Tất cả' }, ...COMPLAINT_STATUS_CONFIG })
 
-const STATUS_TABS = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: COMPLAINT_STATUS.OPEN, label: 'Mới tiếp nhận' },
-  { key: COMPLAINT_STATUS.IN_REVIEW, label: 'Đang xử lý' },
-  { key: COMPLAINT_STATUS.RESOLVED, label: 'Đã giải quyết' },
-  { key: COMPLAINT_STATUS.REJECTED, label: 'Đã từ chối' },
-]
-
-const STATUS_LEFT_BORDER = {
-  [COMPLAINT_STATUS.OPEN]: '!border-l-4 !border-l-amber-500',
-  [COMPLAINT_STATUS.IN_REVIEW]: '!border-l-4 !border-l-sky-500',
-  [COMPLAINT_STATUS.RESOLVED]: '!border-l-4 !border-l-emerald-500',
-  [COMPLAINT_STATUS.REJECTED]: '!border-l-4 !border-l-red-500',
+function RequestRow({ item, filters }) {
+  const updated = item.lastMessageAt || item.createdAt
+  const date = formatDateVi(updated)
+  return (
+    <Link className="support-row" to={'/customer/complaints/' + item.id} state={{ filters }}>
+      <CategoryIcon category={item.category} size={30} />
+      <div className="ph-desc support-subject">
+        <h2 className="ph-service">{item.subject}</h2>
+        {item.lastMessagePreview && <p className="ph-meta truncate">{item.lastMessagePreview}</p>}
+      </div>
+      <div className="ph-desc support-category">
+        <span>{COMPLAINT_CATEGORY_LABELS[item.category] || item.category}</span>
+        {item.bookingCode && <span className="ph-meta">{item.bookingCode}</span>}
+      </div>
+      <StatusBadge status={item.status} configMap={COMPLAINT_STATUS_CONFIG} className="ph-state" />
+      <time dateTime={updated} className="ph-desc tabular-nums">
+        {date === formatDateVi(new Date()) ? 'Hôm nay' : date}
+        <span className="ph-meta">{formatTimeVi(updated)}</span>
+      </time>
+      <ChevronRight size={17} aria-hidden="true" />
+    </Link>
+  )
 }
 
-const QUICK_HELP_TOPICS = [
-  {
-    category: COMPLAINT_CATEGORY.SERVICE,
-    title: 'Chất lượng dịch vụ',
-    description: 'Thợ đến muộn, làm chưa đạt hoặc cần hỗ trợ đơn đang thực hiện',
-    icon: Wrench,
-    iconWrap: 'bg-primary-50 text-primary-600 border-primary-100',
-  },
-  {
-    category: COMPLAINT_CATEGORY.PAYMENT,
-    title: 'Thanh toán & Hoàn tiền',
-    description: 'Chưa nhận tiền hoàn cọc, giao dịch VNPay lỗi hoặc sai số tiền',
-    icon: CreditCard,
-    iconWrap: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-  },
-  {
-    category: COMPLAINT_CATEGORY.OTHER,
-    title: 'Tài khoản & Hỗ trợ khác',
-    description: 'Sự cố đăng nhập, thông tin cá nhân hoặc góp ý cho Nestify',
-    icon: HelpCircle,
-    iconWrap: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-  },
-]
+function RequestList({ query, filters, onPage, onReset }) {
+  const { data, error, refetch } = query
+  if (error && !data) {
+    return (
+      <div className="ph-empty" role="alert">
+        <AlertCircle />{error.response?.data?.message || 'Không thể tải yêu cầu hỗ trợ.'}
+        <button className="ph-link" onClick={() => refetch()}>Thử lại</button>
+      </div>
+    )
+  }
+  if (!data) return <div className="ph-empty" role="status"><Loader2 className="animate-spin" />Đang tải yêu cầu…</div>
+  const { items, page, totalPages } = data
+  if (!items.length) {
+    const filtered = filters.keyword || filters.category !== 'ALL' || filters.status !== 'ALL' || page > 0
+    return (
+      <div className="ph-empty" role="status">
+        {filtered ? <SearchX /> : <Headset />}
+        <p>{filtered ? 'Không tìm thấy yêu cầu phù hợp' : 'Bạn chưa gửi yêu cầu nào'}</p>
+        {filtered
+          ? <button className="ph-link" onClick={onReset}>Xóa bộ lọc và từ khóa</button>
+          : <Link className="ph-link" to="/customer/bookings">Chọn đơn cần hỗ trợ</Link>}
+      </div>
+    )
+  }
+  return (
+    <>
+      {items.map(item => <RequestRow key={item.id} item={item} filters={filters} />)}
+      {totalPages > 1 && (
+        <footer className="ph-foot justify-end">
+          <button className="ph-icon-btn ph-page-btn" disabled={page <= 0} aria-label="Trang trước" onClick={() => onPage(page - 1)}>
+            <ChevronLeft size={16} />
+          </button>
+          <span aria-live="polite">Trang {page + 1} / {totalPages}</span>
+          <button className="ph-icon-btn ph-page-btn" disabled={page + 1 >= totalPages} aria-label="Trang sau" onClick={() => onPage(page + 1)}>
+            <ChevronRight size={16} />
+          </button>
+        </footer>
+      )}
+    </>
+  )
+}
 
-export const CustomerComplaintsPage = () => {
+function CustomerSupport() {
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const bookingIdFromQuery = searchParams.get('bookingId') || ''
-
-  const [pageData, setPageData] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    totalElements: 0,
-    totalPages: 1,
-  })
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [categoryFilter, setCategoryFilter] = useState('ALL')
-  const [keyword, setKeyword] = useState('')
-  const [currentPage, setCurrentPage] = useState(0)
-  const [reloadTick, setReloadTick] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState('')
-  const [createModalState, setCreateModalState] = useState(() => ({
-    open: Boolean(bookingIdFromQuery),
-    category: COMPLAINT_CATEGORY.SERVICE,
-    subject: '',
-  }))
-
-  const openCreateModal = ({
-    category = COMPLAINT_CATEGORY.SERVICE,
-    subject = '',
-  } = {}) => {
-    setCreateModalState({ open: true, category, subject })
-  }
-
-  const closeCreateModal = () => {
-    setCreateModalState((prev) => ({ ...prev, open: false }))
-    if (bookingIdFromQuery) {
-      setSearchParams({}, { replace: true })
-    }
-  }
-
-  const loadComplaints = () => {
-    setIsLoading(true)
-    setErrorMessage('')
-    setReloadTick((prev) => prev + 1)
-  }
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const bookingId = /^[1-9][0-9]*$/.test(params.get('bookingId')) ? params.get('bookingId') : ''
+  const creating = Boolean(bookingId) || params.has('new')
+  const [filters, setFilters] = useState(() => location.state?.filters || initial)
+  const [search, setSearch] = useState(filters.keyword)
+  const [client] = useState(() => new QueryClient())
 
   useEffect(() => {
-    let isMounted = true
-    const fetchComplaints = async () => {
-      try {
-        const res = await getMyComplaints({
-          status: statusFilter,
-          category: categoryFilter,
-          page: currentPage,
-          size: PAGE_SIZE,
-        })
-        if (!isMounted) return
-        setPageData(res.pageData)
-        setErrorMessage('')
-      } catch (error) {
-        if (!isMounted) return
-        setErrorMessage(
-          error?.response?.data?.message ||
-            'Không thể tải danh sách yêu cầu hỗ trợ.'
-        )
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-    fetchComplaints()
-    return () => {
-      isMounted = false
-    }
-  }, [statusFilter, categoryFilter, currentPage, reloadTick])
+    const keyword = search.trim()
+    if (keyword === filters.keyword) return
+    const timer = setTimeout(() => setFilters(prev => ({ ...prev, keyword, page: 0 })), 300)
+    return () => clearTimeout(timer)
+  }, [search, filters.keyword])
 
-  // Tự làm mới danh sách khi có phản hồi / cập nhật khiếu nại realtime qua STOMP
+  const query = useQuery({
+    queryKey: ['customer-complaints', filters],
+    queryFn: async ({ signal }) => (await getMyComplaints({ ...filters, size: 4 }, signal)).pageData,
+    enabled: !creating,
+    retry: false,
+    gcTime: 0,
+  }, client)
+  const { refetch } = query
   useEffect(() => {
+    if (creating) return
     return subscribeChatEvents({
-      onNotification: (event) => {
-        if (event?.notification?.entityType === 'COMPLAINT') {
-          setReloadTick((prev) => prev + 1)
-        }
-      },
-      onMessage: (event) => {
-        if (event?.conversationType === 'SUPPORT') {
-          setReloadTick((prev) => prev + 1)
-        }
-      },
+      onNotification: event => { if (event?.notification?.entityType === 'COMPLAINT') refetch() },
+      onMessage: event => { if (event?.conversationType === 'SUPPORT') refetch() },
+      onReconnect: () => refetch(),
     })
-  }, [])
+  }, [creating, refetch])
 
-  const handleCreateComplaint = async (values) => {
+  function select(change) {
+    setFilters(prev => ({ ...prev, page: 0, ...change }))
+  }
+
+  async function submit(values) {
     try {
-      const res = await createCustomerComplaint(values)
-      toast.success(res.message)
-      closeCreateModal()
-      if (res.data?.id) {
-        navigate(`/customer/complaints/${res.data.id}`)
-      } else {
-        loadComplaints()
-      }
+      const { data, message } = await createCustomerComplaint(values)
+      toast.success(message)
+      if (data?.id) navigate('/customer/complaints/' + data.id, { replace: true })
+      else setParams({}, { replace: true })
     } catch (error) {
-      toast.error(
-        error?.response?.data?.message || 'Không thể gửi yêu cầu hỗ trợ.'
-      )
+      toast.error(error.response?.data?.message || 'Không thể gửi yêu cầu hỗ trợ.')
     }
   }
 
-  const complaints = useMemo(() => {
-    const items = pageData.items || []
-    const q = keyword.trim().toLowerCase()
-    if (!q) return items
-    return items.filter((item) => {
-      const haystack = [
-        item.subject,
-        item.bookingCode,
-        item.lastMessagePreview,
-        COMPLAINT_CATEGORY_LABELS[item.category],
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(q)
-    })
-  }, [pageData.items, keyword])
+  if (creating) {
+    return <CreateComplaintForm key={bookingId} defaultBookingId={bookingId} defaultCategory={filters.category}
+      onClose={() => setParams({}, { replace: true })} onSubmitComplaint={submit} />
+  }
 
   return (
-    <div className="flex-1 py-8 font-sans">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-5">
-        {/* Header + nút Tạo yêu cầu */}
-        <div className="nestify-section-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink">
-              Trung tâm Hỗ trợ &amp; Khiếu nại
-            </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Chọn nhanh vấn đề bạn đang gặp hoặc theo dõi trực tiếp các yêu cầu đã gửi.
-            </p>
-          </div>
-
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            leftIcon={<Plus className="w-4 h-4" />}
-            onClick={() => openCreateModal()}
-            className="shrink-0"
-          >
-            Tạo yêu cầu mới
-          </Button>
-        </div>
-
-        {/* Cam kết SLA & Bảo vệ quyền lợi khách hàng */}
-        <div className="nestify-section-enter flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[#dce7f5] bg-[#f8fbff] px-4 py-2.5 text-xs text-neutral-700">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <Clock className="h-3.5 w-3.5 text-primary-600 shrink-0" aria-hidden="true" />
-            Phản hồi trong 2–4 giờ làm việc
-          </span>
-          <span className="hidden sm:inline text-neutral-300" aria-hidden="true">
-            ·
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-            Đơn gắn khiếu nại được tự động tạm giữ đối soát để bảo vệ tiền cọc &amp; quyền lợi của bạn
-          </span>
-        </div>
-
-        {/* 3 thẻ chọn nhanh vấn đề hay gặp (Grab / Shopee style) */}
-        <div className="nestify-section-enter grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {QUICK_HELP_TOPICS.map((topic) => {
-            const Icon = topic.icon
-            return (
-              <button
-                key={topic.category}
-                type="button"
-                onClick={() => openCreateModal({ category: topic.category })}
-                className="group flex items-start gap-3 rounded-xl border border-[#e1ebf7] bg-white p-3.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25"
-              >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${topic.iconWrap}`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-bold text-ink group-hover:text-primary-700 transition-colors">
-                      {topic.title}
-                    </span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="text-xs text-neutral-500 leading-relaxed line-clamp-2">
-                    {topic.description}
-                  </p>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Bộ lọc trạng thái + tìm kiếm + danh mục (2 hàng cân đối, không bị cuộn ngang) */}
-        <div className="nestify-card nestify-section-enter px-4 pt-2 pb-3.5 sm:px-5 space-y-3">
-          <div className="flex items-center justify-between gap-3 border-b border-[#edf3fc]">
-            <SlidingTabs
-              items={STATUS_TABS}
-              value={statusFilter}
-              onChange={(key) => {
-                setStatusFilter(key)
-                setCurrentPage(0)
-              }}
-              variant="underline"
-              ariaLabel="Lọc trạng thái khiếu nại"
-              className="border-b-0 flex-1 min-w-0"
-            />
-            {!isLoading && (
-              <span className="hidden sm:inline-block shrink-0 pb-2 text-xs text-neutral-500 tabular-nums">
-                <strong className="font-semibold text-ink">
-                  {keyword.trim() ? complaints.length : pageData.totalElements}
-                </strong>{' '}
-                yêu cầu
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Tìm theo mã đơn (BK-...), tiêu đề hoặc nội dung trao đổi..."
-                className="h-9 w-full rounded-lg border border-[#dce7f5] bg-[#f8fbff] pl-9 pr-8 text-xs sm:text-sm text-ink outline-none transition-colors placeholder:text-neutral-400 focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15"
-              />
-              {keyword && (
-                <button
-                  type="button"
-                  onClick={() => setKeyword('')}
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="sm:w-56 shrink-0">
-              <Select
-                value={categoryFilter}
-                onChange={(e) => {
-                  setCategoryFilter(e.target.value)
-                  setCurrentPage(0)
-                }}
-                aria-label="Lọc danh mục hỗ trợ"
-                className="h-9 text-xs"
-              >
-                <option value="ALL">Tất cả danh mục</option>
-                {Object.values(COMPLAINT_CATEGORY).map((cat) => (
-                  <option key={cat} value={cat}>
-                    {COMPLAINT_CATEGORY_LABELS[cat]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        {/* Danh sách yêu cầu */}
-        {errorMessage ? (
-          <div className="nestify-card nestify-section-enter p-8 text-center space-y-3">
-            <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
-            <p className="text-sm text-neutral-700">{errorMessage}</p>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={loadComplaints}
-            >
-              Thử lại
-            </Button>
-          </div>
-        ) : isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="nestify-card h-28 animate-pulse"
-              />
+    <SupportLayout title="Hỗ trợ và khiếu nại">
+      <section className="ph-sheet" aria-label="Yêu cầu của tôi">
+        <div className="support-toolbar">
+          <div className="support-tabs" role="group" aria-label="Trạng thái yêu cầu">
+            {statuses.map(([key, { label }]) => (
+              <button key={key} aria-pressed={filters.status === key} onClick={() => select({ status: key })}>{label}</button>
             ))}
           </div>
-        ) : complaints.length === 0 ? (
-          <div className="nestify-card nestify-section-enter">
-            <EmptyState
-              title={
-                keyword.trim()
-                  ? 'Không tìm thấy yêu cầu phù hợp'
-                  : 'Chưa có yêu cầu hỗ trợ nào'
-              }
-              description={
-                keyword.trim()
-                  ? 'Thử nhập từ khóa khác hoặc xóa ô tìm kiếm để xem toàn bộ yêu cầu của bạn.'
-                  : 'Khi cần hỗ trợ về đơn đặt lịch, hoàn tiền hoặc dịch vụ, hãy chọn một nhóm vấn đề phía trên.'
-              }
-              action={
-                keyword.trim() ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setKeyword('')}
-                  >
-                    Xóa tìm kiếm
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    leftIcon={<Plus className="w-4 h-4" />}
-                    onClick={() => openCreateModal()}
-                  >
-                    Tạo yêu cầu hỗ trợ
-                  </Button>
-                )
-              }
-            />
-          </div>
-        ) : (
-          <div
-            key={`${statusFilter}-${categoryFilter}-${currentPage}`}
-            className="space-y-3"
-          >
-            {complaints.map((item, index) => {
-              const leftBorder =
-                STATUS_LEFT_BORDER[item.status] || 'border-l-primary-500'
-              const photoCount = Array.isArray(item.attachmentUrls)
-                ? item.attachmentUrls.length
-                : 0
-
-              return (
-                <StaggerItem key={item.id} index={index}>
-                  <SpotlightCard
-                    as={Link}
-                    to={`/customer/complaints/${item.id}`}
-                    className={`group block ${leftBorder} p-4 sm:px-5 sm:py-4 transition-all hover:border-primary-300`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                      <div className="space-y-2 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center rounded-md border border-[#dce7f5] bg-[#f4f8ff] px-2 py-0.5 text-[11px] font-semibold text-primary-700">
-                            {COMPLAINT_CATEGORY_LABELS[item.category] ||
-                              item.category}
-                          </span>
-                          {item.bookingCode && (
-                            <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-ink tabular-nums">
-                              {item.bookingCode}
-                            </span>
-                          )}
-                          <StatusBadge
-                            status={item.status}
-                            configMap={COMPLAINT_STATUS_CONFIG}
-                          />
-                          {photoCount > 0 && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500">
-                              <ImageIcon className="h-3 w-3 text-neutral-400" />
-                              {photoCount} ảnh
-                            </span>
-                          )}
-                        </div>
-
-                        <h2 className="text-[15px] font-bold text-ink group-hover:text-primary-700 transition-colors line-clamp-1">
-                          {item.subject}
-                        </h2>
-
-                        {item.lastMessagePreview && (
-                          <p className="text-xs text-neutral-600 truncate flex items-center gap-1.5">
-                            <MessageSquare className="w-3.5 h-3.5 text-primary-500/75 shrink-0" />
-                            <span className="truncate">
-                              {item.lastMessagePreview}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 text-xs text-neutral-500 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#edf3fc]">
-                        <div className="sm:text-right space-y-0.5">
-                          <p className="inline-flex items-center gap-1 tabular-nums">
-                            <Calendar className="w-3.5 h-3.5 text-primary-500/75" />
-                            <span>
-                              {formatDateTimeVi(
-                                item.lastMessageAt || item.createdAt
-                              )}
-                            </span>
-                          </p>
-                          {item.assignedAdminName && (
-                            <p className="text-[11px] text-neutral-500">
-                              Phụ trách:{' '}
-                              <span className="font-medium text-ink">
-                                {item.assignedAdminName}
-                              </span>
-                            </p>
-                          )}
-                        </div>
-
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 group-hover:text-primary-700">
-                          <span>Xem &amp; trao đổi</span>
-                          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                        </span>
-                      </div>
-                    </div>
-                  </SpotlightCard>
-                </StaggerItem>
-              )
-            })}
-
-            {!keyword.trim() && pageData.totalPages > 1 && (
-              <div className="nestify-card overflow-hidden">
-                <Pagination
-                  page={pageData.page}
-                  size={pageData.size}
-                  totalElements={pageData.totalElements}
-                  totalPages={pageData.totalPages}
-                  onPageChange={(nextPage) => setCurrentPage(nextPage)}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <CreateComplaintModal
-        isOpen={createModalState.open}
-        defaultBookingId={bookingIdFromQuery}
-        defaultCategory={createModalState.category}
-        defaultSubject={createModalState.subject}
-        onClose={closeCreateModal}
-        onSubmitComplaint={handleCreateComplaint}
-      />
-    </div>
+          <SupportSelect className="support-mobile" aria-label="Trạng thái yêu cầu" value={filters.status}
+            onChange={event => select({ status: event.target.value })}>
+            {statuses.map(([key, { label }]) => <option key={key} value={key}>{key === 'ALL' ? 'Tất cả yêu cầu' : label}</option>)}
+          </SupportSelect>
+          <button className="ph-btn ph-primary" onClick={() => setParams({ new: '1' })}><Plus size={17} />Gửi yêu cầu</button>
+        </div>
+        <div className="ph-tools">
+          <label className="ph-search">
+            <Search size={18} className="shrink-0" />
+            <input type="search" aria-label="Tìm tiêu đề, mã đơn hoặc tin nhắn" placeholder="Tìm tiêu đề, mã đơn, tin nhắn"
+              maxLength={200} value={search} onChange={event => setSearch(event.target.value)} />
+          </label>
+          <SupportSelect icon={<SlidersHorizontal size={16} />} aria-label="Danh mục hỗ trợ" value={filters.category}
+            onChange={event => select({ category: event.target.value })}>
+            <option value="ALL">Tất cả danh mục</option>
+            <CategoryOptions />
+          </SupportSelect>
+          <span className="ph-meta ml-auto" role="status">{query.data && query.data.totalElements + ' yêu cầu'}</span>
+        </div>
+        {query.isRefetchError && <p className="p-3 text-center" role="alert">Không thể cập nhật yêu cầu. <button className="ph-link" onClick={() => refetch()}>Thử lại</button></p>}
+        <RequestList query={query} filters={filters} onPage={page => select({ page })}
+          onReset={() => { setSearch(''); setFilters(initial) }} />
+      </section>
+    </SupportLayout>
   )
+}
+
+export function CustomerComplaintsPage() {
+  const accountId = useAuthStore(state => state.account?.id)
+  return <CustomerSupport key={accountId} />
 }
 
 export default CustomerComplaintsPage

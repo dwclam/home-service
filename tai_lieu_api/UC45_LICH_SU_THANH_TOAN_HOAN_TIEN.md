@@ -1,14 +1,16 @@
 # Nestify — UC45: Lịch sử thanh toán và hoàn tiền của khách hàng
 
-**Phiên bản:** 1.0 · **Cập nhật:** 11/12/2026 · **Backend:** Lâm
+**Phiên bản:** 1.1 · **Cập nhật:** 21/12/2026 · **Backend:** Lâm
 
 ## 1. Phạm vi và xác thực
 
-Hai API đã triển khai để khách xem các lượt thu tiền và kết quả hoàn tiền hiện có:
+Khách có thể xem lịch sử theo giao dịch hoặc theo đơn đặt lịch.
 
 | Method | Path | Dữ liệu |
 | --- | --- | --- |
 | GET | `/api/v1/customer/payments` | Danh sách giao dịch của người đang đăng nhập, có lọc và phân trang. |
+| GET | `/api/v1/customer/payments/by-booking` | Danh sách phân trang theo đơn, kèm các lần thanh toán và hoàn tiền. |
+| GET | `/api/v1/customer/payments/summary` | Tổng tiền đã thu, đã hoàn và số lượt đang mở trên toàn tài khoản. |
 | GET | `/api/v1/customer/bookings/{bookingId}/payments` | Toàn bộ giao dịch, các lần hoàn và tổng thu/hoàn của một đơn thuộc khách. |
 
 Base URL local: `http://localhost:8080`; môi trường triển khai dùng URL backend tương ứng. Không có alias controller `/api/customer/...` cho hai API này.
@@ -17,7 +19,7 @@ Base URL local: `http://localhost:8080`; môi trường triển khai dùng URL b
 - Hai GET không cần CSRF hoặc request body. Khôi phục access token sau reload theo [hợp đồng xác thực khách](../docs/customer-auth.md); refresh vẫn dùng cookie HttpOnly và CSRF theo hợp đồng riêng.
 - Khi FE chạy khác origin, thêm đúng origin vào `FRONTEND_ORIGINS` của backend; xem [cấu hình backend](../docs/backend-config.md). Không suy rằng mọi origin đều được phép gọi API.
 - Thành công trả JSON UTF-8, `Cache-Control: no-store`. Tiền là số nguyên đồng VND; thời gian là chuỗi ISO-8601 có múi giờ, ví dụ `2026-12-11T07:59:00Z`. FE đổi sang giờ hiển thị phù hợp.
-- Hai API chỉ đọc dữ liệu backend; không tạo lượt thu, không gọi VNPay QueryDR, không đổi trạng thái đơn hoặc tiền. Đọc lịch sử không phụ thuộc việc bật cổng thu tiền.
+- Các API trên chỉ đọc dữ liệu backend, không tạo lượt thu, không gọi VNPay QueryDR, không đổi trạng thái đơn hoặc tiền. Đọc lịch sử không phụ thuộc việc bật cổng thu tiền.
 - UC45 đọc các bản ghi hoàn của đơn. Luồng nhập tài khoản nhận hoàn, tạo lệnh và xác nhận chuyển khoản được mô tả trong [UC50](UC50_HOAN_TIEN_KHACH_HANG.md).
 
 Tham chiếu ngoài UC45: `GET /api/v1/customer/payments/{paymentId}` để xem chi tiết một giao dịch và `POST /api/v1/customer/payments/{paymentId}/sync` để chủ động đồng bộ QueryDR đã có trong [UC09/UC49](UC09_49_THANH_TOAN_COC_VNPAY.md). Luồng tạo cọc và trả 70% xem thêm [UC43](UC43_THANH_TOAN_PHAN_CON_LAI.md). Không dùng POST `/sync` thay cho nút làm mới lịch sử GET.
@@ -33,6 +35,7 @@ Tất cả query param đều tùy chọn; các bộ lọc kết hợp bằng AN
 | Param | Kiểu / mặc định | Quy tắc |
 | --- | --- | --- |
 | `bookingId` | `Long`, không lọc nếu bỏ qua | Phải là số nguyên dương. Chỉ xét giao dịch thuộc khách hiện tại và đơn này. |
+| `keyword` | Chuỗi tối đa 100 ký tự | Tìm theo mã đơn, tên dịch vụ hoặc mã giao dịch. Số nguyên dương cũng được so với ID đơn. |
 | `kind` | `PaymentKind`, không lọc | `DEPOSIT` hoặc `BALANCE`, đúng chữ hoa. |
 | `status` | `PaymentStatus`, không lọc | Một giá trị ở mục 5. |
 | `createdFrom` | `Instant`, không lọc | `createdAt >= createdFrom`, gồm mốc đầu. Gửi ISO-8601 có `Z` hoặc offset. |
@@ -129,6 +132,12 @@ curl --get 'http://localhost:8080/api/v1/customer/payments' \
 ```
 
 Luồng: backend xác minh khách → lọc cả dữ liệu lẫn tổng theo chủ tài khoản → trả trang và các lần hoàn của các giao dịch trên trang. Không suy tổng thu/hoàn của một đơn bằng cách cộng một trang danh sách.
+
+### Phân trang theo đơn — `GET /api/v1/customer/payments/by-booking`
+
+Dùng cùng tham số với mục 2. Đơn được chọn khi có ít nhất một giao dịch thỏa toàn bộ bộ lọc. Xếp theo thời gian tạo giao dịch khớp mới nhất, rồi theo ID đơn giảm dần. `size` và `totalElements` tính theo đơn.
+
+Mỗi phần tử `data.items` có `bookingId`, `bookingCode`, `bookingStatus`, `serviceTitle`, `totalPaidVnd`, `depositPaid`, `balancePaid` và `payments`. Mảng `payments` chứa **tất cả giao dịch của đơn** theo schema ở mục 4, mới nhất trước. Khi lọc `kind=BALANCE`, khách vẫn xem được khoản cọc của cùng đơn. Tổng đã trả tính theo số tiền thực thu thành công trước khi trừ tiền hoàn.
 
 ## 3. API theo đơn — `GET /api/v1/customer/bookings/{bookingId}/payments`
 
@@ -331,10 +340,10 @@ Lỗi dùng `ApiError`, không bọc `StandardResponse`: `code` string, `message
 
 ## 7. Luồng tích hợp FE và bảo vệ dữ liệu
 
-1. Sau khi khôi phục đăng nhập, gọi `GET /api/v1/customer/payments?page=0&size=20` để mở màn lịch sử. Render cả trạng thái tải, lỗi và danh sách rỗng.
+1. Trang `/customer/payments` gọi `GET /api/v1/customer/payments/by-booking?page=0&size=5` và `GET /api/v1/customer/payments/summary`. Hai số tổng ở đầu trang luôn tính trên toàn tài khoản.
 2. Áp dụng filter mới thì đưa `page` về 0. Dùng `totalElements`/`totalPages` backend trả về cho phân trang. Giữ filter trên URL nếu cần back/forward; hủy hoặc bỏ response cũ khi đổi filter, trang, account hay đăng xuất.
-3. Chọn Payment ID: gọi GET chi tiết đã mô tả trong UC09/UC49. Trong playground, liên kết là `/payments/result?paymentId=...`.
-4. Chọn Booking ID: gọi GET theo đơn để hiển thị tổng và toàn bộ refund; danh sách phân trang có thể vẫn được lọc cùng Booking ID. Trong playground, dùng `/customer/payment-history?bookingId=...`; khối theo đơn bao gồm cả các lượt ngoài filter/trang danh sách.
+3. Mở đơn để xem từng lần thanh toán. Hộp chi tiết dùng dữ liệu có sẵn và liên kết đến `/payments/result?paymentId=...`.
+4. Truy cập `/customer/payments?bookingId=...` để xem lịch sử đầy đủ và thông tin tài khoản nhận hoàn qua API ở mục 3.
 5. Nút làm mới lịch sử chỉ gọi GET. Giữ `null` là chưa xác định; giữ 0 là đã xác định bằng 0; giữ số âm khi hoàn vượt nghĩa vụ. Không tự xác nhận đã thu/hoàn theo URL quay về, thời gian trình duyệt, `amountVnd` hay `refundDueVnd`.
 
 Response Customer chỉ có các field trong mục 2–4. Không có `paymentUrl`, `clientRequestKey`, `verifiedPayload`, `processingError`, `vnp_SecureHash`, `externalTransactionId`, phí nội bộ, thông tin admin xử lý hoặc audit. `failureReason` được backend chuyển thành thông báo cho khách; ghi chú đối soát nguyên văn không được chuyển sang FE Customer. Không nối DTO admin vào màn khách để bổ sung dữ liệu.

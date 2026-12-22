@@ -2,6 +2,7 @@ package com.homeservice.support.dto.request;
 
 import com.homeservice.support.enums.ComplaintCategory;
 import com.homeservice.support.enums.ComplaintStatus;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,6 +22,9 @@ public class CustomerComplaintFilter {
     private ComplaintStatus status;
     private ComplaintCategory category;
     private Long bookingId;
+
+    @Size(max = 200, message = "Từ khóa tìm kiếm tối đa 200 ký tự")
+    private String keyword;
 
     @Builder.Default
     private Integer page = 0;

@@ -1,0 +1,183 @@
+.ph-history {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  --line: #e4ecf7;
+  --edge: #d7e4f4;
+  --muted: #5c7290;
+  --brand: #135fee;
+  --wash: #f5f9ff;
+  --pad: clamp(16px, 2.5vw, 30px);
+  --gap: clamp(10px, 1.6vw, 22px);
+  --icon: clamp(40px, 5.5dvh, 48px);
+  /* Share the available height across five orders, leaving room for active filters. */
+  --row-height: clamp(54px, 14dvh - 42px - var(--filter-space, 0px) - var(--alert-space, 0px), 80px);
+  --columns: minmax(0, 1fr) clamp(150px, 17.5vw, 205px) clamp(124px, 14vw, 164px) 16px;
+  padding-bottom: 12px;
+  color: #153152;
+  font-size: 14px;
+}
+.ph-history:has(.ph-applied) { --filter-space: 6px }
+
+.ph-hero, .ph-tools, .ph-foot, .ph-applied, .ph-actions, .ph-search,
+.ph-totals, .ph-totals span, .ph-dialog header { display: flex; align-items: center }
+.ph-hero { min-height: clamp(96px, 13dvh, 120px); position: relative; padding-block: 8px }
+.ph-hero > div { display: flex; flex-direction: column; gap: 5px }
+.ph-hero h1 {
+  font-size: clamp(27px, 3.4vw, 35px);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  position: relative;
+  width: fit-content;
+}
+.ph-hero h1 svg { position: absolute; width: 23px; top: -5px; right: -23px }
+.ph-hero img { position: absolute; width: clamp(136px, 18dvh, 165px); bottom: 6px; right: 1.2%; z-index: -1 }
+.ph-totals { gap: 16px; color: var(--muted); font-size: 13px; flex-wrap: wrap }
+.ph-totals span { gap: 8px }
+.ph-totals span + span { padding-left: 16px; border-left: 1px solid var(--edge) }
+.ph-totals b { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px }
+
+.ph-sheet {
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  background: white;
+  box-shadow: 0 6px 23px #1b4f9606;
+}
+.ph-btn, .ph-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: background .16s, border-color .16s, color .16s;
+}
+.ph-btn {
+  padding: 0 14px;
+  min-height: 40px;
+  border: 1px solid var(--edge);
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ph-icon-btn { width: 32px; height: 32px }
+.ph-icon-btn:not(:disabled):hover, .ph-btn:is(:hover, [aria-expanded=true]) {
+  background: var(--wash);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.ph-btn.ph-primary { background: var(--brand); border-color: var(--brand); color: white }
+.ph-btn.ph-primary:hover { background: #0a50c8 }
+.ph-btn:disabled, .ph-icon-btn:disabled { opacity: .45; cursor: default }
+.ph-link { color: var(--brand); font-weight: 500 }
+.ph-link:hover { text-decoration: underline; text-underline-offset: 3px }
+.ph-tools, .ph-applied { padding-inline: var(--pad); gap: 10px; border-bottom: 1px solid var(--line) }
+.ph-tools { position: relative; min-height: clamp(54px, 7.5dvh, 64px); z-index: 3 }
+.ph-applied { padding-block: 7px }
+/* A short result list can end before the filter menu. Keep it above the footer. */
+.ph-history:has(.ph-filter) { z-index: 1 }
+.ph-tools h2 { margin-right: auto; font-size: 16px }
+.ph-search {
+  width: clamp(250px, 31vw, 350px);
+  height: 40px;
+  padding-inline: 12px;
+  gap: 8px;
+  color: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.ph-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px #e7efff }
+.ph-search input { width: 100%; min-width: 0; font-size: 12.5px; text-overflow: ellipsis; outline: none; color: #153152 }
+.ph-search input::placeholder { color: var(--muted) }
+.ph-filter {
+  position: absolute;
+  top: calc(100% - 5px);
+  right: var(--pad);
+  width: min(364px, 100% - 20px);
+  display: grid;
+  gap: 14px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px 18px 18px;
+  box-shadow: 0 12px 32px #112e5b1c;
+  font-size: 12.5px;
+}
+.ph-filter label { font-weight: 500 }
+.ph-filter input { font-size: 13px; padding-inline: 8px 34px }
+.ph-filter [role=dialog] { max-width: min(288px, 100vw - 84px) }
+.ph-applied, .ph-foot { font-size: 12.5px; color: var(--muted); flex-wrap: wrap }
+.ph-empty { min-height: min(350px, 5 * var(--row-height)); display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 16px }
+.ph-empty svg { width: 29px; height: 29px; color: var(--muted) }
+.ph-foot { min-height: 43px; padding: 5px var(--pad); gap: 7px; border-top: 1px solid var(--line) }
+.ph-foot .ph-page-btn { border: 1px solid var(--edge) }
+
+.ph-service-icon { width: var(--icon); height: var(--icon); color: #394451; display: grid; place-items: center }
+.ph-service-icon svg { width: 90%; height: 90% }
+.ph-desc { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere }
+.ph-service, .ph-amount { font-size: 15px; font-weight: 600; line-height: 1.45; color: #0b1737 }
+.ph-meta { font-size: 12.5px; color: var(--muted) }
+.ph-history .ph-state { font-size: 12.5px; line-height: 1.45; font-weight: 500; white-space: normal }
+.ph-state svg { width: 16px; height: 16px }
+
+body:has(.ph-dialog[open]) { overflow: hidden }
+.ph-dialog {
+  width: min(430px, 100% - 24px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: 0 18px 55px #07193524;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.ph-dialog::backdrop { background: #0e234461; backdrop-filter: blur(2px) }
+.ph-dialog header { background: white; position: sticky; top: 0; justify-content: space-between; padding: 12px 18px 12px 24px; border-bottom: 1px solid var(--line); font-size: 16px }
+
+@media (min-width: 768px) {
+  main:has(> .ph-history) + #footer > div {
+    padding-block: clamp(8px, 5dvh - 26px, 20px);
+    & > div { row-gap: clamp(4px, 2.5dvh - 14px, 8px) }
+  }
+}
+@media (min-width: 1024px) and (max-height: 759px) {
+  .ph-hero { min-height: 68px }
+  .ph-hero > div { flex-flow: row wrap; align-items: center; column-gap: 48px; padding-right: 120px }
+  .ph-hero img { width: 100px }
+}
+@media (max-width: 900px) {
+  .ph-history { --icon: 43px; --columns: minmax(0, 1fr) 142px 115px 16px }
+  .ph-totals { font-size: 12px; gap: 11px }
+  .ph-totals span + span { padding-left: 11px }
+  .ph-totals b, .ph-service, .ph-amount { font-size: 14px }
+  .ph-meta, .ph-history .ph-state { font-size: 12px }
+}
+@media (max-width: 740px) {
+  .ph-history { --icon: 38px; --pad: 14px; --gap: 10px }
+  .ph-hero { padding: 15px 2px 12px }
+  .ph-hero img { right: 0; bottom: 10px; width: min(23vw, 130px) }
+  .ph-totals { gap: 12px; max-width: calc(100vw - 42px) }
+  .ph-totals span { flex-direction: column; align-items: start; gap: 2px }
+  .ph-tools { min-height: 58px }
+  .ph-tools h2 { display: none }
+  .ph-search { width: auto; flex: 1; min-width: 0; padding-inline: 9px }
+  .ph-tools .ph-btn { padding-inline: 11px }
+  .ph-filter { right: 10px }
+}
+@media (max-width: 540px) {
+  .ph-history { --pad: 13px; --icon: 36px }
+  .ph-hero h1 { font-size: 25px }
+  .ph-hero img { width: min(23vw, 100px); bottom: 18px }
+  .ph-totals { max-width: calc(100vw - 32px - 23vw) }
+  .ph-search input { font-size: 12px }
+  .ph-meta, .ph-history .ph-state { font-size: 11.5px }
+}
+@media (max-width: 365px) {
+  .ph-hero img { width: 62px }
+  .ph-totals { max-width: calc(100vw - 100px); gap: 8px; font-size: 11.5px }
+  .ph-totals b { font-size: 13px }
+  .ph-history { --pad: 10px; --gap: 6px; --icon: 30px }
+  .ph-meta { font-size: 10.5px }
+}
+@media (max-width: 350px) {
+  /* Keep the logo mark clear of the booking shortcut on the narrowest screens. */
+  #top:has(+ main .ph-history) .font-logo { display: none }
+}

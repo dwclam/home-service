@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import {
   Menu,
   X,
@@ -37,6 +37,8 @@ const navLinks = [
   { label: 'Dịch vụ', to: '/services' },
   { label: 'Cách hoạt động', to: '/#how-it-works' },
 ]
+
+const compactFooterRoutes = ['/', '/services', '/customer/*', '/booking/new', '/payments/result']
 
 const serviceFooterGroup = {
   title: 'Dịch vụ & Hướng dẫn',
@@ -393,13 +395,47 @@ function CustomerHeader() {
   )
 }
 
+function CompactFooter({ groups }) {
+  return (
+    <footer id="footer" className="border-t border-[#d7e4f4] bg-white text-[12.5px] text-neutral-500">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-5 sm:grid-cols-3 sm:px-6 md:flex md:justify-between lg:px-8">
+        <div className="col-span-full flex items-center justify-between gap-3 md:flex-col md:items-start md:justify-start">
+          <BrandLogo size="md" />
+          <span className="text-xs">© 2026 Nestify</span>
+        </div>
+        {groups.map(({ title, links }) => (
+          <div key={title} className="flex flex-col items-start gap-2">
+            <h3 className="font-semibold text-ink">{title}</h3>
+            {links.map(({ label, to }) => (
+              <Link key={to} to={to} className="hover:text-primary-600">{label}</Link>
+            ))}
+          </div>
+        ))}
+        <div className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:col-span-1 sm:flex sm:flex-col sm:items-start">
+          <h3 className="col-span-2 font-semibold text-ink">Liên hệ hỗ trợ</h3>
+          <a href="tel:19006886" className="hover:text-primary-600">1900 6886 · <span className="whitespace-nowrap">07:30 – 21:30</span></a>
+          <a href="mailto:admin@nestify.vn" className="hover:text-primary-600">admin@nestify.vn</a>
+          {supportFooterLinks.map(({ label, to }) => (
+            <Link key={to} to={to} className="hover:text-primary-600">{label}</Link>
+          ))}
+        </div>
+      </div>
+    </footer>
+  )
+}
+
 function Footer() {
   const { isAuthenticated, account } = useAuthStore()
+  const { pathname } = useLocation()
   const isCustomer = isAuthenticated && account?.accountType === ROLES.CUSTOMER
   const middleColumns = [
     serviceFooterGroup,
     isCustomer ? customerAccountFooterGroup : guestPartnerFooterGroup,
   ]
+
+  if (compactFooterRoutes.some(route => matchPath(route, pathname))) {
+    return <CompactFooter groups={middleColumns} />
+  }
 
   return (
     <footer id="footer" className="border-t border-[#e1ebf7] bg-white/90 backdrop-blur-sm font-sans">

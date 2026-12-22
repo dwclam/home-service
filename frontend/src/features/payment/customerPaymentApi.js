@@ -202,11 +202,7 @@ export const syncCustomerPayment = async (paymentId) => {
   return unwrapResponse(response.data)
 }
 
-/**
- * Lấy danh sách lịch sử thanh toán & hoàn tiền của khách hàng (có lọc và phân trang, chỉ đọc).
- * Endpoint: GET /api/v1/customer/payments
- */
-export const getCustomerPayments = async (filter = {}, signal) => {
+const getPaymentHistoryPage = async (path, filter = {}, signal) => {
   const params = {
     page: filter.page ?? 0,
     size: filter.size ?? 20,
@@ -243,7 +239,7 @@ export const getCustomerPayments = async (filter = {}, signal) => {
     params.createdTo = filter.createdTo
   }
 
-  const response = await http.get('/v1/customer/payments', { params, signal })
+  const response = await http.get(path, { params, signal })
   const unwrapped = unwrapResponse(response.data)
   const items = Array.isArray(unwrapped?.items) ? unwrapped.items : []
 
@@ -255,6 +251,12 @@ export const getCustomerPayments = async (filter = {}, signal) => {
     totalPages: unwrapped?.totalPages ?? 0,
   }
 }
+
+export const getCustomerPayments = (filter, signal) =>
+  getPaymentHistoryPage('/v1/customer/payments', filter, signal)
+
+export const getCustomerPaymentOrders = (filter, signal) =>
+  getPaymentHistoryPage('/v1/customer/payments/by-booking', filter, signal)
 
 /**
  * Lấy thống kê tổng quan thanh toán & hoàn tiền của khách hàng (chỉ đọc, không gọi VNPay).

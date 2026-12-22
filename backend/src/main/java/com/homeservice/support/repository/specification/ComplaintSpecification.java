@@ -1,21 +1,35 @@
 package com.homeservice.support.repository.specification;
 
 import com.homeservice.booking.entity.Booking;
+import com.homeservice.chat.entity.Message;
 import com.homeservice.support.dto.request.AdminComplaintSearchFilter;
 import com.homeservice.support.dto.request.CustomerComplaintFilter;
 import com.homeservice.support.entity.Complaint;
+import com.homeservice.support.enums.ComplaintCategory;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * JPA Specification hỗ trợ lọc động danh sách khiếu nại (UC 39 & UC 33).
  */
 public class ComplaintSpecification {
+
+    private static final Map<ComplaintCategory, String> CATEGORY_LABELS = Map.of(
+            ComplaintCategory.SERVICE, "chất lượng dịch vụ",
+            ComplaintCategory.PAYMENT, "thanh toán & hoàn tiền",
+            ComplaintCategory.OTHER, "hỗ trợ khác"
+    );
 
     private ComplaintSpecification() {
         // Utility class
@@ -37,10 +51,37 @@ public class ComplaintSpecification {
                 if (filter.getBookingId() != null) {
                     predicates.add(cb.equal(root.get("booking").get("id"), filter.getBookingId()));
                 }
+                if (filter.getKeyword() != null && !filter.getKeyword().isBlank()) {
+                    predicates.add(matchesKeyword(root, query, cb, filter.getKeyword().strip().toLowerCase(Locale.ROOT)));
+                }
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    private static Predicate matchesKeyword(Root<Complaint> complaint, CriteriaQuery<?> query,
+                                            CriteriaBuilder cb, String keyword) {
+        Join<Complaint, Booking> booking = complaint.join("booking", JoinType.LEFT);
+        // EXISTS keeps one result per complaint even when several messages match.
+        Subquery<Integer> messages = query.subquery(Integer.class);
+        Root<Message> message = messages.from(Message.class);
+        messages.select(cb.literal(1)).where(
+                cb.equal(message.get("conversation").get("complaint"), complaint),
+                cb.gt(cb.locate(cb.lower(message.get("body")), keyword), 0)
+        );
+
+        List<Predicate> matches = new ArrayList<>();
+        matches.add(cb.gt(cb.locate(cb.lower(complaint.get("subject")), keyword), 0));
+        matches.add(cb.gt(cb.locate(cb.lower(complaint.get("description")), keyword), 0));
+        matches.add(cb.gt(cb.locate(cb.lower(booking.get("bookingCode")), keyword), 0));
+        matches.add(cb.exists(messages));
+        CATEGORY_LABELS.forEach((category, label) -> {
+            if (label.contains(keyword)) {
+                matches.add(cb.equal(complaint.get("category"), category));
+            }
+        });
+        return cb.or(matches.toArray(Predicate[]::new));
     }
 
     public static Specification<Complaint> forAdmin(AdminComplaintSearchFilter filter) {

@@ -13,6 +13,7 @@ import com.homeservice.payment.dto.request.CustomerPaymentSearchFilter;
 import com.homeservice.payment.dto.response.CustomerBookingPaymentsResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentHistoryItemResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentListItemResponse;
+import com.homeservice.payment.dto.response.CustomerPaymentOrderResponse;
 import com.homeservice.payment.dto.response.CustomerPaymentSummaryResponse;
 import com.homeservice.payment.dto.response.CustomerRefundItemResponse;
 import com.homeservice.payment.dto.response.PaymentDetailResponse;
@@ -292,9 +293,7 @@ public class CustomerPaymentService {
         Page<PaymentTransaction> page = paymentRepository.findAll(CustomerPaymentSpecification.from(customerId, search),
                 PageRequest.of(search.getPage(), search.getSize(), Sort.by(Sort.Direction.DESC, "createdAt", "id")));
         List<PaymentTransaction> payments = page.getContent();
-        Map<Long, List<Refund>> refunds = payments.isEmpty() ? Map.of()
-                : refundRepository.findByPaymentTransactionIdInOrderByCreatedAtAsc(payments.stream().map(PaymentTransaction::getId).toList())
-                        .stream().collect(Collectors.groupingBy(refund -> refund.getPaymentTransaction().getId()));
+        Map<Long, List<Refund>> refunds = loadRefundsByPayment(payments);
         String environment = paymentGateway.environment();
         List<CustomerPaymentListItemResponse> items = payments.stream().map(payment -> {
             List<Refund> paymentRefunds = refunds.getOrDefault(payment.getId(), List.of());
@@ -309,6 +308,51 @@ public class CustomerPaymentService {
             return response;
         }).toList();
         return new PageResponse<>(items, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** Filters select bookings. Their totals and histories always include all payment attempts. */
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerPaymentOrderResponse> getPaymentsByBooking(
+            Long customerId, CustomerPaymentSearchFilter filter
+    ) {
+        customerAccessGuard.requireActiveCustomer(customerId);
+        Page<Long> ids = paymentRepository.findPaymentBookingIds(customerId, filter);
+        List<PaymentTransaction> payments = ids.isEmpty() ? List.of()
+                : paymentRepository.findCustomerPaymentHistory(customerId, ids.getContent());
+        Map<Long, List<PaymentTransaction>> byBooking = payments.stream()
+                .collect(Collectors.groupingBy(payment -> payment.getBooking().getId()));
+        Map<Long, List<Refund>> refunds = loadRefundsByPayment(payments);
+        String environment = paymentGateway.environment();
+        List<CustomerPaymentOrderResponse> items = ids.stream()
+                .filter(byBooking::containsKey)
+                .map(id -> toPaymentOrder(byBooking.get(id), refunds, environment))
+                .toList();
+        return new PageResponse<>(items, ids.getNumber(), ids.getSize(), ids.getTotalElements(), ids.getTotalPages());
+    }
+
+    private CustomerPaymentOrderResponse toPaymentOrder(List<PaymentTransaction> payments,
+                                                       Map<Long, List<Refund>> refunds, String environment) {
+        Booking booking = payments.getFirst().getBooking();
+        PaymentTotals totals = PaymentTotals.from(payments);
+        return CustomerPaymentOrderResponse.builder()
+                .bookingId(booking.getId())
+                .bookingCode(booking.getBookingCode())
+                .bookingStatus(booking.getStatus())
+                .serviceTitle(booking.getServiceTitleSnapshot())
+                .totalPaidVnd(totals.paidVnd())
+                .depositPaid(totals.depositPaid())
+                .balancePaid(totals.balancePaid())
+                .payments(payments.stream()
+                        .map(payment -> toHistoryItem(payment, environment, refunds.getOrDefault(payment.getId(), List.of())))
+                        .toList())
+                .build();
+    }
+
+    private Map<Long, List<Refund>> loadRefundsByPayment(List<PaymentTransaction> payments) {
+        if (payments.isEmpty()) return Map.of();
+        List<Long> ids = payments.stream().map(PaymentTransaction::getId).toList();
+        return refundRepository.findByPaymentTransactionIdInOrderByCreatedAtAsc(ids).stream()
+                .collect(Collectors.groupingBy(refund -> refund.getPaymentTransaction().getId()));
     }
 
     /** Read-only customer-scoped payment overview KPIs without calling external payment gateways. */
@@ -344,11 +388,7 @@ public class CustomerPaymentService {
         }
 
         List<PaymentTransaction> payments = paymentRepository.findByBookingIdOrderByCreatedAtAsc(bookingId);
-        List<Refund> refunds = payments.isEmpty() ? List.of()
-                : refundRepository.findByPaymentTransactionIdInOrderByCreatedAtAsc(
-                        payments.stream().map(PaymentTransaction::getId).toList());
-        Map<Long, List<Refund>> refundsByPayment = refunds.stream()
-                .collect(Collectors.groupingBy(refund -> refund.getPaymentTransaction().getId()));
+        Map<Long, List<Refund>> refundsByPayment = loadRefundsByPayment(payments);
 
         CustomerBookingPaymentsResponse response = new CustomerBookingPaymentsResponse();
         response.setBookingId(booking.getId());

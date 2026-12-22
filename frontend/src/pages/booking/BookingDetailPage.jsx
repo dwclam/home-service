@@ -2,21 +2,20 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  Calendar,
   Clock,
-  MapPin,
-  User,
-  Phone,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Landmark,
+  Star,
   AlertTriangle,
   ArrowLeft,
   AlertCircle,
-  Check,
   CheckCircle2,
   XCircle,
   Loader2,
   X,
-  CreditCard,
-  Building,
   History,
   LifeBuoy,
   MessageCircle,
@@ -49,15 +48,38 @@ import { BookingReviewSection } from '../../features/review/components/BookingRe
 import {
   BOOKING_STATUS_CONFIG,
   ACTOR_TYPE_LABELS,
+  REFUND_STATUS_CONFIG,
 } from '../../constants/status'
 import { Button } from '../../components/ui/Button'
 import { FormField } from '../../components/ui/FormField'
 import { StatusText } from '../../components/ui/StatusText'
-import {
-  SpotlightCard,
-  CountUpVnd,
-} from '../../components/motion/MotionPrimitives'
-import { formatDateTimeVi } from '../../lib/date'
+import { CountUpVnd } from '../../components/motion/MotionPrimitives'
+import { formatDateVi, formatDateTimeVi, formatTimeVi } from '../../lib/date'
+import { HistoryHeader } from '../../components/customer/HistoryLayout'
+import { ServiceIcon } from '../../components/customer/ServiceIcon'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { RefundBankAccountSection } from '../../features/payment/components/RefundBankAccountSection'
+import { money } from '../../features/payment/history/paymentDisplay'
+import calendar from '../../assets/booking-calendar.svg'
+import './BookingDetailPage.css'
+
+const panelTitles = {
+  history: 'Lịch sử trạng thái đơn',
+  transactions: 'Giao dịch của đơn',
+  refund: 'Chi tiết khoản hoàn',
+  review: 'Đánh giá dịch vụ',
+}
+
+const statusHints = {
+  PENDING_PROVIDER: 'Bạn chỉ cần đặt cọc sau khi đối tác nhận đơn.',
+  PENDING_DEPOSIT: 'Đối tác đã nhận đơn. Hãy đặt cọc để giữ lịch.',
+  CONFIRMED: 'Đối tác đã nhận lịch hẹn của bạn.',
+  IN_PROGRESS: 'Thanh toán phần còn lại sau khi hoàn thành dịch vụ.',
+  COMPLETED: 'Dịch vụ đã hoàn thành.',
+  CANCELLED: 'Lịch hẹn đã được hủy.',
+  REJECTED: 'Đối tác đã từ chối yêu cầu đặt lịch.',
+  EXPIRED: 'Đã hết thời gian chờ đối tác phản hồi.',
+}
 
 const BOOKING_PROGRESS_STAGES = [
   { key: 'PENDING_PROVIDER', label: 'Chờ xác nhận' },
@@ -150,6 +172,9 @@ export const BookingDetailPage = () => {
 
   const [booking, setBooking] = useState(location.state?.booking || null)
   const [isLoading, setIsLoading] = useState(!location.state?.booking)
+  const dialogRef = useRef(null)
+  const [panel, setPanel] = useState(null)
+  const [showRecipient, setShowRecipient] = useState(false)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [isCancelling, setIsCancelling] = useState(false)
@@ -343,15 +368,13 @@ export const BookingDetailPage = () => {
     }
   }, [bookingId, paymentsQueryKey])
 
-  // Cuộn mượt đến mục đánh giá khi điều hướng với #review
+  const activePanel = isCompleted && location.hash === '#review' ? 'review' : panel
   useEffect(() => {
-    if (!isLoading && booking?.status === 'COMPLETED' && location.hash === '#review') {
-      const reviewEl = document.getElementById('review')
-      if (reviewEl) {
-        reviewEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-    }
-  }, [isLoading, booking?.status, location.hash])
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (activePanel && !dialog.open) dialog.showModal()
+    if (!activePanel && dialog.open) dialog.close()
+  }, [activePanel, isLoading, booking?.id])
 
   // Cuộn mượt đến khối thanh toán cọc khi điều hướng với #deposit
   useEffect(() => {
@@ -766,566 +789,312 @@ export const BookingDetailPage = () => {
     ? activeStageIndex / (stagesToRender.length - 1)
     : 0
 
+  const code = booking.bookingCode || `BK-${booking.id}`
+  const history = Array.isArray(booking.history) ? booking.history : []
+  const cancelledFrom = isCancelled && history.find(item => item.toStatus === 'CANCELLED')?.fromStatus
+  const previousStatus = BOOKING_STATUS_CONFIG[cancelledFrom]?.label
+  const ended = isCancelled || isDepositTimeout || ['EXPIRED', 'REJECTED'].includes(booking.status)
+  const reason = booking.terminationReason || booking.cancelReason
+  const start = new Date(booking.startsAt)
+  const date = formatDateVi(booking.startsAt)
+  const endTime = date === formatDateVi(booking.endsAt) ? formatTimeVi(booking.endsAt) : formatDateTime(booking.endsAt)
+  const depositPercent = booking.depositPercent || 30
+  const payments = Number(bookingPayments?.bookingId) === Number(bookingId) ? bookingPayments : null
+  const transactions = Array.isArray(payments?.payments) ? payments.payments : []
+  const pending = transactions.find(item => ['PENDING', 'CREATED', 'UNKNOWN'].includes(item.status))
+  const transfers = transactions.flatMap(item => item.refunds ?? [])
+  const account = payments?.refundBankAccount
+  const remaining = payments?.remainingRefundVnd
+  const refunded = remaining === 0 && payments?.totalRefundedVnd > 0
+  const showRefund = Boolean(remaining || payments?.totalRefundedVnd || account || transfers.length ||
+    payments?.hasPendingRefund || payments?.canSubmitRefundBankAccount)
+  let refundLabel = 'Chờ hoàn tiền'
+  if (remaining == null || transfers.some(item => item.status === 'UNKNOWN')) refundLabel = 'Chờ đối soát hoàn tiền'
+  else if (remaining < 0) refundLabel = 'Hoàn vượt nghĩa vụ'
+  else if (payments.hasPendingRefund) refundLabel = 'Đang xử lý hoàn tiền'
+  else if (remaining === 0) refundLabel = refunded ? 'Đã hoàn tiền' : 'Không còn khoản cần hoàn'
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code)
+      toast.success('Đã sao chép mã đơn.')
+    } catch {
+      toast.error('Không thể sao chép mã đơn.')
+    }
+  }
+
+  function closePanel() {
+    setPanel(null)
+    if (location.hash === '#review') {
+      navigate(location.pathname + location.search, { replace: true, state: location.state })
+    }
+  }
+
   return (
     <>
-      <div className="flex-1 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-        <div className="max-w-4xl mx-auto space-y-6">
-          {/* Navigation Breadcrumb */}
-          <div className="nestify-section-enter flex items-center">
-            <Link
-              to="/customer/bookings"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-primary-600 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Quay lại danh sách đơn</span>
-            </Link>
+      <div className="ph-history customer-booking-detail nestify-section-enter">
+        <HistoryHeader title="Chi tiết đơn đặt" artwork={calendar}>
+          <div className="cbd-crumbs">
+            <Link to="/customer/bookings"><ArrowLeft size={15} />Đơn đặt của tôi</Link>
+            <button onClick={copyCode} aria-label={'Sao chép mã đơn ' + code}>{code}<Copy size={14} /></button>
           </div>
+        </HistoryHeader>
 
-          {/* Booking Main Header Card */}
-          <SpotlightCard
-            interactive={false}
-            topAccent
-            className="is-active nestify-section-enter p-6 sm:p-7 space-y-5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#edf3fc] pb-4">
-              <div>
-                <span className="text-xs font-medium text-neutral-500">
-                  Mã đơn đặt lịch
-                </span>
-                <h1 className="text-2xl font-mono font-bold text-ink tracking-tight mt-0.5 tabular-nums">
-                  {booking.bookingCode || `BK-${booking.id}`}
-                </h1>
-              </div>
+        <article className="ph-sheet" aria-label="Lịch hẹn và thanh toán">
+          <header className="cbd-bar">
+            <StatusText {...statusBadge} className="ph-state"
+              label={previousStatus ? previousStatus + ' → ' + statusBadge.label : statusBadge.label} />
+            <p>{reason || (isDepositTimeout ? 'Đã hết thời hạn đặt cọc để giữ lịch.' : statusHints[booking.status])}</p>
+            <button onClick={() => setPanel('history')}>
+              <History size={16} />Lịch sử trạng thái đơn<ChevronRight size={15} />
+            </button>
+          </header>
 
-              <div>
-                <StatusText
-                  icon={statusBadge.icon}
-                  label={statusBadge.label}
-                  tone={statusBadge.tone}
-                  spin={Boolean(statusBadge.spin)}
-                />
-              </div>
-            </div>
-
-            {/* Architectural Order Progress Stepper (5 bước chuẩn hoặc 3 bước khi Hết hạn đặt cọc) */}
-            {showProgressStepper && (
-              <div
-                aria-label="Tiến độ xử lý đơn đặt lịch"
-                className="relative pt-1 pb-1"
-              >
-                <div
-                  aria-hidden="true"
-                  className={`hidden sm:block absolute top-[15px] h-[2px] bg-[#e2ecf9] ${
-                    isDepositTimeout
-                      ? 'left-[16.67%] right-[16.67%]'
-                      : 'left-[10%] right-[10%]'
-                  }`}
-                >
-                  <div
-                    className={`nestify-line-fill h-full w-full ${
-                      isDepositTimeout ? 'bg-red-500' : 'bg-primary-600'
-                    }`}
-                    style={{ transform: `scaleX(${progressRatio})` }}
-                  />
-                </div>
-                <ol
-                  className={`relative z-10 grid gap-1.5 sm:gap-2 ${
-                    isDepositTimeout ? 'grid-cols-3' : 'grid-cols-5'
-                  }`}
-                >
-                  {stagesToRender.map((stage, idx) => {
-                    const isTerminalDepositExpiredStep =
-                      isDepositTimeout && idx === stagesToRender.length - 1
-                    const isDone =
-                      !isTerminalDepositExpiredStep &&
-                      (idx < activeStageIndex || booking.status === 'COMPLETED')
-                    const isCurrent =
-                      idx === activeStageIndex &&
-                      booking.status !== 'COMPLETED' &&
-                      !isTerminalDepositExpiredStep
-                    return (
-                      <li
-                        key={stage.key}
-                        className="flex flex-col items-center text-center gap-1.5"
-                      >
-                        <span
-                          className={`flex h-7 w-7 items-center justify-center rounded-[5px] border text-[11px] font-bold tabular-nums transition-colors duration-200 ${
-                            isTerminalDepositExpiredStep
-                              ? 'bg-red-50 border-red-600 text-red-700 ring-2 ring-red-500/20'
-                              : isDone
-                                ? 'bg-primary-600 border-primary-600 text-white shadow-[0_4px_10px_-3px_rgba(17,99,237,0.45)]'
-                                : isCurrent
-                                  ? 'bg-white border-primary-600 text-primary-700 ring-2 ring-primary-500/20'
-                                  : 'bg-white border-[#dce7f5] text-neutral-400'
-                          }`}
-                        >
-                          {isDone ? (
-                            <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
-                          ) : (
-                            idx + 1
-                          )}
-                        </span>
-                        <span
-                          className={`text-[11px] leading-tight ${
-                            isTerminalDepositExpiredStep
-                              ? 'font-semibold text-red-700'
-                              : isDone || isCurrent
-                                ? 'font-semibold text-ink'
-                                : 'font-medium text-neutral-400'
-                          }`}
-                        >
-                          {stage.label}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ol>
-              </div>
-            )}
-
-            {/* Countdown timer for PENDING_PROVIDER */}
-            {isPending && (
-              <div className="nestify-note p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-900">
-                    <Clock className="w-3.5 h-3.5 text-primary-600 shrink-0" aria-hidden="true" />
-                    <span>Thời gian còn lại để thợ phản hồi</span>
-                  </p>
-                  <p className="text-xs text-neutral-600">
-                    Nếu nhà cung cấp không phản hồi trước thời hạn, yêu cầu sẽ tự động hết hạn.
-                  </p>
-                </div>
-
-                <div className="sm:text-right shrink-0">
-                  <span className="font-mono text-xl font-bold text-primary-700 tabular-nums whitespace-nowrap">
-                    {countdownFormatted}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {(isCancelled ||
-              booking.status === 'REJECTED' ||
-              booking.status === 'EXPIRED' ||
-              isDepositTimeout) && (
-              <div className="border-t border-[#edf3fc] pt-3.5 text-xs text-neutral-600 space-y-1">
-                <p className="font-semibold text-ink">
-                  {booking.status === 'REJECTED'
-                    ? 'Đơn đặt lịch đã bị từ chối.'
-                    : isDepositTimeout
-                      ? 'Đơn đặt lịch đã hết hạn thanh toán tiền cọc 30% để giữ lịch.'
-                      : booking.status === 'EXPIRED'
-                        ? 'Đơn đặt lịch đã hết hạn.'
-                        : 'Đơn đã được hủy.'}
-                </p>
-                {(booking.terminationReason || booking.cancelReason) && (
-                  <p>
-                    Lý do:{' '}
-                    <span className="text-neutral-700">
-                      {booking.terminationReason || booking.cancelReason}
-                    </span>
-                  </p>
-                )}
-              </div>
-            )}
-          </SpotlightCard>
-
-          {/* Khối Thanh toán tiền cọc 30% qua VNPay (chỉ hiện khi vẫn còn hạn đặt cọc) */}
-          {isPendingDeposit && !isDepositTimeout && (
-            <SpotlightCard
-              as="section"
-              id="deposit"
-              interactive={false}
-              topAccent
-              aria-labelledby="deposit-payment-heading"
-              className="is-active nestify-section-enter border-primary-300 bg-gradient-to-br from-[#f4f8ff] via-white to-white p-6 sm:p-7"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="space-y-1.5">
-                  <h2
-                    id="deposit-payment-heading"
-                    className="font-display font-bold text-base text-ink"
-                  >
-                    Thanh toán tiền cọc 30%
-                  </h2>
-                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <CountUpVnd
-                      value={booking.depositAmountVnd}
-                      className="text-2xl font-display font-bold text-primary-700 whitespace-nowrap"
-                    />
-                    {booking.depositDueAt && (
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-sm font-medium tabular-nums ${
-                          isDepositExpired ? 'text-red-600' : 'text-neutral-600'
-                        }`}
-                      >
-                        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        {isDepositExpired ? (
-                          <span>Đã hết thời hạn giữ lịch</span>
-                        ) : (
-                          <span>Còn {depositCountdownFormatted} để hoàn tất đặt cọc</span>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="shrink-0">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    isLoading={isCreatingPayment}
-                    disabled={isDepositExpired}
-                    leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
-                    onClick={handlePayDeposit}
-                  >
-                    Thanh toán cọc qua VNPay
-                  </Button>
-                </div>
-              </div>
-            </SpotlightCard>
-          )}
-
-          {/* Khối Thanh toán 70% còn lại qua VNPay */}
-          {canPayBalance && (
-            <SpotlightCard
-              as="section"
-              id="balance"
-              interactive={false}
-              topAccent
-              aria-labelledby="balance-payment-heading"
-              className="is-active nestify-section-enter border-primary-300 bg-gradient-to-br from-[#f4f8ff] via-white to-white p-6 sm:p-7"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="space-y-1.5">
-                  <h2
-                    id="balance-payment-heading"
-                    className="font-display font-bold text-base text-ink"
-                  >
-                    Thanh toán 70% còn lại
-                  </h2>
-                  <CountUpVnd
-                    value={booking.balanceAmountVnd}
-                    className="text-2xl font-display font-bold text-primary-700 whitespace-nowrap"
-                  />
-                  {booking.balanceDueAt &&
-                    (isBalanceOverdue ? (
-                      <div className="space-y-0.5">
-                        <p className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600">
-                          <AlertTriangle
-                            className="w-4 h-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            Quá hạn thanh toán 70% — vui lòng hoàn tất để tiếp tục đặt dịch vụ mới
-                          </span>
-                        </p>
-                        <p className="text-xs text-neutral-500 tabular-nums">
-                          Hạn thanh toán: {formatDateTime(booking.balanceDueAt)}
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="inline-flex items-center gap-1.5 text-sm text-neutral-600 tabular-nums">
-                        <Clock
-                          className="w-4 h-4 text-primary-500 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          Hạn thanh toán: {formatDateTime(booking.balanceDueAt)}
-                        </span>
-                      </p>
-                    ))}
-                </div>
-
-                <div className="shrink-0">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    isLoading={isCreatingPayment}
-                    leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
-                    onClick={handlePayBalance}
-                  >
-                    Thanh toán 70% qua VNPay
-                  </Button>
-                </div>
-              </div>
-            </SpotlightCard>
-          )}
-
-          {/* 2-Column Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 nestify-section-enter" style={{ animationDelay: '60ms' }}>
-            {/* Thông tin dịch vụ & Thời gian */}
-            <div className="nestify-card p-6 space-y-4">
-              <h2 className="font-display font-bold text-base text-ink border-b border-[#edf3fc] pb-2.5">
-                Dịch vụ & Lịch hẹn
-              </h2>
-
-              <div className="space-y-3 text-sm">
+          <div className="cbd-columns">
+            <section aria-label="Lịch hẹn" className="cbd-appointment">
+              <div className="cbd-service">
+                <ServiceIcon title={booking.serviceTitle} />
                 <div>
-                  <p className="text-xs text-neutral-400">Tên gói dịch vụ:</p>
-                  <p className="font-bold text-ink text-base mt-0.5">
-                    {booking.serviceTitle || 'Dịch vụ tại nhà'}
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <Building className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
-                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
-                    Nhà cung cấp:
-                  </span>
+                  <h2 className="font-display font-bold text-ink">{booking.serviceTitle || 'Dịch vụ tại nhà'}</h2>
                   {booking.providerId ? (
-                    <Link
-                      to={`/providers/${booking.providerId}`}
-                      className="font-semibold text-primary-600 hover:underline min-w-0 break-words"
-                    >
-                      {booking.providerName || 'Xem hồ sơ nhà cung cấp'}
+                    <Link to={`/providers/${booking.providerId}`} className="ph-link">
+                      {booking.providerName || 'Xem hồ sơ nhà cung cấp'} <ArrowUpRight size={14} />
                     </Link>
-                  ) : (
-                    <span className="font-semibold text-ink min-w-0 break-words">
-                      {booking.providerName || '—'}
-                    </span>
-                  )}
+                  ) : <span>{booking.providerName || '—'}</span>}
                 </div>
-
-                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Calendar className="w-4 h-4 text-primary-500/80 shrink-0" />
-                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
-                    Giờ bắt đầu:
-                  </span>
-                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
-                    {formatDateTime(booking.startsAt)}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Clock className="w-4 h-4 text-primary-500/80 shrink-0" />
-                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
-                    Dự kiến kết thúc:
-                  </span>
-                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
-                    {formatDateTime(booking.endsAt)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Địa chỉ thực hiện & Người nhận */}
-            <div className="nestify-card p-6 space-y-4">
-              <h2 className="font-display font-bold text-base text-ink border-b border-[#edf3fc] pb-2.5">
-                Địa chỉ & Người nhận
-              </h2>
-
-              <div className="space-y-3 text-sm">
-                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <User className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
-                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
-                    Người nhận:
-                  </span>
-                  <span className="font-semibold text-ink min-w-0 break-words">
-                    {booking.recipientName}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-neutral-700 min-w-0">
-                  <Phone className="w-4 h-4 text-primary-500/80 shrink-0" />
-                  <span className="text-neutral-500 whitespace-nowrap shrink-0">
-                    Số điện thoại:
-                  </span>
-                  <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
-                    {booking.recipientPhone}
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-2 text-neutral-700 min-w-0">
-                  <MapPin className="w-4 h-4 text-primary-500/80 shrink-0 mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-neutral-500 whitespace-nowrap">Địa chỉ: </span>
-                    <span className="font-medium text-ink break-words">
-                      {booking.addressLine}
-                      {booking.ward ? `, ${booking.ward}` : ''}
-                      {booking.city ? `, ${booking.city}` : ''}
-                    </span>
-                  </div>
-                </div>
-
-                {booking.addressInstructions && (
-                  <p className="border-t border-[#edf3fc] pt-3 text-xs text-neutral-600 leading-relaxed">
-                    <span className="font-semibold text-neutral-700">Chỉ dẫn: </span>
-                    {booking.addressInstructions}
-                  </p>
-                )}
-
-                {booking.customerNote && (
-                  <p className="border-t border-[#edf3fc] pt-3 text-xs text-neutral-600 leading-relaxed">
-                    <span className="font-semibold text-neutral-700">Ghi chú: </span>
-                    {booking.customerNote}
-                  </p>
+                {booking.providerId && (
+                  <button className="ph-btn" aria-label="Nhắn tin nhà cung cấp" disabled={isOpeningChat} onClick={handleOpenProviderChat}>
+                    {isOpeningChat ? <Loader2 size={16} className="animate-spin" /> : <MessageCircle size={16} />}Nhắn tin
+                  </button>
                 )}
               </div>
-            </div>
-          </div>
 
-          {/* Financial Breakdown Table Card */}
-          <div className="nestify-card nestify-section-enter p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-[#edf3fc] pb-2.5">
-              <h2 className="font-display font-bold text-base text-ink">
-                Chi tiết thanh toán
-              </h2>
-              {isFullyPaid ? (
-                <StatusText
-                  tone="success"
-                  icon={CheckCircle2}
-                  label="Đã thanh toán đủ 100%"
-                />
-              ) : (
-                <CreditCard
-                  className="w-4 h-4 text-primary-500/75"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between gap-3 text-neutral-600">
-                <span>Tổng giá dịch vụ</span>
-                <CountUpVnd
-                  value={booking.totalAmountVnd}
-                  className="font-bold text-ink text-base whitespace-nowrap shrink-0"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 text-neutral-600">
-                <span>Cọc giữ lịch ({booking.depositPercent || 30}%)</span>
-                <CountUpVnd
-                  value={booking.depositAmountVnd}
-                  className="font-semibold text-ink whitespace-nowrap shrink-0"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 text-neutral-600 border-t border-[#edf3fc] pt-2.5">
-                <span>Phần còn lại ({100 - (booking.depositPercent || 30)}%)</span>
-                <CountUpVnd
-                  value={booking.balanceAmountVnd}
-                  className="font-semibold text-ink whitespace-nowrap shrink-0"
-                />
-              </div>
-
-              {booking.paymentSummary && (
-                <div className="border-t border-[#edf3fc] pt-3 mt-2 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-3 text-neutral-600">
-                    <span>Đã thanh toán</span>
-                    <CountUpVnd
-                      value={booking.paymentSummary.paidAmountVnd}
-                      className="font-bold text-primary-700 whitespace-nowrap shrink-0"
-                    />
+              <div className="cbd-slot">
+                <time className="cbd-date" dateTime={booking.startsAt} aria-label={date} title={date}>
+                  <b className="font-display">{date.slice(0, 5)}</b>
+                  {date !== '—' && start.toLocaleDateString('vi-VN', { weekday: 'long' })}
+                </time>
+                <div className="grid gap-1">
+                  <div className="cbd-hours">
+                    <strong>{formatTimeVi(booking.startsAt)} – {endTime}</strong>
+                    {booking.durationMinutes > 0 && <span>· {booking.durationMinutes} phút</span>}
                   </div>
+                  <p>{[booking.addressLine, booking.ward, booking.city].filter(Boolean).join(', ')}</p>
+                  {booking.addressInstructions && <p className="ph-meta">{booking.addressInstructions}</p>}
                 </div>
-              )}
-            </div>
+              </div>
+
+              <button className="cbd-toggle" aria-expanded={showRecipient} aria-controls="cbd-recipient"
+                onClick={() => setShowRecipient(!showRecipient)}>
+                Người nhận và ghi chú <ChevronDown size={16} />
+              </button>
+              <dl id="cbd-recipient" className="cbd-recipient">
+                <dt>Người nhận</dt>
+                <dd className="font-medium">{[booking.recipientName, booking.recipientPhone].filter(Boolean).join(' · ')}</dd>
+                {booking.customerNote && <><dt>Ghi chú</dt><dd>{booking.customerNote}</dd></>}
+              </dl>
+            </section>
+
+            <section className="cbd-cost" aria-label="Thanh toán">
+              <div className="cbd-pair">
+                <h2 className="text-base font-semibold text-ink">Thanh toán</h2>
+                <button className="ph-link" onClick={() => setPanel('transactions')}>Xem giao dịch <ChevronRight size={15} /></button>
+              </div>
+              <dl className="cbd-bill">
+                <dt>Giá dịch vụ</dt>
+                <dd className="font-display"><CountUpVnd value={booking.totalAmountVnd} /></dd>
+                {(!ended || booking.paymentSummary?.depositPaid) && (
+                  <>
+                    <dt>{booking.paymentSummary?.depositPaid ? 'Đã cọc' : 'Cọc giữ lịch'} ({depositPercent}%)
+                      {booking.paymentSummary?.depositPaid && <CheckCircle2 size={14} />}
+                    </dt>
+                    <dd><CountUpVnd value={booking.depositAmountVnd} /></dd>
+                  </>
+                )}
+                {!ended && (
+                  <>
+                    <dt>{isFullyPaid ? 'Đã trả phần còn lại' : 'Phần còn lại'} ({100 - depositPercent}%)
+                      {isFullyPaid && <CheckCircle2 size={14} />}
+                    </dt>
+                    <dd><CountUpVnd value={booking.balanceAmountVnd} /></dd>
+                  </>
+                )}
+              </dl>
+
+              <div className="cbd-payment">
+                {booking.paymentSummary && (ended || isCompleted || booking.paymentSummary.paidAmountVnd > 0) && (
+                  <div className={'cbd-pair font-semibold' + (isFullyPaid ? ' text-emerald-700' : '')}>
+                    <span>{isFullyPaid ? 'Đã thanh toán đủ 100%' : 'Đã thanh toán'}</span>
+                    <span>{money(booking.paymentSummary.paidAmountVnd)}</span>
+                  </div>
+                )}
+                {isPending && (
+                  <div className="cbd-pair text-amber-700">
+                    <span><Clock size={15} />Thời gian chờ đối tác</span><b>{countdownFormatted}</b>
+                  </div>
+                )}
+                {isLoadingPayments && <p className="ph-meta" role="status">Đang tải giao dịch…</p>}
+                {paymentsError && <p role="alert">{paymentsError} <button className="ph-link" onClick={handleRefreshPayments}>Thử lại</button></p>}
+                {pending && !paymentsError && (
+                  <Link className="ph-link" to={'/payments/result?paymentId=' + pending.id}>
+                    Đang xác minh giao dịch · Xem trạng thái <ChevronRight size={15} />
+                  </Link>
+                )}
+                {isPendingDeposit && !isDepositTimeout && (
+                  <section id="deposit" aria-labelledby="deposit-payment-heading" className="cbd-pay-action">
+                    <h3 className="sr-only" id="deposit-payment-heading">Thanh toán tiền cọc 30%</h3>
+                    {booking.depositDueAt && (
+                      <div className="cbd-pair text-amber-700">
+                        <span><Clock size={15} />Thời gian còn lại</span><b>{depositCountdownFormatted}</b>
+                      </div>
+                    )}
+                    <button className="ph-btn ph-primary" aria-label="Thanh toán cọc qua VNPay"
+                      disabled={isCreatingPayment || isDepositExpired} onClick={handlePayDeposit}>
+                      Đặt cọc {money(booking.depositAmountVnd)}
+                      {isCreatingPayment ? <Loader2 className="animate-spin" size={16} /> : <ArrowUpRight size={16} />}
+                    </button>
+                    <span className="ph-meta text-center">Thanh toán qua VNPay</span>
+                  </section>
+                )}
+                {canPayBalance && (
+                  <section id="balance" aria-labelledby="balance-payment-heading" className="cbd-pay-action">
+                    <h3 className="sr-only" id="balance-payment-heading">Thanh toán 70% còn lại</h3>
+                    {booking.balanceDueAt && (
+                      <div className={isBalanceOverdue ? 'text-red-600' : 'text-amber-700'}>
+                        {isBalanceOverdue && <p className="font-medium">Quá hạn thanh toán 70% — vui lòng hoàn tất để tiếp tục đặt dịch vụ mới</p>}
+                        <span><Clock size={15} />Hạn thanh toán: {formatDateTime(booking.balanceDueAt)}</span>
+                      </div>
+                    )}
+                    <button className="ph-btn ph-primary" aria-label="Thanh toán 70% qua VNPay"
+                      disabled={isCreatingPayment} onClick={handlePayBalance}>
+                      Thanh toán {money(booking.balanceAmountVnd)}
+                      {isCreatingPayment ? <Loader2 className="animate-spin" size={16} /> : <ArrowUpRight size={16} />}
+                    </button>
+                    <span className="ph-meta text-center">Thanh toán phần còn lại qua VNPay</span>
+                  </section>
+                )}
+                {isFullyPaid && (
+                  <button className="ph-btn ph-primary" onClick={() => setPanel('review')}><Star size={16} />Đánh giá dịch vụ</button>
+                )}
+                {showRefund && !paymentsError && (
+                  <>
+                    <div className={`cbd-pair font-semibold ${refunded ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      <span>{refundLabel}</span>
+                      <span>{money(refunded ? payments.totalRefundedVnd : remaining)}</span>
+                    </div>
+                    {account && (
+                      <div className="cbd-bank" role="group" aria-label="Tài khoản nhận hoàn">
+                        <Landmark size={20} />
+                        <div>
+                          <p className="font-medium">{account.bankName} · {account.maskedAccountNumber?.replace(/^\*+/, '•••• ')}</p>
+                          <p className="ph-meta">{account.accountHolderName}</p>
+                        </div>
+                      </div>
+                    )}
+                    <button className="ph-link justify-self-start" onClick={() => setPanel('refund')}>
+                      {!account && payments.canSubmitRefundBankAccount ? 'Thêm tài khoản nhận hoàn' : 'Chi tiết khoản hoàn'}
+                      <ChevronRight size={15} />
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
           </div>
 
-          <BookingPaymentsPanel
-            data={
-              bookingPayments &&
-              Number(bookingPayments.bookingId) === Number(bookingId)
-                ? bookingPayments
-                : null
-            }
-            isLoading={isLoadingPayments}
-            error={paymentsError}
-            onRefresh={handleRefreshPayments}
-            showHistoryLink
-          />
+          <footer className="cbd-bar cbd-actions">
+            <button onClick={() => navigate(`/customer/complaints?bookingId=${booking.id}`)}>
+              <LifeBuoy size={16} />Gửi yêu cầu hỗ trợ
+            </button>
+            {canCancel && <button className="text-red-700" onClick={() => setCancelModalOpen(true)}>Hủy đơn đặt lịch</button>}
+            {isCompleted && !isFullyPaid && (
+              <button className="ph-link" onClick={() => setPanel('review')}><Star size={16} />Đánh giá dịch vụ</button>
+            )}
+          </footer>
+        </article>
 
-          {Array.isArray(booking.history) && booking.history.length > 0 && (
-            <div className="nestify-card nestify-section-enter p-6 space-y-4">
-              <div className="flex items-center gap-2.5 border-b border-[#edf3fc] pb-2.5">
-                <span className="nestify-icon-tile flex h-7 w-7 items-center justify-center">
-                  <History className="w-4 h-4" />
-                </span>
-                <h2 className="font-display font-bold text-base text-ink">
-                  Lịch sử trạng thái đơn
-                </h2>
-              </div>
-              <div className="divide-y divide-[#edf3fc]">
-                {booking.history.map((item, idx) => (
-                  <div
-                    key={`${item.createdAt}-${idx}`}
-                    className="py-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-ink">
-                        {item.fromStatus
-                          ? `${BOOKING_STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus} → `
-                          : ''}
-                        {item.fromStatus === 'PENDING_DEPOSIT' &&
-                        item.toStatus === 'EXPIRED'
-                          ? 'Hết hạn đặt cọc'
-                          : BOOKING_STATUS_CONFIG[item.toStatus]?.label ||
-                            item.toStatus}
-                      </p>
-                      {item.note && (
-                        <p className="text-neutral-600">{item.note}</p>
-                      )}
+        <dialog ref={dialogRef} className="ph-dialog cbd-dialog" data-panel={activePanel}
+          aria-label={panelTitles[activePanel]} onClose={closePanel}
+          onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}>
+          <div>
+            <header>
+              <h2 className="font-semibold">{activePanel === 'review' ? booking.serviceTitle : panelTitles[activePanel]}</h2>
+              <button className="ph-icon-btn shrink-0" aria-label="Đóng" onClick={() => dialogRef.current.close()}><X size={18} /></button>
+            </header>
+
+            {activePanel === 'history' && (
+              <div className="cbd-content">
+                {showProgressStepper && (
+                  <div>
+                    <div className="h-1 rounded-full bg-slate-100">
+                      <div className={'h-full rounded-full ' + (isDepositTimeout ? 'bg-red-500' : 'bg-primary-600')}
+                        style={{ width: (progressRatio * 100) + '%' }} />
                     </div>
-                    <div className="text-neutral-400 sm:text-right shrink-0">
-                      <p>{ACTOR_TYPE_LABELS[item.actorType] || 'Hệ thống'}</p>
-                      <p className="tabular-nums">{formatDateTime(item.createdAt)}</p>
+                    <div className="cbd-pair ph-meta mt-2">
+                      <span>{stagesToRender[activeStageIndex].label}</span>
+                      <span>Bước {activeStageIndex + 1}/{stagesToRender.length}</span>
                     </div>
+                  </div>
+                )}
+                {!history.length && <p className="ph-meta">Chưa có lịch sử thay đổi trạng thái.</p>}
+                {history.map((item, idx) => (
+                  <div className="cbd-event" key={`${item.createdAt}-${idx}`}>
+                    <strong>
+                      {item.fromStatus && (BOOKING_STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus) + ' → '}
+                      {item.fromStatus === 'PENDING_DEPOSIT' && item.toStatus === 'EXPIRED'
+                        ? 'Hết hạn đặt cọc' : BOOKING_STATUS_CONFIG[item.toStatus]?.label || item.toStatus}
+                    </strong>
+                    <p className="ph-meta">{ACTOR_TYPE_LABELS[item.actorType] || 'Hệ thống'} · {formatDateTime(item.createdAt)}</p>
+                    {item.note && <p>{item.note}</p>}
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Mục Đánh giá dịch vụ cho đơn đã hoàn thành (UC12) */}
-          {booking.status === 'COMPLETED' && (
-            <BookingReviewSection bookingId={booking.id} />
-          )}
+            {activePanel === 'transactions' && (
+              <BookingPaymentsPanel data={payments} isLoading={isLoadingPayments} error={paymentsError}
+                onRefresh={handleRefreshPayments} showHistoryLink />
+            )}
 
-          {/* Actions Footer */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-              {booking.providerId && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  isLoading={isOpeningChat}
-                  leftIcon={<MessageCircle className="w-4 h-4" aria-hidden="true" />}
-                  onClick={handleOpenProviderChat}
-                >
-                  Nhắn tin nhà cung cấp
-                </Button>
-              )}
+            {activePanel === 'refund' && (
+              <div className="cbd-content">
+                {isLoadingPayments ? <p role="status">Đang tải giao dịch…</p> : paymentsError ? (
+                  <p role="alert">{paymentsError} <button className="ph-link" onClick={handleRefreshPayments}>Thử lại</button></p>
+                ) : payments && (
+                  <>
+                    <dl className="cbd-bill">
+                      <dt>Tổng cần hoàn</dt><dd className="font-display">{money(payments.totalRefundDueVnd)}</dd>
+                      <dt>Đã hoàn</dt><dd>{money(payments.totalRefundedVnd)}</dd>
+                      <dt>{remaining < 0 ? 'Hoàn vượt nghĩa vụ' : 'Còn chờ hoàn'}</dt><dd>{money(remaining)}</dd>
+                    </dl>
+                    <RefundBankAccountSection key={payments.bookingId} bookingId={payments.bookingId}
+                      refundBankAccount={account} canSubmitRefundBankAccount={Boolean(payments.canSubmitRefundBankAccount)}
+                      hasPendingRefund={Boolean(payments.hasPendingRefund)} remainingRefundVnd={remaining}
+                      onSaved={handleRefreshPayments} onConflictRefresh={handleRefreshPayments} />
+                    {transfers.map(item => (
+                      <div className="cbd-event" key={item.id}>
+                        <div className="cbd-pair">
+                          <StatusBadge status={item.status} configMap={REFUND_STATUS_CONFIG} />
+                          <strong>{money(item.settledAmountVnd ?? item.amountVnd)}</strong>
+                        </div>
+                        <p>Tài khoản của lần hoàn này · {[item.bankNameSnapshot, item.maskedAccountNumberSnapshot,
+                          item.accountHolderNameSnapshot].filter(Boolean).join(' · ') || 'Chưa có thông tin'}</p>
+                        <p className="ph-meta">{item.merchantRefundReference} · {formatDateTime(item.settledAt || item.requestedAt)}</p>
+                        {item.externalRefundId && <p>Mã chuyển khoản: {item.externalRefundId}</p>}
+                        {item.failureReason && <p className="text-red-700">{item.failureReason}</p>}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
 
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                leftIcon={<LifeBuoy className="w-4 h-4" aria-hidden="true" />}
-                onClick={() => navigate(`/customer/complaints?bookingId=${booking.id}`)}
-              >
-                Gửi yêu cầu hỗ trợ
-              </Button>
-            </div>
-
-            {/* Action Cancel Order (UC11) */}
-            {canCancel && (
-              <Button
-                type="button"
-                variant="danger"
-                size="md"
-                onClick={() => setCancelModalOpen(true)}
-                leftIcon={<AlertTriangle className="w-4 h-4" aria-hidden="true" />}
-              >
-                Hủy đơn đặt lịch
-              </Button>
+            {isCompleted && (
+              <div hidden={activePanel !== 'review'}>
+                <BookingReviewSection bookingId={booking.id} />
+              </div>
             )}
           </div>
-        </div>
+        </dialog>
       </div>
 
       {/* Modal Hủy Đơn Đặt Lịch */}

@@ -24,7 +24,8 @@ import java.util.Set;
 import java.util.UUID;
 
 @Repository
-public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long>, JpaSpecificationExecutor<PaymentTransaction> {
+public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long>,
+        JpaSpecificationExecutor<PaymentTransaction>, CustomerPaymentOrders {
 
     @Override
     @EntityGraph(attributePaths = {"booking", "booking.customer"})
@@ -62,6 +63,14 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     List<PaymentTransaction> findByBookingId(Long bookingId);
 
     List<PaymentTransaction> findByBookingIdOrderByCreatedAtAsc(Long bookingId);
+
+    @Query("""
+            SELECT p FROM PaymentTransaction p JOIN FETCH p.booking b
+            WHERE b.customer.id = :customerId AND b.id IN :bookingIds
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<PaymentTransaction> findCustomerPaymentHistory(@Param("customerId") Long customerId,
+                                                       @Param("bookingIds") Collection<Long> bookingIds);
 
     Optional<PaymentTransaction> findByMerchantReference(String merchantReference);
 
